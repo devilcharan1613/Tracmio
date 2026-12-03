@@ -479,28 +479,30 @@ fun QuickStatGlassCard(
     mask: Boolean = false,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(24.dp)
     val bgBrush = if (palette.isLight) {
         Brush.linearGradient(listOf(palette.surfaceElevated, palette.surface))
     } else {
         Brush.linearGradient(
             colors = listOf(
-                Color(0xD91A5865),
-                Color(0xD90E273B),
-                Color(0xD9331B4E)
+                Color(0xE02BC6C9),
+                Color(0xD9145966),
+                Color(0xE02B174B),
+                Color(0xD91A253F)
             ),
             start = Offset(0f, 0f),
-            end = Offset(400f, 360f)
+            end = Offset(460f, 420f)
         )
     }
     val borderBrush = if (palette.isLight) {
-        Brush.linearGradient(listOf(palette.primary.copy(alpha = 0.45f), palette.secondary.copy(alpha = 0.45f)))
+        Brush.linearGradient(listOf(palette.primary.copy(alpha = 0.55f), palette.secondary.copy(alpha = 0.55f)))
     } else {
         Brush.linearGradient(
             colors = listOf(
-                Color(0x997DF5FF),
-                Color(0x5538BDF8),
-                Color(0xAA9333EA)
+                Color(0xCC9BFFFF),
+                Color(0x887DF5FF),
+                Color(0xCCB47CFF),
+                Color(0x66F0ABFC)
             )
         )
     }
@@ -519,6 +521,12 @@ fun QuickStatGlassCard(
                 scaleX = pressScale
                 scaleY = pressScale
             }
+            .shadow(
+                elevation = 12.dp,
+                shape = shape,
+                ambientColor = Color(0xFF18E8D0).copy(alpha = 0.28f),
+                spotColor = Color(0xFFB56CFF).copy(alpha = 0.30f)
+            )
             .clip(shape)
             .background(bgBrush)
             .border(1.4.dp, borderBrush, shape)
@@ -527,10 +535,10 @@ fun QuickStatGlassCard(
                 indication = LocalIndication.current,
                 onClick = onClick
             )
-            .padding(16.dp)
+            .padding(18.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuickStatGlassBadge(type = iconType, sizeDp = 46.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            QuickStatGlassBadge(type = iconType, sizeDp = 48.dp)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (animatedAmount != null) {
                     AnimatedCurrencyText(
