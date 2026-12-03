@@ -586,7 +586,7 @@ fun DataAndExportScreen(
                 OutlinedButton(onClick = onBack, shape = RoundedCornerShape(14.dp)) {
                     Text("← Back", color = palette.primary, fontWeight = FontWeight.ExtraBold)
                 }
-                Text("Backup, Restore & Exports", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+                Text("Backup, Restore & Exports", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary, modifier = Modifier.semantics { heading() })
             }
         }
 
