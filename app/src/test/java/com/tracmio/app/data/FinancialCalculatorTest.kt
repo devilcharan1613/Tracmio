@@ -232,4 +232,48 @@ class FinancialCalculatorTest {
         val afterRevert = NativeLedgerCalculator.adjustAllocationsForTransaction(afterSpend, "a1", "INCOME", 450.0)
         assertEquals(2000.0, NativeLedgerCalculator.parseAllocations(afterRevert.allocationsJson).first().allocatedAmount, 0.01)
     }
+
+    @Test
+    fun ledgerCalculationsPreferPaiseAndKeepLegacyFallback() {
+        val account = AccountEntity(
+            id = 77L,
+            name = "Paise Bank",
+            accountType = "Bank",
+            balance = 100.00,
+            balancePaise = 10_001L
+        )
+        val transactions = listOf(
+            TransactionEntity(
+                id = 701L,
+                accountId = 77L,
+                type = "INCOME",
+                amount = 999.99,
+                amountPaise = 12_345L,
+                category = "Salary",
+                timestamp = 100L
+            ),
+            TransactionEntity(
+                id = 702L,
+                accountId = 77L,
+                type = "EXPENSE",
+                amount = 1.00,
+                amountPaise = 1L,
+                category = "Food",
+                timestamp = 200L
+            ),
+            TransactionEntity(
+                id = 703L,
+                accountId = 77L,
+                type = "EXPENSE",
+                amount = 2.50,
+                amountPaise = 0L,
+                category = "Food",
+                timestamp = 300L
+            )
+        )
+
+        assertEquals(223.45, FinancialCalculator.balance(account, transactions), 0.001)
+        assertEquals(121.44, FinancialCalculator.netCashFlow(transactions), 0.001)
+        assertEquals(2.51, FinancialCalculator.categoryTotal(transactions, "Food"), 0.001)
+    }
 }
