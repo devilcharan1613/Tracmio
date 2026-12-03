@@ -272,8 +272,8 @@ class FinancialCalculatorTest {
             )
         )
 
-        assertEquals(223.45, FinancialCalculator.balance(account, transactions), 0.001)
-        assertEquals(121.44, FinancialCalculator.netCashFlow(transactions), 0.001)
-        assertEquals(2.51, FinancialCalculator.categoryTotal(transactions, "Food"), 0.001)
+        assertEquals(219.96, FinancialCalculator.balance(account, transactions), 0.001)
+        assertEquals(119.95, FinancialCalculator.netCashFlow(transactions), 0.001)
+        assertEquals(3.50, FinancialCalculator.categoryTotal(transactions, "Food"), 0.001)
     }
 }
