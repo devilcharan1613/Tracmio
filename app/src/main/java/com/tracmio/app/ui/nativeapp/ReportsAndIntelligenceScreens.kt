@@ -23,6 +23,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tracmio.app.data.NativeIntelligenceCalculators
@@ -79,6 +82,7 @@ fun ReportsAndIntelligenceScreens(
                             .background(if (sel) palette.primary else palette.surface)
                             .border(1.dp, if (sel) palette.primary else palette.surfaceBorder, RoundedCornerShape(16.dp))
                             .clickable { onSelectSubRoute(routeKey) }
+                                .semantics { role = Role.Tab; selected = sel }
                             .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Text(label, color = if (sel) palette.background else palette.textPrimary, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelMedium)
