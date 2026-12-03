@@ -157,6 +157,9 @@ class FinanceRepository(private val db: TracmioDatabase) {
     }
 
     suspend fun insertCategory(category: CategoryEntity): Long = financeDao.insertCategory(category)
+    suspend fun deleteCategory(category: CategoryEntity) = financeDao.deleteCategory(category)
+    suspend fun renameTransactionCategory(oldName: String, newName: String) =
+        financeDao.renameTransactionCategory(oldName, newName)
 
     suspend fun insertCustomTracker(tracker: CustomTrackerEntity): Long = customTrackerDao.insertTracker(tracker)
     suspend fun updateCustomTracker(tracker: CustomTrackerEntity) = customTrackerDao.updateTracker(tracker)

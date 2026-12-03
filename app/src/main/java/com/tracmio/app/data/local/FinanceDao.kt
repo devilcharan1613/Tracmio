@@ -126,4 +126,7 @@ interface FinanceDao {
 
     @Delete
     suspend fun deleteCategory(category: CategoryEntity)
+
+    @Query("UPDATE transactions SET category = :newName WHERE LOWER(category) = LOWER(:oldName)")
+    suspend fun renameTransactionCategory(oldName: String, newName: String)
 }

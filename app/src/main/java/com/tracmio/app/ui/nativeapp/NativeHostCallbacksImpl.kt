@@ -231,19 +231,33 @@ class NativeHostCallbacksImpl(
 
     override fun exportWorkbookXlsx(fileName: String) {
         val st = viewModel.uiState.value
-        onLaunchCreateDoc("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName) { uri ->
+        exportTransactionsWorkbookXlsx(fileName, st.accounts, st.transactions)
+    }
+
+    override fun exportTransactionsWorkbookXlsx(
+        fileName: String,
+        accounts: List<AccountEntity>,
+        transactions: List<TransactionEntity>,
+        onComplete: (Boolean, String) -> Unit
+    ) {
+        val safeName = sanitizeExportFileName(fileName, "xlsx")
+        onLaunchCreateDoc("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", safeName) { uri ->
             activity.lifecycleScope.launch(Dispatchers.IO) {
                 runCatching {
-                    val bytes = XlsxExporter.createWorkbookBytes(st.accounts, st.transactions)
+                    val bytes = XlsxExporter.createWorkbookBytes(accounts, transactions)
                     check(bytes.isNotEmpty()) { "Workbook output is empty" }
                     activity.contentResolver.openOutputStream(uri)?.use {
                         it.write(bytes)
                         it.flush()
                     } ?: throw IllegalStateException("Cannot open output destination")
                 }.onSuccess {
-                    viewModel.postStatus("Exported Excel (.xlsx) workbook")
+                    val msg = "Exported ${transactions.size} transactions to Excel (.xlsx)"
+                    viewModel.postStatus(msg)
+                    onComplete(true, msg)
                 }.onFailure {
-                    viewModel.postStatus("Excel export failed: ${it.localizedMessage}")
+                    val msg = "Excel export failed: ${it.localizedMessage ?: "Unknown error"}"
+                    viewModel.postStatus(msg)
+                    onComplete(false, msg)
                 }
             }
         }
@@ -251,10 +265,19 @@ class NativeHostCallbacksImpl(
 
     override fun exportCsv(fileName: String) {
         val st = viewModel.uiState.value
-        onLaunchCreateDoc("text/csv", fileName) { uri ->
+        exportTransactionsCsv(fileName, st.transactions)
+    }
+
+    override fun exportTransactionsCsv(
+        fileName: String,
+        transactions: List<TransactionEntity>,
+        onComplete: (Boolean, String) -> Unit
+    ) {
+        val safeName = sanitizeExportFileName(fileName, "csv")
+        onLaunchCreateDoc("text/csv", safeName) { uri ->
             activity.lifecycleScope.launch(Dispatchers.IO) {
                 runCatching {
-                    val csv = CsvParser.exportTransactionsToCsv(st.transactions)
+                    val csv = CsvParser.exportTransactionsToCsv(transactions)
                     val bytes = csv.toByteArray(Charsets.UTF_8)
                     check(bytes.isNotEmpty()) { "CSV output is empty" }
                     activity.contentResolver.openOutputStream(uri)?.use {
@@ -262,12 +285,111 @@ class NativeHostCallbacksImpl(
                         it.flush()
                     } ?: throw IllegalStateException("Cannot open output destination")
                 }.onSuccess {
-                    viewModel.postStatus("Exported CSV ledger")
+                    val msg = "Exported ${transactions.size} transactions to CSV"
+                    viewModel.postStatus(msg)
+                    onComplete(true, msg)
                 }.onFailure {
-                    viewModel.postStatus("CSV export failed: ${it.localizedMessage}")
+                    val msg = "CSV export failed: ${it.localizedMessage ?: "Unknown error"}"
+                    viewModel.postStatus(msg)
+                    onComplete(false, msg)
                 }
             }
         }
+    }
+
+    override fun exportTransactionsPdf(
+        fileName: String,
+        accounts: List<AccountEntity>,
+        transactions: List<TransactionEntity>,
+        onComplete: (Boolean, String) -> Unit
+    ) {
+        val safeName = sanitizeExportFileName(fileName, "pdf")
+        val curr = viewModel.settingsFlow.value.currencySymbol
+        onLaunchCreateDoc("application/pdf", safeName) { uri ->
+            activity.lifecycleScope.launch(Dispatchers.IO) {
+                runCatching {
+                    val pdf = NativeStatementPdf.buildStatementPdfResult(accounts, transactions, curr)
+                    check(pdf.bytes.isNotEmpty()) { "PDF output is empty" }
+                    activity.contentResolver.openOutputStream(uri)?.use {
+                        it.write(pdf.bytes)
+                        it.flush()
+                    } ?: throw IllegalStateException("Cannot open output destination")
+                }.onSuccess {
+                    val msg = "Saved PDF statement (${transactions.size} transactions)"
+                    viewModel.postStatus(msg)
+                    onComplete(true, msg)
+                }.onFailure {
+                    val msg = "PDF export failed: ${it.localizedMessage ?: "Unknown error"}"
+                    viewModel.postStatus(msg)
+                    onComplete(false, msg)
+                }
+            }
+        }
+    }
+
+    override fun shareExportFile(fileName: String, mimeType: String, bytes: ByteArray): Result<String> {
+        return runCatching {
+            check(bytes.isNotEmpty()) { "Export file is empty" }
+            val exportFile = writeCacheExportFile(fileName, bytes)
+            val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", exportFile)
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = mimeType
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, exportFile.name)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(shareIntent, "Share ${exportFile.name}")
+            chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            activity.startActivity(chooser)
+            val msg = "Prepared ${exportFile.name} for sharing"
+            viewModel.postStatus(msg)
+            msg
+        }.onFailure {
+            viewModel.postStatus("Share failed: ${it.localizedMessage ?: "Unable to share file"}")
+        }
+    }
+
+    override fun openExportFile(fileName: String, mimeType: String, bytes: ByteArray): Result<String> {
+        return runCatching {
+            check(bytes.isNotEmpty()) { "Export file is empty" }
+            val exportFile = writeCacheExportFile(fileName, bytes)
+            val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", exportFile)
+            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mimeType)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            activity.startActivity(viewIntent)
+            val msg = "Opened ${exportFile.name}"
+            viewModel.postStatus(msg)
+            msg
+        }.onFailure {
+            val friendly = if (it is android.content.ActivityNotFoundException) {
+                "No app installed to open $mimeType files. Use Save or Share instead."
+            } else {
+                "Open failed: ${it.localizedMessage ?: "Unable to open file"}"
+            }
+            viewModel.postStatus(friendly)
+        }
+    }
+
+    private fun writeCacheExportFile(fileName: String, bytes: ByteArray): File {
+        val ext = fileName.substringAfterLast('.', "bin").ifBlank { "bin" }
+        val safeName = sanitizeExportFileName(fileName, ext)
+        val dir = File(activity.cacheDir, "exports").apply { mkdirs() }
+        val out = File(dir, safeName)
+        FileOutputStream(out).use {
+            it.write(bytes)
+            it.flush()
+        }
+        return out
+    }
+
+    private fun sanitizeExportFileName(raw: String, fallbackExt: String): String {
+        val cleaned = raw.trim()
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .trim('.', '_')
+            .ifBlank { "tracmio_export.$fallbackExt" }
+        return if (cleaned.contains('.')) cleaned else "$cleaned.$fallbackExt"
     }
 
     override fun importCsv() {

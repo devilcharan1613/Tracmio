@@ -191,7 +191,8 @@ object NativeLedgerCalculator {
         transactions: List<TransactionEntity>,
         categories: List<String>,
         window: SpendingChartWindow,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        typeFilter: String = "EXPENSE"
     ): Map<String, Double> {
         val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
         val curYear = nowCal.get(Calendar.YEAR)
@@ -209,7 +210,7 @@ object NativeLedgerCalculator {
         val txCal = Calendar.getInstance()
         val paiseMap = linkedMapOf<String, Long>()
         transactions.filter { tx ->
-            if (!tx.type.equals("EXPENSE", true) || !tx.amount.isFinite() || tx.amount <= 0.0) return@filter false
+            if (!tx.type.equals(typeFilter, true) || !tx.amount.isFinite() || tx.amount <= 0.0) return@filter false
             txCal.timeInMillis = tx.timestamp
             when (window) {
                 SpendingChartWindow.DAILY -> dayKey(tx.timestamp) == todayKey

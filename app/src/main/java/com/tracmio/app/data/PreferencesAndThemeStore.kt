@@ -180,4 +180,92 @@ class PreferencesAndThemeStore(context: Context) {
     fun saveMonthlyBackupEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("monthly_backup_enabled", enabled).apply()
     }
+
+    fun getDashboardCards(): List<DashboardCardConfig> {
+        val raw = prefs.getString("dashboard_cards_v1", null) ?: return DEFAULT_DASHBOARD_CARDS
+        return runCatching {
+            val arr = JSONArray(raw)
+            val parsed = mutableListOf<DashboardCardConfig>()
+            val seen = mutableSetOf<DashboardCardId>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val id = runCatching { DashboardCardId.valueOf(obj.getString("id")) }.getOrNull() ?: continue
+                if (seen.add(id)) {
+                    parsed += DashboardCardConfig(id = id, visible = obj.optBoolean("visible", true))
+                }
+            }
+            DEFAULT_DASHBOARD_CARDS.forEach { def ->
+                if (seen.add(def.id)) parsed += def
+            }
+            if (parsed.isEmpty()) DEFAULT_DASHBOARD_CARDS else parsed
+        }.getOrDefault(DEFAULT_DASHBOARD_CARDS)
+    }
+
+    fun saveDashboardCards(cards: List<DashboardCardConfig>) {
+        val arr = JSONArray()
+        cards.forEach { card ->
+            arr.put(JSONObject().apply {
+                put("id", card.id.name)
+                put("visible", card.visible)
+            })
+        }
+        prefs.edit().putString("dashboard_cards_v1", arr.toString()).apply()
+    }
+
+    fun resetDashboardCards(): List<DashboardCardConfig> {
+        prefs.edit().remove("dashboard_cards_v1").apply()
+        return DEFAULT_DASHBOARD_CARDS
+    }
+
+    fun getCustomSubcategories(): Map<String, List<String>> {
+        val raw = prefs.getString("custom_subcategories_v1", null) ?: return defaultSubcategoriesSeed()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val map = linkedMapOf<String, List<String>>()
+            obj.keys().forEach { key ->
+                val arr = obj.optJSONArray(key)
+                if (arr != null) {
+                    val items = (0 until arr.length()).mapNotNull { idx ->
+                        arr.optString(idx).takeIf { it.isNotBlank() }
+                    }.distinct()
+                    if (items.isNotEmpty()) map[key] = items
+                }
+            }
+            map
+        }.getOrDefault(defaultSubcategoriesSeed())
+    }
+
+    fun saveCustomSubcategories(map: Map<String, List<String>>) {
+        val obj = JSONObject()
+        map.forEach { (cat, subs) ->
+            val arr = JSONArray()
+            subs.distinct().forEach { arr.put(it) }
+            obj.put(cat, arr)
+        }
+        prefs.edit().putString("custom_subcategories_v1", obj.toString()).apply()
+    }
+
+    fun getHiddenDefaultCategories(): Set<String> {
+        val raw = prefs.getString("hidden_default_categories_v1", null) ?: return emptySet()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }.toSet()
+        }.getOrDefault(emptySet())
+    }
+
+    fun saveHiddenDefaultCategories(hidden: Set<String>) {
+        val arr = JSONArray()
+        hidden.forEach { arr.put(it) }
+        prefs.edit().putString("hidden_default_categories_v1", arr.toString()).apply()
+    }
+
+    private fun defaultSubcategoriesSeed(): Map<String, List<String>> = mapOf(
+        "Food & Chai" to listOf("Chai / Coffee", "Tiffin", "Lunch", "Dinner", "Swiggy", "Zomato"),
+        "Transport & Travel" to listOf("Auto", "Metro", "Bus", "Cab", "Train", "Flight"),
+        "SIM, WiFi & Bills" to listOf("Mobile Recharge", "Jio Fiber", "Electricity", "Water", "Gas"),
+        "Shopping & Personal" to listOf("Groceries", "Clothes", "Electronics", "Personal Care"),
+        "Family & Income" to listOf("Salary", "Freelance", "Allowance", "Bonus", "Refund"),
+        "Fuel & Commute" to listOf("Petrol", "Diesel", "EV Charge", "Parking"),
+        "Rent & Housing" to listOf("Monthly Rent", "Maintenance", "Hostel / PG")
+    )
 }

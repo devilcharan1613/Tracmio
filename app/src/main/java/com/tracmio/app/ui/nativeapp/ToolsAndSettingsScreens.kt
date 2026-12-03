@@ -1447,6 +1447,39 @@ fun SettingsScreen(
             LiquidGlassComponents(settings = settings, palette = palette) {
                 Text("✨ Appearance & Documentation", fontWeight = FontWeight.ExtraBold, color = palette.primary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    val isLightMode = palette.isLight
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (!isLightMode) palette.primary else palette.surface)
+                            .border(1.dp, if (!isLightMode) palette.primary else palette.surfaceBorder, RoundedCornerShape(12.dp))
+                            .clickable {
+                                if (isLightMode) viewModel.updateSettings { it.copy(themePreset = "dark") }
+                            }
+                            .padding(vertical = 8.dp)
+                            .testTag("settings_mode_dark_button")
+                    ) {
+                        Text("🌙 Dark Mode", style = MaterialTheme.typography.labelSmall, color = if (!isLightMode) palette.background else palette.textPrimary, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isLightMode) palette.primary else palette.surface)
+                            .border(1.dp, if (isLightMode) palette.primary else palette.surfaceBorder, RoundedCornerShape(12.dp))
+                            .clickable {
+                                viewModel.updateSettings { it.copy(themePreset = "light") }
+                            }
+                            .padding(vertical = 8.dp)
+                            .testTag("settings_mode_light_button")
+                    ) {
+                        Text("☀️ Light Mode", style = MaterialTheme.typography.labelSmall, color = if (isLightMode) palette.background else palette.textPrimary, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = { onNavigate("themes") },
                         shape = RoundedCornerShape(14.dp),
@@ -1881,10 +1914,43 @@ fun ThemesStudioScreen(
             }
         }
 
-        // 11 Themes (10 Presets + Custom Neon)
+        // 11 Themes (10 Presets + Custom Neon) + Quick Dark/Light Toggle
         item {
             LiquidGlassComponents(settings = settings, palette = palette) {
                 Text("🎨 Color Themes (${ThemePresets.ALL_THEMES.size} Presets)", fontWeight = FontWeight.ExtraBold, color = palette.primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    val isLightMode = palette.isLight
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (!isLightMode) palette.primary else palette.surface)
+                            .border(1.dp, if (!isLightMode) palette.primary else palette.surfaceBorder, RoundedCornerShape(12.dp))
+                            .clickable {
+                                if (isLightMode) viewModel.updateSettings { it.copy(themePreset = "dark") }
+                            }
+                            .padding(vertical = 8.dp)
+                            .testTag("themes_mode_dark_button")
+                    ) {
+                        Text("🌙 Dark Mode", style = MaterialTheme.typography.labelSmall, color = if (!isLightMode) palette.background else palette.textPrimary, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isLightMode) palette.primary else palette.surface)
+                            .border(1.dp, if (isLightMode) palette.primary else palette.surfaceBorder, RoundedCornerShape(12.dp))
+                            .clickable {
+                                viewModel.updateSettings { it.copy(themePreset = "light") }
+                            }
+                            .padding(vertical = 8.dp)
+                            .testTag("themes_mode_light_button")
+                    ) {
+                        Text("☀️ Light Mode", style = MaterialTheme.typography.labelSmall, color = if (isLightMode) palette.background else palette.textPrimary, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ThemePresets.ALL_THEMES.forEach { t ->
                         val sel = settings.themePreset == t.id

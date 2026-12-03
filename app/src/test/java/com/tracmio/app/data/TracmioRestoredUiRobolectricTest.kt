@@ -3,7 +3,18 @@ package com.tracmio.app.data
 import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -11,18 +22,22 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.tracmio.app.data.local.AccountEntity
 import com.tracmio.app.data.local.TransactionEntity
 import com.tracmio.app.data.security.DeviceSecurityCapability
+import com.tracmio.app.ui.nativeapp.AccountsScreen
 import com.tracmio.app.ui.nativeapp.DashboardScreen
 import com.tracmio.app.ui.nativeapp.LiquidGlassSettings
 import com.tracmio.app.ui.nativeapp.MoreScreen
 import com.tracmio.app.ui.nativeapp.NativeHostCallbacks
 import com.tracmio.app.ui.nativeapp.NativeTracmioViewModel
 import com.tracmio.app.ui.nativeapp.OnboardingDialog
+import com.tracmio.app.ui.nativeapp.ReportsAndIntelligenceScreens
 import com.tracmio.app.ui.nativeapp.SettingsScreen
 import com.tracmio.app.ui.nativeapp.ThemePresets
 import com.tracmio.app.ui.nativeapp.ThemesStudioScreen
@@ -364,6 +379,286 @@ class TracmioRestoredUiRobolectricTest {
         assertTrue(completed)
     }
 
+    @Test
+    fun transactionsFilterSortAndExportSheetWorkEndToEnd() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val viewModel = NativeTracmioViewModel(app)
+        val settings = LiquidGlassSettings(hasCompletedOnboarding = true)
+        val palette = ThemePresets.getPalette(settings.themePreset)
+        val now = System.currentTimeMillis()
+        var exportedXlsxName: String? = null
+        var exportedXlsxCount = 0
+
+        val callbacks = object : NativeHostCallbacks by fakeHostCallbacks() {
+            override fun exportTransactionsWorkbookXlsx(
+                fileName: String,
+                accounts: List<AccountEntity>,
+                transactions: List<TransactionEntity>,
+                onComplete: (Boolean, String) -> Unit
+            ) {
+                exportedXlsxName = fileName
+                exportedXlsxCount = transactions.size
+                onComplete(true, "Saved $fileName")
+            }
+        }
+
+        val state = NativeTracmioUiState(
+            accounts = listOf(AccountEntity(id = 1L, name = "Main Bank", accountType = "Bank", balance = 5000.0)),
+            transactions = listOf(
+                TransactionEntity(
+                    id = 1L,
+                    accountId = 1L,
+                    type = "INCOME",
+                    amount = 2000.0,
+                    amountPaise = 200_000L,
+                    category = "Family & Income",
+                    note = "Stipend",
+                    timestamp = now
+                ),
+                TransactionEntity(
+                    id = 2L,
+                    accountId = 1L,
+                    type = "EXPENSE",
+                    amount = 240.0,
+                    amountPaise = 24_000L,
+                    category = "Food & Chai",
+                    note = "Dinner #weekend",
+                    timestamp = now - 1000L
+                )
+            )
+        )
+
+        composeRule.setContent {
+            TracmioNativeTheme(settings = settings) {
+                TransactionsListScreen(
+                    state = state,
+                    settings = settings,
+                    palette = palette,
+                    viewModel = viewModel,
+                    hostCallbacks = callbacks,
+                    onOpenReceipt = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("transactions_result_count").assertIsDisplayed()
+        composeRule.onNodeWithText("2 of 2 transactions").assertIsDisplayed()
+
+        // Filter by Income chip
+        composeRule.onNodeWithTag("tx_type_chip_income").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("1 of 2 transactions").assertIsDisplayed()
+        composeRule.onNodeWithText("Stipend").assertIsDisplayed()
+        composeRule.onNodeWithText("Dinner #weekend").assertDoesNotExist()
+
+        // Clear all filters
+        composeRule.onNodeWithTag("transactions_clear_all_filters").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("2 of 2 transactions").assertIsDisplayed()
+
+        // Open Export Transactions sheet and trigger Save XLSX
+        composeRule.onNodeWithTag("transactions_export_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("export_transactions_sheet").assertIsDisplayed()
+        val btnNode = composeRule.onNodeWithTag("export_save_button")
+        btnNode.performScrollTo().assertIsEnabled()
+        btnNode.performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("export_status_banner").performScrollTo().assertIsDisplayed()
+        assertTrue(
+            "exportedXlsxName=$exportedXlsxName",
+            exportedXlsxName?.endsWith(".xlsx") == true
+        )
+        assertEquals(2, exportedXlsxCount)
+    }
+
+    @Test
+    fun dashboardCustomizeDialogAndLightDarkToggleWork() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val viewModel = NativeTracmioViewModel(app)
+        val settings = LiquidGlassSettings(themePreset = "dark", hasCompletedOnboarding = true)
+        val palette = ThemePresets.getPalette(settings.themePreset)
+
+        composeRule.setContent {
+            TracmioNativeTheme(settings = settings) {
+                DashboardScreen(
+                    state = NativeTracmioUiState(),
+                    settings = settings,
+                    palette = palette,
+                    viewModel = viewModel,
+                    onQuickAdd = {},
+                    onOpenTransactionReceipt = {},
+                    onNavigate = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("dashboard_customize_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("customize_dashboard_dialog_list").assertIsDisplayed()
+        composeRule.onNodeWithTag("customize_reset_default_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("customize_done_button").performClick()
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun accountDeleteRequiresConfirmationDialog() {
+        val palette = ThemePresets.getPalette("dark")
+        var deleted = false
+        val acc = AccountEntity(id = 2L, name = "Secondary Wallet", accountType = "Wallet", balance = 300.0)
+
+        composeRule.setContent {
+            TracmioNativeTheme(settings = LiquidGlassSettings()) {
+                var showDialog by remember { mutableStateOf(false) }
+                Box {
+                    Button(
+                        onClick = { showDialog = true },
+                        modifier = Modifier.testTag("open_edit_account_trigger")
+                    ) { Text("Edit Account") }
+                    if (showDialog) {
+                        com.tracmio.app.ui.nativeapp.AccountEditDialog(
+                            initialAccount = acc,
+                            palette = palette,
+                            onDismiss = { showDialog = false },
+                            onDelete = {
+                                deleted = true
+                                showDialog = false
+                            },
+                            onSave = { _, _, _, _, _, _ -> showDialog = false }
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("open_edit_account_trigger").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("account_delete_button").performClick()
+        composeRule.waitForIdle()
+        assertFalse("Delete must not trigger before confirmation", deleted)
+        composeRule.onNodeWithTag("account_delete_confirm_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertTrue(deleted)
+    }
+
+    @Test
+    fun settingsHasQuickLightDarkModeToggleButtons() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val viewModel = NativeTracmioViewModel(app)
+        val settings = LiquidGlassSettings(themePreset = "dark", hasCompletedOnboarding = true)
+        val palette = ThemePresets.getPalette(settings.themePreset)
+
+        composeRule.setContent {
+            TracmioNativeTheme(settings = settings) {
+                SettingsScreen(
+                    state = NativeTracmioUiState(),
+                    settings = settings,
+                    palette = palette,
+                    viewModel = viewModel,
+                    hostCallbacks = fakeHostCallbacks(),
+                    onBack = {},
+                    onNavigate = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("settings_mode_dark_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_mode_light_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals("light", viewModel.settingsFlow.value.themePreset)
+    }
+
+    @Test
+    fun reportsToggleExpenseIncomeCategoryDrilldownAndExportWork() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val viewModel = NativeTracmioViewModel(app)
+        val settings = LiquidGlassSettings(themePreset = "dark", hasCompletedOnboarding = true)
+        val palette = ThemePresets.getPalette(settings.themePreset)
+        var clickedCategory: String? = null
+        val now = System.currentTimeMillis()
+        val state = NativeTracmioUiState(
+            accounts = listOf(AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balance = 5000.0)),
+            transactions = listOf(
+                TransactionEntity(id = 1L, accountId = 1L, type = "EXPENSE", amount = 320.0, amountPaise = 32_000L, category = "Food & Chai", timestamp = now),
+                TransactionEntity(id = 2L, accountId = 1L, type = "INCOME", amount = 18000.0, amountPaise = 1_800_000L, category = "Family & Income", timestamp = now)
+            )
+        )
+
+        composeRule.setContent {
+            TracmioNativeTheme(settings = settings) {
+                ReportsAndIntelligenceScreens(
+                    subRoute = "reports",
+                    state = state,
+                    settings = settings,
+                    palette = palette,
+                    viewModel = viewModel,
+                    hostCallbacks = fakeHostCallbacks(),
+                    onSelectSubRoute = {},
+                    onFilterCategoryInLedger = { clickedCategory = it }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("reports_type_income").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("reports_list").performScrollToNode(hasText("Family & Income", substring = true))
+        composeRule.onNodeWithText("Family & Income →").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals("Family & Income", clickedCategory)
+
+        composeRule.onNodeWithTag("reports_list").performScrollToNode(hasTestTag("reports_export_button"))
+        composeRule.onNodeWithTag("reports_export_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("reports_export_data_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("export_transactions_sheet").assertIsDisplayed()
+    }
+
+    @Test
+    fun accountsScreenShowsQuickTransferAndDetailsSheetWithCycleInfo() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val viewModel = NativeTracmioViewModel(app)
+        val settings = LiquidGlassSettings(themePreset = "dark", hasCompletedOnboarding = true)
+        val palette = ThemePresets.getPalette(settings.themePreset)
+        val state = NativeTracmioUiState(
+            accounts = listOf(
+                AccountEntity(id = 1L, name = "HDFC Bank", accountType = "Bank", balance = 12000.0),
+                AccountEntity(
+                    id = 2L,
+                    name = "Axis Card",
+                    accountType = "Credit Card",
+                    balance = 8000.0,
+                    creditLimit = 50000.0,
+                    statementDay = 5,
+                    dueDay = 25
+                )
+            )
+        )
+
+        composeRule.setContent {
+            TracmioNativeTheme(settings = settings) {
+                AccountsScreen(
+                    state = state,
+                    settings = settings,
+                    palette = palette,
+                    viewModel = viewModel,
+                    hostCallbacks = fakeHostCallbacks()
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("accounts_quick_transfer_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("account_card_2").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("account_details_sheet").assertIsDisplayed()
+    }
+
     private fun fakeHostCallbacks(
         onScheduleDaily: (Boolean, Int, Int) -> Unit = { _, _, _ -> }
     ): NativeHostCallbacks = object : NativeHostCallbacks {
@@ -378,6 +673,33 @@ class TracmioRestoredUiRobolectricTest {
         override fun importLegacyDatabaseFile() {}
         override fun exportWorkbookXlsx(fileName: String) {}
         override fun exportCsv(fileName: String) {}
+        override fun exportTransactionsWorkbookXlsx(
+            fileName: String,
+            accounts: List<AccountEntity>,
+            transactions: List<TransactionEntity>,
+            onComplete: (Boolean, String) -> Unit
+        ) {
+            onComplete(true, "Saved $fileName")
+        }
+        override fun exportTransactionsCsv(
+            fileName: String,
+            transactions: List<TransactionEntity>,
+            onComplete: (Boolean, String) -> Unit
+        ) {
+            onComplete(true, "Saved $fileName")
+        }
+        override fun exportTransactionsPdf(
+            fileName: String,
+            accounts: List<AccountEntity>,
+            transactions: List<TransactionEntity>,
+            onComplete: (Boolean, String) -> Unit
+        ) {
+            onComplete(true, "Saved $fileName")
+        }
+        override fun shareExportFile(fileName: String, mimeType: String, bytes: ByteArray): Result<String> =
+            Result.success("Shared $fileName")
+        override fun openExportFile(fileName: String, mimeType: String, bytes: ByteArray): Result<String> =
+            Result.success("Opened $fileName")
         override fun importCsv() {}
         override fun printReceipt(tx: TransactionEntity, accountName: String) {}
         override fun printStatement(accounts: List<AccountEntity>, transactions: List<TransactionEntity>) {}

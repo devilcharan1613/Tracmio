@@ -25,10 +25,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tracmio.app.data.NativeIntelligenceCalculators
 import com.tracmio.app.data.NativeLedgerCalculator
 import com.tracmio.app.data.NativeTracmioUiState
 import com.tracmio.app.data.SpendingChartWindow
+import com.tracmio.app.data.TransactionFilterCriteria
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -39,6 +41,7 @@ fun ReportsAndIntelligenceScreens(
     settings: LiquidGlassSettings,
     palette: ThemePalette,
     viewModel: NativeTracmioViewModel,
+    hostCallbacks: NativeHostCallbacks? = null,
     onBack: (() -> Unit)? = null,
     onSelectSubRoute: (String) -> Unit,
     onFilterCategoryInLedger: (String) -> Unit = {}
@@ -51,9 +54,13 @@ fun ReportsAndIntelligenceScreens(
         "spending_dna" to "🧬 Spending DNA",
         "calendar" to "📅 Calendar & SIM"
     )
+    var showReportExportOptions by remember { mutableStateOf(false) }
+    var showDataExportSheet by remember { mutableStateOf(false) }
+    var activeReportType by remember { mutableStateOf("EXPENSE") }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().testTag("reports_list"),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -389,8 +396,14 @@ fun ReportsAndIntelligenceScreens(
                 item {
                     var chartStyle by remember { mutableStateOf("📊 3D Neon Bars") }
                     var chartWindow by remember { mutableStateOf(SpendingChartWindow.MONTHLY) }
-                    val distribution = remember(state.transactions, state.categories, chartWindow) {
-                        NativeLedgerCalculator.computeSpendingDistribution(state.transactions, state.categories, chartWindow)
+                    var pulseMonthsCount by remember { mutableIntStateOf(6) }
+                    val distribution = remember(state.transactions, state.categories, chartWindow, activeReportType) {
+                        NativeLedgerCalculator.computeSpendingDistribution(
+                            transactions = state.transactions,
+                            categories = state.categories,
+                            window = chartWindow,
+                            typeFilter = activeReportType
+                        )
                     }
                     val monthCmp = remember(state.transactions) {
                         NativeIntelligenceCalculators.computeMonthComparison(state.transactions)
@@ -398,7 +411,43 @@ fun ReportsAndIntelligenceScreens(
 
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         LiquidGlassComponents(settings = settings, palette = palette) {
-                            Text("📈 4-Style Visual Chart Switcher", fontWeight = FontWeight.ExtraBold, color = palette.primary)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    if (activeReportType == "INCOME") "📈 Income Breakdown & Charts" else "📈 Expense Breakdown & Charts",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = palette.primary
+                                )
+                                OutlinedButton(
+                                    onClick = { showReportExportOptions = true },
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.testTag("reports_export_button")
+                                ) {
+                                    Text("📥 Export", style = MaterialTheme.typography.labelSmall, color = palette.primary, fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("EXPENSE" to "Expenses", "INCOME" to "Income").forEach { (typeKey, label) ->
+                                    val sel = activeReportType == typeKey
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (sel) palette.primary else palette.surface)
+                                            .border(1.dp, if (sel) palette.primary else palette.surfaceBorder, RoundedCornerShape(12.dp))
+                                            .clickable { activeReportType = typeKey }
+                                            .padding(vertical = 7.dp)
+                                            .testTag("reports_type_${typeKey.lowercase()}"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(label, style = MaterialTheme.typography.labelSmall, color = if (sel) palette.background else palette.textPrimary, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
+                            }
                             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf("📊 3D Neon Bars", "🌊 Area Wave", "💊 Capsules & Polar", "⚡ Executive").forEach { st ->
                                     val sel = chartStyle == st
@@ -428,13 +477,14 @@ fun ReportsAndIntelligenceScreens(
                                             .border(1.dp, if (sel) palette.primary else palette.surfaceBorder, RoundedCornerShape(10.dp))
                                             .clickable { chartWindow = win }
                                             .padding(horizontal = 10.dp, vertical = 4.dp)
+                                            .testTag("reports_window_${win.name.lowercase()}")
                                     ) {
                                         Text(label, style = MaterialTheme.typography.labelSmall, color = if (sel) palette.primary else palette.textSecondary, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
                             if (distribution.isEmpty()) {
-                                Text("Add expenses to see category distribution charts.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                                Text("Add ${activeReportType.lowercase()} transactions to see category distribution charts.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
                             } else {
                                 val entries = distribution.entries.toList().sortedByDescending { it.value }
                                 val maxVal = (entries.maxOfOrNull { it.value } ?: 1.0).coerceAtLeast(1.0)
@@ -474,9 +524,16 @@ fun ReportsAndIntelligenceScreens(
                                             )
                                             drawPath(path = linePath, color = palette.primary, style = Stroke(width = 4f, cap = StrokeCap.Round))
                                         }
-                                        entries.take(4).forEach { (cat, amt) ->
-                                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                Text(cat, style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                        entries.take(5).forEach { (cat, amt) ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable { onFilterCategoryInLedger(cat) }
+                                                    .padding(vertical = 4.dp, horizontal = 4.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text("$cat →", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
                                                 Text("$curr${"%,.0f".format(amt)}", style = MaterialTheme.typography.labelSmall, color = palette.primary, fontWeight = FontWeight.Bold)
                                             }
                                         }
@@ -501,9 +558,17 @@ fun ReportsAndIntelligenceScreens(
                                             }
                                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 entries.take(5).forEachIndexed { idx, (cat, amt) ->
-                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .clip(RoundedCornerShape(6.dp))
+                                                            .clickable { onFilterCategoryInLedger(cat) }
+                                                            .padding(vertical = 2.dp)
+                                                    ) {
                                                         Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(sliceColors[idx % sliceColors.size]))
-                                                        Text("$cat (${((amt / totalVal) * 100).toInt()}%)", style = MaterialTheme.typography.labelSmall, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                                                        Text("$cat (${((amt / totalVal) * 100).toInt()}%) →", style = MaterialTheme.typography.labelSmall, color = palette.textPrimary, modifier = Modifier.weight(1f))
                                                         Text("$curr${"%,.0f".format(amt)}", style = MaterialTheme.typography.labelSmall, color = palette.primary, fontWeight = FontWeight.Bold)
                                                     }
                                                 }
@@ -555,12 +620,12 @@ fun ReportsAndIntelligenceScreens(
                             }
                         }
 
-                        // 6-Month Cashflow Pulse (Grouped Income/Expense Bars + Net Trend Curve)
+                        // 6-Month / 12-Month Yearly Cashflow Pulse (Grouped Income/Expense Bars + Net Trend Curve)
                         LiquidGlassComponents(settings = settings, palette = palette, modifier = Modifier.testTag("reports_6m_cashflow_pulse")) {
-                            val sixMonths = remember(state.transactions) {
+                            val monthsWindow = remember(state.transactions, pulseMonthsCount) {
                                 val fmt = SimpleDateFormat("MMM", Locale.US)
                                 val cal = Calendar.getInstance()
-                                (5 downTo 0).map { offset ->
+                                ((pulseMonthsCount - 1) downTo 0).map { offset ->
                                     val targetCal = Calendar.getInstance().apply {
                                         timeInMillis = cal.timeInMillis
                                         add(Calendar.MONTH, -offset)
@@ -580,31 +645,59 @@ fun ReportsAndIntelligenceScreens(
                                     Triple(fmt.format(targetCal.time), inc, exp)
                                 }
                             }
-                            var selectedMonthIdx by remember { mutableIntStateOf(5) }
-                            val activeMonth = sixMonths[selectedMonthIdx.coerceIn(0, 5)]
-                            val maxBar = sixMonths.maxOfOrNull { maxOf(it.second, it.third) }?.coerceAtLeast(1.0) ?: 1.0
+                            var selectedMonthIdx by remember(pulseMonthsCount) { mutableIntStateOf(monthsWindow.lastIndex) }
+                            val activeMonth = monthsWindow[selectedMonthIdx.coerceIn(0, monthsWindow.lastIndex)]
+                            val maxBar = monthsWindow.maxOfOrNull { maxOf(it.second, it.third) }?.coerceAtLeast(1.0) ?: 1.0
 
-                            Text("🌊 6-Month Cashflow Pulse", fontWeight = FontWeight.ExtraBold, color = palette.primary)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    if (pulseMonthsCount == 12) "🌊 12-Month Yearly Cashflow" else "🌊 6-Month Cashflow Pulse",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = palette.primary
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(6 to "6M", 12 to "1Y").forEach { (cnt, lbl) ->
+                                        val sel = pulseMonthsCount == cnt
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (sel) palette.primary else palette.surface,
+                                            modifier = Modifier.clickable { pulseMonthsCount = cnt }
+                                        ) {
+                                            Text(
+                                                lbl,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (sel) palette.background else palette.textSecondary,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             Canvas(modifier = Modifier.fillMaxWidth().height(120.dp)) {
-                                val slotW = size.width / sixMonths.size.toFloat()
-                                val barW = (slotW * 0.28f).coerceAtLeast(8f)
+                                val slotW = size.width / monthsWindow.size.toFloat()
+                                val barW = (slotW * 0.28f).coerceAtLeast(4f)
                                 val baseBottom = size.height - 10f
                                 val usableH = size.height * 0.78f
                                 val netPath = Path()
 
-                                sixMonths.forEachIndexed { idx, (_, inc, exp) ->
+                                monthsWindow.forEachIndexed { idx, (_, inc, exp) ->
                                     val centerX = slotW * idx + slotW / 2f
                                     val incH = ((inc / maxBar) * usableH).toFloat().coerceAtLeast(4f)
                                     val expH = ((exp / maxBar) * usableH).toFloat().coerceAtLeast(4f)
                                     drawRoundRect(
                                         color = Color(0xFF34D399),
-                                        topLeft = Offset(centerX - barW - 2f, baseBottom - incH),
+                                        topLeft = Offset(centerX - barW - 1.5f, baseBottom - incH),
                                         size = Size(barW, incH),
                                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f, 6f)
                                     )
                                     drawRoundRect(
                                         color = Color(0xFFFB7185),
-                                        topLeft = Offset(centerX + 2f, baseBottom - expH),
+                                        topLeft = Offset(centerX + 1.5f, baseBottom - expH),
                                         size = Size(barW, expH),
                                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f, 6f)
                                     )
@@ -613,24 +706,23 @@ fun ReportsAndIntelligenceScreens(
                                     if (idx == 0) netPath.moveTo(centerX, netY) else netPath.lineTo(centerX, netY)
                                     drawCircle(
                                         color = if (idx == selectedMonthIdx) palette.primary else Color.White,
-                                        radius = if (idx == selectedMonthIdx) 7f else 4.5f,
+                                        radius = if (idx == selectedMonthIdx) 7f else 4f,
                                         center = Offset(centerX, netY)
                                     )
                                 }
                                 drawPath(path = netPath, color = palette.primary, style = Stroke(width = 3.2f, cap = StrokeCap.Round))
                             }
 
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                sixMonths.forEachIndexed { idx, (lbl, _, _) ->
+                            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                monthsWindow.forEachIndexed { idx, (lbl, _, _) ->
                                     val sel = idx == selectedMonthIdx
                                     Box(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
-                                            .weight(1f)
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(if (sel) palette.primary else palette.surface)
                                             .clickable { selectedMonthIdx = idx }
-                                            .padding(vertical = 5.dp)
+                                            .padding(horizontal = 8.dp, vertical = 5.dp)
                                     ) {
                                         Text(lbl, style = MaterialTheme.typography.labelSmall, color = if (sel) palette.background else palette.textSecondary, fontWeight = FontWeight.Bold)
                                     }
@@ -694,6 +786,80 @@ fun ReportsAndIntelligenceScreens(
                     }
                 }
             }
+        }
+    }
+
+        if (showReportExportOptions) {
+            AlertDialog(
+                onDismissRequest = { showReportExportOptions = false },
+                containerColor = palette.surfaceElevated,
+                title = { Text("📥 Export Financial Report", fontWeight = FontWeight.ExtraBold, color = palette.textPrimary) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Export your breakdown in XLSX, PDF, or CSV format, or print a visual report summary.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
+                        )
+                        Button(
+                            onClick = {
+                                showReportExportOptions = false
+                                showDataExportSheet = true
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                            modifier = Modifier.fillMaxWidth().testTag("reports_export_data_button")
+                        ) {
+                            Text("📄 Export XLSX / PDF / CSV", color = palette.background, fontWeight = FontWeight.ExtraBold)
+                        }
+                        if (hostCallbacks != null) {
+                            OutlinedButton(
+                                onClick = {
+                                    val totalInc = state.transactions.filter { it.type.equals("INCOME", true) }.sumOf { it.amount }
+                                    val totalExp = state.transactions.filter { it.type.equals("EXPENSE", true) }.sumOf { it.amount }
+                                    val catLines = state.transactions
+                                        .filter { it.type.equals(activeReportType, true) }
+                                        .groupBy { it.category }
+                                        .entries
+                                        .sortedByDescending { e -> e.value.sumOf { it.amount } }
+                                        .map { (cat, list) ->
+                                            "$cat (${list.size} txns): $curr${"%,.0f".format(list.sumOf { it.amount })}" to false
+                                        }
+                                    val lines = listOf(
+                                        "Financial Summary Report (${activeReportType})" to true,
+                                        "Total Balance: $curr${"%,.2f".format(state.totalBalance)}" to false,
+                                        "Total Income: +$curr${"%,.2f".format(totalInc)}" to false,
+                                        "Total Expense: -$curr${"%,.2f".format(totalExp)}" to false,
+                                        "Category Breakdown" to true
+                                    ) + catLines
+                                    hostCallbacks.printCustomReport("Tracmio_Report", "Tracmio Financial Report", lines)
+                                    showReportExportOptions = false
+                                },
+                                modifier = Modifier.fillMaxWidth().testTag("reports_print_summary_button")
+                            ) {
+                                Text("🖨️ Print Summary Report", color = palette.primary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showReportExportOptions = false }) {
+                        Text("Close", color = palette.textSecondary)
+                    }
+                }
+            )
+        }
+
+        if (showDataExportSheet) {
+            ExportTransactionsSheet(
+                title = "Export Report Data",
+                accounts = state.accounts,
+                allTransactions = state.transactions,
+                activeCriteria = TransactionFilterCriteria(txType = activeReportType),
+                currencySymbol = curr,
+                palette = palette,
+                hostCallbacks = hostCallbacks,
+                onDismiss = { showDataExportSheet = false }
+            )
         }
     }
 }

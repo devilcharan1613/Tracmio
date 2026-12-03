@@ -1,17 +1,22 @@
 package com.tracmio.app.ui.nativeapp
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tracmio.app.data.AccountAllocation
@@ -38,126 +43,193 @@ fun AccountEditDialog(
     var statementDayText by remember { mutableStateOf((initialAccount?.statementDay ?: 5).toString()) }
     var dueDayText by remember { mutableStateOf((initialAccount?.dueDay ?: 25).toString()) }
 
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    BackHandler {
+        if (showDeleteConfirm) showDeleteConfirm = false else onDismiss()
+    }
+
     val types = listOf("Bank", "Wallet", "Cash", "Savings", "Credit Card", "UPI Lite")
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = palette.surfaceElevated,
-        title = {
-            Text(
-                if (initialAccount == null) "➕ Add Account / Wallet" else "✏️ Edit ${initialAccount.name}",
-                fontWeight = FontWeight.ExtraBold,
-                color = palette.textPrimary
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.65f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { if (showDeleteConfirm) showDeleteConfirm = false else onDismiss() }
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Account / Wallet Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+            .systemBarsPadding()
+            .imePadding()
+            .padding(20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 500.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                ),
+            shape = RoundedCornerShape(24.dp),
+            color = palette.surfaceElevated,
+            border = androidx.compose.foundation.BorderStroke(1.2.dp, palette.surfaceBorder)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 600.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    if (showDeleteConfirm && initialAccount != null) "⚠️ Delete '${initialAccount.name}'?"
+                    else if (initialAccount == null) "➕ Add Account / Wallet"
+                    else "✏️ Edit ${initialAccount.name}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (showDeleteConfirm) Color(0xFFFB7185) else palette.textPrimary
                 )
-                Text("Account Type", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    types.take(3).forEach { t ->
-                        val selected = accountType.equals(t, true)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (selected) palette.primary.copy(alpha = 0.22f) else palette.surface)
-                                .border(1.dp, if (selected) palette.primary else palette.surfaceBorder, RoundedCornerShape(10.dp))
-                                .clickable { accountType = t }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
+
+                if (showDeleteConfirm && initialAccount != null && onDelete != null) {
+                    Text(
+                        "Deleting this account permanently removes its linked transactions and balances from this vault. This cannot be undone.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textPrimary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { showDeleteConfirm = false }) {
+                            Text("Keep Account", color = palette.textSecondary)
+                        }
+                        Button(
+                            onClick = {
+                                showDeleteConfirm = false
+                                onDelete()
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFB7185)),
+                            modifier = Modifier.testTag("account_delete_confirm_button")
                         ) {
-                            Text(t, style = MaterialTheme.typography.labelSmall, color = if (selected) palette.primary else palette.textPrimary, fontWeight = FontWeight.Bold)
+                            Text("Delete Account", color = Color.White, fontWeight = FontWeight.ExtraBold)
                         }
                     }
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    types.drop(3).forEach { t ->
-                        val selected = accountType.equals(t, true)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (selected) palette.primary.copy(alpha = 0.22f) else palette.surface)
-                                .border(1.dp, if (selected) palette.primary else palette.surfaceBorder, RoundedCornerShape(10.dp))
-                                .clickable { accountType = t }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(t, style = MaterialTheme.typography.labelSmall, color = if (selected) palette.primary else palette.textPrimary, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = balanceText,
-                    onValueChange = { balanceText = it },
-                    label = { Text(if (accountType == "Credit Card") "Current Used Balance (₹)" else "Opening Balance (₹)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (accountType.equals("Credit Card", true)) {
+                } else {
                     OutlinedTextField(
-                        value = creditLimitText,
-                        onValueChange = { creditLimitText = it },
-                        label = { Text("Credit Card Total Limit (₹)") },
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Account / Wallet Name") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = statementDayText,
-                            onValueChange = { statementDayText = it },
-                            label = { Text("Stmt Day (1-28)") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = dueDayText,
-                            onValueChange = { dueDayText = it },
-                            label = { Text("Due Day (1-28)") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
+                    Text("Account Type", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        types.take(3).forEach { t ->
+                            val selected = accountType.equals(t, true)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) palette.primary.copy(alpha = 0.22f) else palette.surface)
+                                    .border(1.dp, if (selected) palette.primary else palette.surfaceBorder, RoundedCornerShape(10.dp))
+                                    .clickable { accountType = t }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(t, style = MaterialTheme.typography.labelSmall, color = if (selected) palette.primary else palette.textPrimary, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
-                }
-                if (initialAccount != null && onDelete != null) {
-                    OutlinedButton(
-                        onClick = onDelete,
-                        shape = RoundedCornerShape(12.dp),
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        types.drop(3).forEach { t ->
+                            val selected = accountType.equals(t, true)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) palette.primary.copy(alpha = 0.22f) else palette.surface)
+                                    .border(1.dp, if (selected) palette.primary else palette.surfaceBorder, RoundedCornerShape(10.dp))
+                                    .clickable { accountType = t }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(t, style = MaterialTheme.typography.labelSmall, color = if (selected) palette.primary else palette.textPrimary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = balanceText,
+                        onValueChange = { balanceText = it },
+                        label = { Text(if (accountType == "Credit Card") "Current Used Balance (₹)" else "Opening Balance (₹)") },
+                        singleLine = true,
                         modifier = Modifier.fillMaxWidth()
+                    )
+                    if (accountType.equals("Credit Card", true)) {
+                        OutlinedTextField(
+                            value = creditLimitText,
+                            onValueChange = { creditLimitText = it },
+                            label = { Text("Credit Card Total Limit (₹)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = statementDayText,
+                                onValueChange = { statementDayText = it },
+                                label = { Text("Stmt Day (1-28)") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = dueDayText,
+                                onValueChange = { dueDayText = it },
+                                label = { Text("Due Day (1-28)") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    if (initialAccount != null && onDelete != null) {
+                        OutlinedButton(
+                            onClick = { showDeleteConfirm = true },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().testTag("account_delete_button")
+                        ) {
+                            Text("🗑️ Delete Account", color = Color(0xFFFB7185), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("🗑️ Delete Account", color = androidx.compose.ui.graphics.Color(0xFFFB7185), fontWeight = FontWeight.Bold)
+                        TextButton(onClick = onDismiss) {
+                            Text("Cancel", color = palette.textSecondary)
+                        }
+                        Button(
+                            onClick = {
+                                val cleanName = name.trim().ifBlank { "My $accountType" }
+                                val bal = balanceText.toDoubleOrNull() ?: 0.0
+                                val limit = creditLimitText.toDoubleOrNull() ?: 0.0
+                                val sDay = (statementDayText.toIntOrNull() ?: 5).coerceIn(1, 28)
+                                val dDay = (dueDayText.toIntOrNull() ?: 25).coerceIn(1, 28)
+                                onSave(cleanName, accountType, bal, limit, sDay, dDay)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                        ) {
+                            Text("Save Account", color = palette.background, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val cleanName = name.trim().ifBlank { "My $accountType" }
-                    val bal = balanceText.toDoubleOrNull() ?: 0.0
-                    val limit = creditLimitText.toDoubleOrNull() ?: 0.0
-                    val sDay = (statementDayText.toIntOrNull() ?: 5).coerceIn(1, 28)
-                    val dDay = (dueDayText.toIntOrNull() ?: 25).coerceIn(1, 28)
-                    onSave(cleanName, accountType, bal, limit, sDay, dDay)
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
-            ) {
-                Text("Save Account", color = palette.background, fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = palette.textSecondary)
             }
         }
-    )
+    }
 }
 
 @Composable

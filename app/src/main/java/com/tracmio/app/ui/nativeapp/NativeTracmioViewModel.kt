@@ -43,7 +43,7 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
 
     val settingsFlow: StateFlow<LiquidGlassSettings> = prefsStore.settingsFlow.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
+        started = SharingStarted.Eagerly,
         initialValue = prefsStore.getInitialSettings()
     )
 
@@ -60,6 +60,9 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
     private val dailyReminderEnabledFlow = MutableStateFlow(prefsStore.isDailyReminderEnabled())
     private val dailyReminderTimeFlow = MutableStateFlow(prefsStore.getDailyReminderTime())
     private val monthlyBackupEnabledFlow = MutableStateFlow(prefsStore.isMonthlyBackupEnabled())
+    private val customSubcategoriesFlow = MutableStateFlow(prefsStore.getCustomSubcategories())
+    private val hiddenDefaultCategoriesFlow = MutableStateFlow(prefsStore.getHiddenDefaultCategories())
+    private val dashboardCardsFlow = MutableStateFlow(prefsStore.getDashboardCards())
     private val replayWelcomeFlow = MutableStateFlow(false)
     val replayWelcome: StateFlow<Boolean> = replayWelcomeFlow.asStateFlow()
 
@@ -164,13 +167,28 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         )
     }
 
+    private val customizationFlow = combine(
+        categoriesFlow,
+        customSubcategoriesFlow,
+        hiddenDefaultCategoriesFlow,
+        dashboardCardsFlow
+    ) { catEntities, subMap, hiddenDefaults, dashCards ->
+        CustomizationSnapshot(
+            categoryEntities = catEntities,
+            subcategoriesByCategory = subMap,
+            hiddenDefaultCategories = hiddenDefaults,
+            dashboardCards = dashCards
+        )
+    }
+
     val uiState: StateFlow<NativeTracmioUiState> = combine(
         coreLedgerFlow,
         planningExtrasFlow,
         toolsEntitiesFlow,
         rewardAndTrackFlow,
         uiFlagsFlow,
-        auxFlagsFlow
+        auxFlagsFlow,
+        customizationFlow
     ) { array ->
         val core = array[0] as CoreLedgerSnapshot
         val plan = array[1] as PlanningExtrasSnapshot
@@ -178,6 +196,7 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         val rew = array[3] as RewardAndTrackSnapshot
         val flags = array[4] as UiFlagsSnapshot
         val aux = array[5] as AuxFlagsSnapshot
+        val cust = array[6] as CustomizationSnapshot
 
         val totalBal = MoneyPaise.roundRupees(core.accounts.sumOf { FinancialCalculator.balance(it, core.transactions) })
         val totalInc = MoneyPaise.toRupees(
@@ -188,6 +207,20 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             core.transactions.filter { it.type.equals("EXPENSE", true) }
                 .sumOf { if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount) }
         )
+
+        val mergedCategories = buildList {
+            DEFAULT_CATEGORIES.forEach { def ->
+                if (cust.hiddenDefaultCategories.none { it.equals(def, ignoreCase = true) }) {
+                    add(def)
+                }
+            }
+            cust.categoryEntities.forEach { ce ->
+                if (ce.name.isNotBlank() && none { it.equals(ce.name, ignoreCase = true) }) {
+                    add(ce.name)
+                }
+            }
+            if (isEmpty()) add("Other")
+        }
 
         NativeTracmioUiState(
             vaultInitState = aux.vaultInitState,
@@ -220,6 +253,10 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             hasPendingUndo = flags.deletedTx != null || flags.deletedChip != null,
             isAppLocked = flags.isAppLocked,
             appLockState = flags.appLockState,
+            categories = mergedCategories,
+            categoryEntities = cust.categoryEntities,
+            subcategoriesByCategory = cust.subcategoriesByCategory,
+            dashboardCards = cust.dashboardCards,
             pendingNotificationAction = aux.pendingNotificationAction,
             pinnedToolIds = aux.pinnedToolIds,
             dailyReminderEnabled = aux.dailyReminderEnabled,
@@ -236,6 +273,8 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             pendingRefunds = pendingRefundsFlow.value,
             isAppLocked = isAppLockedFlow.value,
             appLockState = appLockStateFlow.value,
+            subcategoriesByCategory = customSubcategoriesFlow.value,
+            dashboardCards = dashboardCardsFlow.value,
             pinnedToolIds = pinnedToolIdsFlow.value,
             dailyReminderEnabled = dailyReminderEnabledFlow.value,
             dailyReminderHour = dailyReminderTimeFlow.value.first,
@@ -748,7 +787,8 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         allocationId: String,
         cashPortion: Double,
         upiPortion: Double,
-        attachmentUri: String? = null
+        attachmentUri: String? = null,
+        assignedTrackerId: Long? = null
     ) {
         if (!isValidPositiveAmount(amount) || !cashPortion.isFinite() || !upiPortion.isFinite() || cashPortion < 0.0 || upiPortion < 0.0) {
             statusMessageFlow.value = "Enter a valid positive transaction amount"
@@ -882,10 +922,173 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                         }
                     }
                     if (type.equals("EXPENSE", true)) applyRoundUpIfEnabled(repo, cleanAmt)
+                    if (assignedTrackerId != null) {
+                        val tracker = repo.customTrackers.first().firstOrNull { it.id == assignedTrackerId }
+                        if (tracker != null) {
+                            val entry = CustomTrackerEntryEntity(
+                                trackerId = tracker.id,
+                                deltaValue = cleanAmt,
+                                note = "$cleanCategory${if (cleanNote.isNotBlank()) " · $cleanNote" else ""}",
+                                timestamp = tx.timestamp
+                            )
+                            repo.insertTrackerEntry(entry)
+                            repo.updateCustomTracker(CustomTrackersCalculator.applyEntryDelta(tracker, entry))
+                        }
+                    }
                 }
                 statusMessageFlow.value = "Saved ${type.lowercase()} (${settingsFlow.value.currencySymbol}${"%,.0f".format(cleanAmt)})"
             }
         }
+    }
+
+    fun addCategory(
+        name: String,
+        type: String = "EXPENSE",
+        icon: String = "🏷️",
+        colorHex: String = "#00F5D4"
+    ) {
+        val cleanName = TracmioSecurityEngine.sanitizeInput(name, 60)
+        if (cleanName.isBlank()) {
+            statusMessageFlow.value = "Enter a category name"
+            return
+        }
+        val repo = requireRepo() ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val hidden = hiddenDefaultCategoriesFlow.value
+            val matchingHidden = hidden.firstOrNull { it.equals(cleanName, ignoreCase = true) }
+            if (matchingHidden != null) {
+                val updatedHidden = hidden - matchingHidden
+                hiddenDefaultCategoriesFlow.value = updatedHidden
+                prefsStore.saveHiddenDefaultCategories(updatedHidden)
+            }
+            val existsInDefault = DEFAULT_CATEGORIES.any { it.equals(cleanName, ignoreCase = true) } &&
+                matchingHidden == null
+            val existsInDb = categoriesFlow.value.any { it.name.equals(cleanName, ignoreCase = true) }
+            if (!existsInDefault && !existsInDb) {
+                repo.insertCategory(
+                    CategoryEntity(
+                        name = cleanName,
+                        type = type.uppercase(),
+                        icon = icon.ifBlank { "🏷️" },
+                        colorHex = colorHex.ifBlank { "#00F5D4" }
+                    )
+                )
+            }
+            statusMessageFlow.value = "Added category '$cleanName'"
+        }
+    }
+
+    fun updateCategory(
+        entity: CategoryEntity?,
+        oldName: String,
+        newName: String,
+        type: String = entity?.type ?: "EXPENSE",
+        icon: String = entity?.icon ?: "🏷️",
+        colorHex: String = entity?.colorHex ?: "#00F5D4"
+    ) {
+        val cleanOld = oldName.trim()
+        val cleanNew = TracmioSecurityEngine.sanitizeInput(newName, 60)
+        if (cleanNew.isBlank()) {
+            statusMessageFlow.value = "Category name cannot be empty"
+            return
+        }
+        val repo = requireRepo() ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.runInTransaction {
+                if (entity != null) {
+                    repo.insertCategory(
+                        entity.copy(
+                            name = cleanNew,
+                            type = type.uppercase(),
+                            icon = icon.ifBlank { "🏷️" },
+                            colorHex = colorHex.ifBlank { "#00F5D4" }
+                        )
+                    )
+                } else {
+                    if (DEFAULT_CATEGORIES.any { it.equals(cleanOld, ignoreCase = true) }) {
+                        val updatedHidden = hiddenDefaultCategoriesFlow.value + cleanOld
+                        hiddenDefaultCategoriesFlow.value = updatedHidden
+                        prefsStore.saveHiddenDefaultCategories(updatedHidden)
+                    }
+                    repo.insertCategory(
+                        CategoryEntity(
+                            name = cleanNew,
+                            type = type.uppercase(),
+                            icon = icon.ifBlank { "🏷️" },
+                            colorHex = colorHex.ifBlank { "#00F5D4" }
+                        )
+                    )
+                }
+                if (!cleanOld.equals(cleanNew, ignoreCase = true)) {
+                    repo.renameTransactionCategory(cleanOld, cleanNew)
+                }
+            }
+            statusMessageFlow.value = "Updated category '$cleanNew'"
+        }
+    }
+
+    fun deleteCategory(entity: CategoryEntity?, name: String) {
+        val cleanName = name.trim()
+        if (cleanName.equals("Other", ignoreCase = true)) {
+            statusMessageFlow.value = "'Other' fallback category cannot be deleted"
+            return
+        }
+        val repo = requireRepo() ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            if (entity != null) {
+                repo.deleteCategory(entity)
+            }
+            val matchingDefault = DEFAULT_CATEGORIES.firstOrNull { it.equals(cleanName, ignoreCase = true) }
+            if (matchingDefault != null) {
+                val updatedHidden = hiddenDefaultCategoriesFlow.value + matchingDefault
+                hiddenDefaultCategoriesFlow.value = updatedHidden
+                prefsStore.saveHiddenDefaultCategories(updatedHidden)
+            }
+            statusMessageFlow.value = "Removed category '$cleanName'"
+        }
+    }
+
+    fun addSubcategory(category: String, subcategory: String) {
+        val cleanCat = TracmioSecurityEngine.sanitizeInput(category, 60).ifBlank { "Other" }
+        val cleanSub = TracmioSecurityEngine.sanitizeInput(subcategory, 60)
+        if (cleanSub.isBlank()) {
+            statusMessageFlow.value = "Enter a subcategory name"
+            return
+        }
+        val current = customSubcategoriesFlow.value.toMutableMap()
+        val existingList = current[cleanCat].orEmpty()
+        if (existingList.none { it.equals(cleanSub, ignoreCase = true) }) {
+            current[cleanCat] = existingList + cleanSub
+            customSubcategoriesFlow.value = current
+            prefsStore.saveCustomSubcategories(current)
+        }
+        statusMessageFlow.value = "Saved subcategory '$cleanSub'"
+    }
+
+    fun toggleDashboardCardVisibility(cardId: DashboardCardId) {
+        val updated = dashboardCardsFlow.value.map { card ->
+            if (card.id == cardId) card.copy(visible = !card.visible) else card
+        }
+        dashboardCardsFlow.value = updated
+        prefsStore.saveDashboardCards(updated)
+    }
+
+    fun moveDashboardCard(cardId: DashboardCardId, delta: Int) {
+        val list = dashboardCardsFlow.value.toMutableList()
+        val idx = list.indexOfFirst { it.id == cardId }
+        val target = idx + delta
+        if (idx >= 0 && target in list.indices) {
+            val item = list.removeAt(idx)
+            list.add(target, item)
+            dashboardCardsFlow.value = list
+            prefsStore.saveDashboardCards(list)
+        }
+    }
+
+    fun resetDashboardCustomization() {
+        val defaults = prefsStore.resetDashboardCards()
+        dashboardCardsFlow.value = defaults
+        statusMessageFlow.value = "Dashboard layout reset to default"
     }
 
     private suspend fun applyRoundUpIfEnabled(repo: FinanceRepository, expenseAmount: Double) {
@@ -1955,5 +2158,12 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         val dailyReminderHour: Int,
         val dailyReminderMinute: Int,
         val monthlyBackupEnabled: Boolean
+    )
+
+    private data class CustomizationSnapshot(
+        val categoryEntities: List<CategoryEntity>,
+        val subcategoriesByCategory: Map<String, List<String>>,
+        val hiddenDefaultCategories: Set<String>,
+        val dashboardCards: List<DashboardCardConfig>
     )
 }

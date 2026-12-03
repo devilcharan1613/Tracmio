@@ -53,6 +53,55 @@ data class AppLockState(
     val secureStorageAvailable: Boolean = true
 )
 
+enum class DashboardCardId(val defaultTitle: String, val description: String) {
+    TOTAL_BALANCE("Total Balance", "Aurora balance hero card with Income & Expense totals"),
+    SAFE_TO_SPEND("Safe to Spend Today", "Daily spending allowance from monthly budget & income"),
+    MONTHLY_PACE("Monthly Pace", "Monthly spend pace bar with target needle"),
+    QUICK_STATS("Quick Stats (2×2)", "Borrowed, Lent, Net Worth & Transactions tiles"),
+    RECENT_TRANSACTIONS("Recent Transactions", "Latest 4 ledger entries"),
+    ACCOUNTS_STRIP("Accounts & Wallets Strip", "Horizontal wallet quick overview"),
+    QUICK_SPEND_CHIPS("1-Tap Quick Spend", "Instant one-tap expense chips"),
+    QUICK_INTELLIGENCE("Quick Intelligence", "Financial X-Ray, Story, Spending DNA & Calendar"),
+    SMS_QUICK_LOG("UPI / SMS Quick-Log", "Offline UPI & bank alert parser")
+}
+
+data class DashboardCardConfig(
+    val id: DashboardCardId,
+    val visible: Boolean = true
+)
+
+val DEFAULT_DASHBOARD_CARDS: List<DashboardCardConfig> = listOf(
+    DashboardCardConfig(DashboardCardId.TOTAL_BALANCE, true),
+    DashboardCardConfig(DashboardCardId.SAFE_TO_SPEND, true),
+    DashboardCardConfig(DashboardCardId.MONTHLY_PACE, true),
+    DashboardCardConfig(DashboardCardId.QUICK_STATS, true),
+    DashboardCardConfig(DashboardCardId.RECENT_TRANSACTIONS, true),
+    DashboardCardConfig(DashboardCardId.ACCOUNTS_STRIP, true),
+    DashboardCardConfig(DashboardCardId.QUICK_SPEND_CHIPS, true),
+    DashboardCardConfig(DashboardCardId.QUICK_INTELLIGENCE, true),
+    DashboardCardConfig(DashboardCardId.SMS_QUICK_LOG, true)
+)
+
+val DEFAULT_CATEGORIES: List<String> = listOf(
+    "Food & Chai",
+    "Khata & Kirana",
+    "Transport & Travel",
+    "SIM, WiFi & Bills",
+    "College & Exams",
+    "Family & Income",
+    "Shopping & Personal",
+    "Health & Medical",
+    "Entertainment",
+    "Investment",
+    "Fuel & Commute",
+    "Rent & Housing",
+    "Recharge & WiFi",
+    "Gifts & Celebrations",
+    "Business & Studio",
+    "Pets & Care",
+    "Other"
+)
+
 data class NativeTracmioUiState(
     val vaultInitState: com.tracmio.app.data.security.TracmioSecurityEngine.VaultInitState =
         com.tracmio.app.data.security.TracmioSecurityEngine.VaultInitState.Ready,
@@ -90,25 +139,10 @@ data class NativeTracmioUiState(
     val hasPendingUndo: Boolean = false,
     val isAppLocked: Boolean = false,
     val appLockState: AppLockState = AppLockState(),
-    val categories: List<String> = listOf(
-        "Food & Chai",
-        "Khata & Kirana",
-        "Transport & Travel",
-        "SIM, WiFi & Bills",
-        "College & Exams",
-        "Family & Income",
-        "Shopping & Personal",
-        "Health & Medical",
-        "Entertainment",
-        "Investment",
-        "Fuel & Commute",
-        "Rent & Housing",
-        "Recharge & WiFi",
-        "Gifts & Celebrations",
-        "Business & Studio",
-        "Pets & Care",
-        "Other"
-    ),
+    val categories: List<String> = DEFAULT_CATEGORIES,
+    val categoryEntities: List<CategoryEntity> = emptyList(),
+    val subcategoriesByCategory: Map<String, List<String>> = emptyMap(),
+    val dashboardCards: List<DashboardCardConfig> = DEFAULT_DASHBOARD_CARDS,
     val pendingNotificationAction: String? = null,
     val pinnedToolIds: List<String> = emptyList(),
     val dailyReminderEnabled: Boolean = false,

@@ -138,9 +138,11 @@ fun NativeTracmioApp(
 
     var showAddTxSheet by remember { mutableStateOf(false) }
     var addTxInitialType by remember { mutableStateOf("EXPENSE") }
+    var addTxInitialAccountId by remember { mutableStateOf<Long?>(null) }
     var editingTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
     var receiptTransaction by remember { mutableStateOf<TransactionEntity?>(null) }
     var initialLedgerSearch by remember { mutableStateOf("") }
+    var initialLedgerCategoryFilter by remember { mutableStateOf<String?>(null) }
     var dockVisible by remember { mutableStateOf(true) }
 
     LaunchedEffect(currentRoute) {
@@ -331,15 +333,32 @@ fun NativeTracmioApp(
                                 state = state,
                                 settings = settings,
                                 palette = palette,
-                                viewModel = viewModel
+                                viewModel = viewModel,
+                                hostCallbacks = hostCallbacks,
+                                onQuickAddForAccount = { accId, txType ->
+                                    editingTransaction = null
+                                    addTxInitialAccountId = accId
+                                    addTxInitialType = txType
+                                    showAddTxSheet = true
+                                },
+                                onOpenTransactionReceipt = { receiptTransaction = it }
                             )
                             "transactions" -> TransactionsListScreen(
                                 state = state,
                                 settings = settings,
                                 palette = palette,
                                 viewModel = viewModel,
+                                hostCallbacks = hostCallbacks,
                                 initialSearchQuery = initialLedgerSearch,
                                 onConsumeInitialSearchQuery = { initialLedgerSearch = "" },
+                                initialCategoryFilter = initialLedgerCategoryFilter,
+                                onConsumeInitialCategoryFilter = { initialLedgerCategoryFilter = null },
+                                onQuickAdd = {
+                                    editingTransaction = null
+                                    addTxInitialAccountId = null
+                                    addTxInitialType = "EXPENSE"
+                                    showAddTxSheet = true
+                                },
                                 onOpenReceipt = { receiptTransaction = it }
                             )
                             "more" -> MoreScreen(
@@ -400,10 +419,11 @@ fun NativeTracmioApp(
                                 settings = settings,
                                 palette = palette,
                                 viewModel = viewModel,
+                                hostCallbacks = hostCallbacks,
                                 onBack = { navigateBack() },
                                 onSelectSubRoute = { replaceSubRoute(it) },
                                 onFilterCategoryInLedger = { cat ->
-                                    initialLedgerSearch = cat
+                                    initialLedgerCategoryFilter = cat
                                     navigateTo("transactions")
                                 }
                             )
@@ -508,10 +528,12 @@ fun NativeTracmioApp(
                     viewModel = viewModel,
                     editingTransaction = editingTransaction,
                     initialType = addTxInitialType,
+                    initialAccountId = addTxInitialAccountId,
                     hostCallbacks = hostCallbacks,
                     onDismiss = {
                         showAddTxSheet = false
                         editingTransaction = null
+                        addTxInitialAccountId = null
                     }
                 )
             }

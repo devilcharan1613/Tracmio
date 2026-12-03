@@ -16,6 +16,25 @@ interface NativeHostCallbacks {
     fun importLegacyDatabaseFile()
     fun exportWorkbookXlsx(fileName: String)
     fun exportCsv(fileName: String)
+    fun exportTransactionsWorkbookXlsx(
+        fileName: String,
+        accounts: List<AccountEntity>,
+        transactions: List<TransactionEntity>,
+        onComplete: (Boolean, String) -> Unit = { _, _ -> }
+    )
+    fun exportTransactionsCsv(
+        fileName: String,
+        transactions: List<TransactionEntity>,
+        onComplete: (Boolean, String) -> Unit = { _, _ -> }
+    )
+    fun exportTransactionsPdf(
+        fileName: String,
+        accounts: List<AccountEntity>,
+        transactions: List<TransactionEntity>,
+        onComplete: (Boolean, String) -> Unit = { _, _ -> }
+    )
+    fun shareExportFile(fileName: String, mimeType: String, bytes: ByteArray): Result<String>
+    fun openExportFile(fileName: String, mimeType: String, bytes: ByteArray): Result<String>
     fun importCsv()
     fun printReceipt(tx: TransactionEntity, accountName: String)
     fun printStatement(accounts: List<AccountEntity>, transactions: List<TransactionEntity>)

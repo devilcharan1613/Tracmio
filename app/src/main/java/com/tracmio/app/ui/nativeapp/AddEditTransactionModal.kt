@@ -1,0 +1,1105 @@
+package com.tracmio.app.ui.nativeapp
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tracmio.app.data.FinancialCalculator
+import com.tracmio.app.data.NativeLedgerCalculator
+import com.tracmio.app.data.NativeTracmioUiState
+import com.tracmio.app.data.local.CategoryEntity
+import com.tracmio.app.data.local.TransactionEntity
+import java.text.SimpleDateFormat
+import java.util.*
+
+@Composable
+fun AddEditTransactionSheet(
+    state: NativeTracmioUiState,
+    settings: LiquidGlassSettings,
+    palette: ThemePalette,
+    viewModel: NativeTracmioViewModel,
+    editingTransaction: TransactionEntity? = null,
+    initialType: String = "EXPENSE",
+    initialAccountId: Long? = null,
+    hostCallbacks: NativeHostCallbacks? = null,
+    onDismiss: () -> Unit
+) {
+    val curr = settings.currencySymbol
+    var txType by remember { mutableStateOf(editingTransaction?.type ?: initialType) }
+    var amountExpression by remember { mutableStateOf(editingTransaction?.amount?.toString() ?: "") }
+    var calcError by remember { mutableStateOf<String?>(null) }
+    var selectedAccountId by remember {
+        mutableLongStateOf(editingTransaction?.accountId ?: initialAccountId ?: state.accounts.firstOrNull()?.id ?: 1L)
+    }
+    var transferToAccountId by remember {
+        mutableLongStateOf(
+            editingTransaction?.transferAccountId
+                ?: state.accounts.firstOrNull { it.id != selectedAccountId }?.id
+                ?: selectedAccountId
+        )
+    }
+    var selectedCategory by remember { mutableStateOf(editingTransaction?.category ?: "Select Category") }
+    var subcategory by remember { mutableStateOf(editingTransaction?.subcategory ?: "") }
+    var paymentMethod by remember { mutableStateOf(editingTransaction?.paymentMethod ?: "UPI") }
+    var upiApp by remember { mutableStateOf(editingTransaction?.upiApp ?: "GPay") }
+    var showCustomUpiInput by remember { mutableStateOf(false) }
+    var incomeSource by remember { mutableStateOf("💼 Own Earnings / Freelance") }
+    var selectedPersonName by remember { mutableStateOf("") }
+    var noteText by remember { mutableStateOf(editingTransaction?.note ?: "") }
+    var warrantyDate by remember { mutableStateOf(editingTransaction?.warrantyDate ?: "") }
+    var selectedAllocationId by remember { mutableStateOf(editingTransaction?.allocationId ?: "") }
+    var attachmentUri by remember { mutableStateOf(editingTransaction?.attachmentUri) }
+    var assignedTrackerId by remember { mutableStateOf<Long?>(null) }
+
+    var cashPortionText by remember { mutableStateOf("") }
+    var upiPortionText by remember { mutableStateOf("") }
+
+    var showCreateAccountDialog by remember { mutableStateOf(false) }
+    var createAccountDefaultType by remember { mutableStateOf("Wallet") }
+    var showAddCategoryDialog by remember { mutableStateOf(false) }
+    var showManageCategoriesDialog by remember { mutableStateOf(false) }
+    var showAddSubcategoryDialog by remember { mutableStateOf(false) }
+    var isSubmitting by remember { mutableStateOf(false) }
+
+    val selectedAccount = state.accounts.firstOrNull { it.id == selectedAccountId }
+    val accountAllocations = remember(selectedAccount) {
+        NativeLedgerCalculator.parseAllocations(selectedAccount?.allocationsJson)
+    }
+    val categorySubcategories = remember(state.subcategoriesByCategory, selectedCategory) {
+        if (selectedCategory == "Select Category") emptyList()
+        else state.subcategoriesByCategory[selectedCategory].orEmpty()
+    }
+    val suggestedTags = remember(state.transactions) {
+        val fromTxns = NativeLedgerCalculator.summarizeHashtags(state.transactions).map { it.tag }
+        (fromTxns + listOf("#food", "#trip", "#office", "#bills", "#college")).distinct().take(8)
+    }
+
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val animatedDragY by animateFloatAsState(targetValue = dragOffsetY, label = "sheet_pull_dismiss")
+
+    Box(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.68f))
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clickable(onClick = onDismiss)
+        )
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(9f)
+                .graphicsLayer { translationY = animatedDragY.coerceAtLeast(0f) },
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = palette.surfaceElevated
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Pull-down drag handle + Header
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {
+                            detectVerticalDragGestures(
+                                onDragEnd = {
+                                    if (dragOffsetY > 140f) onDismiss() else dragOffsetY = 0f
+                                },
+                                onDragCancel = { dragOffsetY = 0f },
+                                onVerticalDrag = { _, dragAmount ->
+                                    dragOffsetY = (dragOffsetY + dragAmount).coerceAtLeast(0f)
+                                }
+                            )
+                        }
+                        .testTag("add_tx_sheet_drag_handle"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(44.dp)
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.textSecondary.copy(alpha = 0.45f))
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (editingTransaction == null) "➕ Add Transaction" else "✏️ Edit Transaction",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = palette.textPrimary
+                        )
+                        TextButton(onClick = onDismiss) {
+                            Text("✕ Close", color = palette.textSecondary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                // 5-Card Transaction Type Grid
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("INCOME", "EXPENSE", "TRANSFER", "BORROW", "LEND").forEach { type ->
+                        val sel = txType.equals(type, true)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (sel) palette.primary else palette.surface)
+                                .clickable { txType = type }
+                                .padding(vertical = 10.dp)
+                                .testTag("add_tx_type_${type.lowercase()}")
+                        ) {
+                            Text(
+                                type.lowercase().replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (sel) palette.background else palette.textPrimary
+                            )
+                        }
+                    }
+                }
+
+                // Amount with Safe Inline Math & = Calc button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = amountExpression,
+                        onValueChange = {
+                            amountExpression = it
+                            calcError = null
+                        },
+                        label = { Text("Amount ($curr) · Supports 120+45+30") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f).testTag("add_tx_amount_input")
+                    )
+                    Button(
+                        onClick = {
+                            val result = FinancialCalculator.evaluateMathExpression(amountExpression)
+                            if (result != null && result.isFinite() && result > 0.0) {
+                                amountExpression = if (result % 1.0 == 0.0) result.toLong().toString() else "%.2f".format(Locale.US, result)
+                                calcError = null
+                            } else {
+                                calcError = "Enter a valid positive amount or math expression (e.g. 120+45)"
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.surface),
+                        modifier = Modifier.testTag("add_tx_calc_button")
+                    ) {
+                        Text("= Calc", color = palette.primary, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+                if (calcError != null) {
+                    Text(calcError!!, style = MaterialTheme.typography.labelSmall, color = Color(0xFFFB7185))
+                }
+
+                if (txType.equals("INCOME", true)) {
+                    Text("Income Source", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("💼 Own Earnings / Freelance", "🏠 Parent / Family Pocket-Money").forEach { src ->
+                            val sel = incomeSource == src
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (sel) palette.primary.copy(alpha = 0.22f) else palette.surface)
+                                    .border(1.dp, if (sel) palette.primary else palette.surfaceBorder, RoundedCornerShape(12.dp))
+                                    .clickable { incomeSource = src }
+                                    .padding(10.dp)
+                            ) {
+                                Text(src, style = MaterialTheme.typography.labelSmall, color = if (sel) palette.primary else palette.textPrimary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                // Account / Wallet Selector + Quick Add Wallet / Account
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Account / Wallet", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = palette.surface,
+                            modifier = Modifier.clickable {
+                                createAccountDefaultType = "Wallet"
+                                showCreateAccountDialog = true
+                            }
+                        ) {
+                            Text("+ Add Wallet", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = palette.primary, fontWeight = FontWeight.Bold)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = palette.surface,
+                            modifier = Modifier.clickable {
+                                createAccountDefaultType = "Bank"
+                                showCreateAccountDialog = true
+                            }
+                        ) {
+                            Text("+ Add Account", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = palette.primary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.accounts.forEach { acc ->
+                        val sel = selectedAccountId == acc.id
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (sel) palette.primary else palette.surface)
+                                .clickable {
+                                    selectedAccountId = acc.id
+                                    if (transferToAccountId == acc.id) {
+                                        transferToAccountId = state.accounts.firstOrNull { it.id != acc.id }?.id ?: acc.id
+                                    }
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(acc.name, color = if (sel) palette.background else palette.textPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+
+                if (txType.equals("TRANSFER", true) && editingTransaction == null) {
+                    val destAccounts = state.accounts.filter { it.id != selectedAccountId }
+                    Text("Transfer To Account / Wallet", style = MaterialTheme.typography.labelMedium, color = palette.primary)
+                    if (destAccounts.isEmpty()) {
+                        Text(
+                            "Add a second account/wallet above to transfer funds.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFFBBF24)
+                        )
+                    } else {
+                        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            destAccounts.forEach { acc ->
+                                val sel = transferToAccountId == acc.id
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (sel) palette.primary else palette.surface)
+                                        .clickable { transferToAccountId = acc.id }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    Text(acc.name, color = if (sel) palette.background else palette.textPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (accountAllocations.isNotEmpty()) {
+                    Text("Deduct / Credit Account Allocation Bucket", style = MaterialTheme.typography.labelMedium, color = palette.primary)
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        accountAllocations.forEach { alloc ->
+                            val sel = selectedAllocationId == alloc.id
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (sel) palette.primary else palette.surface)
+                                    .clickable { selectedAllocationId = if (sel) "" else alloc.id }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    "${alloc.category} ($curr${"%,.0f".format(alloc.allocatedAmount)})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (sel) palette.background else palette.textPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Category Section with + Add Category & Manage Categories
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Category", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = palette.surface,
+                            modifier = Modifier
+                                .clickable { showAddCategoryDialog = true }
+                                .testTag("add_tx_add_category_button")
+                        ) {
+                            Text("+ Category", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = palette.primary, fontWeight = FontWeight.Bold)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = palette.surface,
+                            modifier = Modifier
+                                .clickable { showManageCategoriesDialog = true }
+                                .testTag("add_tx_manage_categories_button")
+                        ) {
+                            Text("⚙️ Manage", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (listOf("Select Category") + state.categories).forEach { cat ->
+                        val sel = selectedCategory.equals(cat, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (sel) palette.primary else palette.surface)
+                                .clickable { selectedCategory = cat }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(cat, style = MaterialTheme.typography.labelSmall, color = if (sel) palette.background else palette.textPrimary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                // Subcategory selection + Add Subcategory
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Subcategory (Optional)", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = palette.surface,
+                        modifier = Modifier
+                            .clickable { showAddSubcategoryDialog = true }
+                            .testTag("add_tx_add_subcategory_button")
+                    ) {
+                        Text("+ Subcategory", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = palette.primary, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                if (categorySubcategories.isNotEmpty()) {
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        categorySubcategories.forEach { sub ->
+                            val sel = subcategory.equals(sub, ignoreCase = true)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (sel) palette.primary.copy(alpha = 0.25f) else palette.surface)
+                                    .border(1.dp, if (sel) palette.primary else palette.surfaceBorder, RoundedCornerShape(10.dp))
+                                    .clickable { subcategory = if (sel) "" else sub }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(sub, style = MaterialTheme.typography.labelSmall, color = if (sel) palette.primary else palette.textPrimary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = subcategory,
+                    onValueChange = { subcategory = it },
+                    label = { Text("Subcategory (Optional · e.g. Swiggy, Metro)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("add_tx_subcategory_input")
+                )
+
+                // Payment Method including Half-Cash + Half-UPI Split
+                Text("Payment Method", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("UPI", "Cash", "Card", "Bank Transfer", "NetBanking", "Half-Cash + Half-UPI Split").forEach { pm ->
+                        val sel = paymentMethod == pm
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (sel) palette.primary else palette.surface)
+                                .clickable { paymentMethod = pm }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(pm, style = MaterialTheme.typography.labelSmall, color = if (sel) palette.background else palette.textPrimary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                if (txType.equals("BORROW", true) || txType.equals("LEND", true)) {
+                    Text("Person / Split Contact", style = MaterialTheme.typography.labelMedium, color = palette.primary)
+                    if (state.persons.isNotEmpty()) {
+                        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.persons.forEach { p ->
+                                val sel = selectedPersonName == p.name
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (sel) palette.primary.copy(alpha = 0.25f) else palette.surface)
+                                        .border(1.dp, if (sel) palette.primary else palette.surfaceBorder, RoundedCornerShape(10.dp))
+                                        .clickable { selectedPersonName = if (sel) "" else p.name }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text("👤 ${p.name}", style = MaterialTheme.typography.labelSmall, color = if (sel) palette.primary else palette.textPrimary, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = selectedPersonName,
+                        onValueChange = { selectedPersonName = it },
+                        label = { Text("Person Name (for Borrow / Lend)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                if (paymentMethod == "UPI") {
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("GPay", "PhonePe", "Paytm", "BHIM", "CRED", "Amazon Pay").forEach { app ->
+                            val sel = upiApp == app && !showCustomUpiInput
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (sel) palette.primary.copy(alpha = 0.25f) else palette.surface)
+                                    .border(1.dp, if (sel) palette.primary else palette.surfaceBorder, RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        showCustomUpiInput = false
+                                        upiApp = app
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(app, style = MaterialTheme.typography.labelSmall, color = if (sel) palette.primary else palette.textPrimary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (showCustomUpiInput) palette.primary.copy(alpha = 0.25f) else palette.surface)
+                                .border(1.dp, if (showCustomUpiInput) palette.primary else palette.surfaceBorder, RoundedCornerShape(10.dp))
+                                .clickable { showCustomUpiInput = !showCustomUpiInput }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("+ Custom UPI", style = MaterialTheme.typography.labelSmall, color = palette.primary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (showCustomUpiInput) {
+                        OutlinedTextField(
+                            value = upiApp,
+                            onValueChange = { upiApp = it },
+                            label = { Text("Custom UPI App Name") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                if (paymentMethod == "Half-Cash + Half-UPI Split") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = cashPortionText,
+                            onValueChange = { cashPortionText = it },
+                            label = { Text("Cash Portion ($curr)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = upiPortionText,
+                            onValueChange = { upiPortionText = it },
+                            label = { Text("UPI Portion ($curr)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // Notes & Quick #Hashtag Chips
+                OutlinedTextField(
+                    value = noteText,
+                    onValueChange = { noteText = it },
+                    label = { Text("Notes & #Hashtags (e.g. Coffee #cafe #weekend)") },
+                    modifier = Modifier.fillMaxWidth().testTag("add_tx_note_input")
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    suggestedTags.forEach { tag ->
+                        val active = noteText.contains(tag, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) palette.primary.copy(alpha = 0.24f) else palette.surface)
+                                .border(1.dp, if (active) palette.primary else palette.surfaceBorder, RoundedCornerShape(10.dp))
+                                .clickable {
+                                    noteText = if (active) {
+                                        noteText.replace(tag, "", ignoreCase = true).replace(Regex("\\s+"), " ").trim()
+                                    } else {
+                                        "${noteText.trim()} $tag".trim()
+                                    }
+                                }
+                                .padding(horizontal = 9.dp, vertical = 5.dp)
+                        ) {
+                            Text(tag, style = MaterialTheme.typography.labelSmall, color = if (active) palette.primary else palette.textSecondary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                // Custom Tracker Assignment
+                if (state.customTrackers.isNotEmpty() && editingTransaction == null && !txType.equals("TRANSFER", true)) {
+                    Text("Assign to Custom Tracker (Optional)", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val noneSel = assignedTrackerId == null
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (noneSel) palette.primary else palette.surface)
+                                .clickable { assignedTrackerId = null }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("None", style = MaterialTheme.typography.labelSmall, color = if (noneSel) palette.background else palette.textPrimary, fontWeight = FontWeight.Bold)
+                        }
+                        state.customTrackers.forEach { tracker ->
+                            val sel = assignedTrackerId == tracker.id
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (sel) palette.primary else palette.surface)
+                                    .clickable { assignedTrackerId = if (sel) null else tracker.id }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text("${tracker.icon} ${tracker.title}", style = MaterialTheme.typography.labelSmall, color = if (sel) palette.background else palette.textPrimary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = warrantyDate,
+                    onValueChange = { warrantyDate = it },
+                    label = { Text("Warranty / Return Deadline Date (Optional YYYY-MM-DD)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (hostCallbacks != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = { hostCallbacks.pickTrackerAttachment { _, _, localPath, _ -> attachmentUri = localPath } },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("🖼️ Attach Photo", color = palette.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = { hostCallbacks.captureReceiptPhoto { _, _, localPath, _ -> attachmentUri = localPath } },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("📷 Camera Receipt", color = palette.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (!attachmentUri.isNullOrBlank()) {
+                        Text("📎 Receipt Photo Attached", style = MaterialTheme.typography.labelSmall, color = Color(0xFF34D399), fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        if (isSubmitting) return@Button
+                        val evaluated = FinancialCalculator.evaluateMathExpression(amountExpression)
+                            ?: amountExpression.toDoubleOrNull()
+                            ?: 0.0
+                        if (!evaluated.isFinite() || evaluated <= 0.0) {
+                            calcError = "Enter a valid positive amount"
+                            return@Button
+                        }
+                        if (txType.equals("TRANSFER", true) && editingTransaction == null) {
+                            if (transferToAccountId == selectedAccountId) {
+                                viewModel.postStatus("Select a different destination account for transfer")
+                                return@Button
+                            }
+                            isSubmitting = true
+                            viewModel.transferFunds(
+                                fromId = selectedAccountId,
+                                toId = transferToAccountId,
+                                amount = evaluated,
+                                note = noteText.trim().ifBlank { "Account Transfer" }
+                            )
+                            onDismiss()
+                            return@Button
+                        }
+                        isSubmitting = true
+                        val finalCat = if (selectedCategory == "Select Category") "Other" else selectedCategory
+                        val finalSubcat = subcategory.trim().ifBlank {
+                            when {
+                                txType.equals("INCOME", true) -> incomeSource
+                                selectedPersonName.isNotBlank() -> "Person: ${selectedPersonName.trim()}"
+                                else -> ""
+                            }
+                        }
+                        viewModel.saveTransaction(
+                            editingId = editingTransaction?.id,
+                            accountId = selectedAccountId,
+                            type = txType,
+                            amount = evaluated,
+                            category = finalCat,
+                            subcategory = finalSubcat,
+                            paymentMethod = paymentMethod,
+                            upiApp = if (paymentMethod == "UPI") upiApp else "",
+                            note = noteText.trim(),
+                            warrantyDate = warrantyDate.trim(),
+                            allocationId = selectedAllocationId,
+                            cashPortion = cashPortionText.toDoubleOrNull() ?: 0.0,
+                            upiPortion = upiPortionText.toDoubleOrNull() ?: 0.0,
+                            attachmentUri = attachmentUri,
+                            assignedTrackerId = assignedTrackerId
+                        )
+                        onDismiss()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth().height(52.dp).testTag("add_tx_save_button")
+                ) {
+                    Text(
+                        if (editingTransaction == null) "Save Transaction" else "Update Transaction",
+                        color = palette.background,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+        }
+    }
+
+    if (showCreateAccountDialog) {
+        AccountEditDialog(
+            initialAccount = null,
+            palette = palette,
+            onDismiss = { showCreateAccountDialog = false },
+            onSave = { name, type, bal, limit, stmt, due ->
+                viewModel.saveAccount(null, name, type.ifBlank { createAccountDefaultType }, bal, limit, stmt, due)
+                showCreateAccountDialog = false
+            }
+        )
+    }
+    }
+
+    if (showAddCategoryDialog) {
+        var newCatName by remember { mutableStateOf("") }
+        var newCatIcon by remember { mutableStateOf("🏷️") }
+        AlertDialog(
+            onDismissRequest = { showAddCategoryDialog = false },
+            containerColor = palette.surfaceElevated,
+            title = { Text("➕ Add Category", fontWeight = FontWeight.ExtraBold, color = palette.primary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = newCatName,
+                        onValueChange = { newCatName = it },
+                        label = { Text("Category Name (e.g. Gym & Fitness)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("quick_add_category_input")
+                    )
+                    OutlinedTextField(
+                        value = newCatIcon,
+                        onValueChange = { newCatIcon = it },
+                        label = { Text("Emoji Icon") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmed = newCatName.trim()
+                        if (trimmed.isNotBlank()) {
+                            viewModel.addCategory(trimmed, txType, newCatIcon.trim().ifBlank { "🏷️" })
+                            selectedCategory = trimmed
+                            showAddCategoryDialog = false
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    modifier = Modifier.testTag("quick_add_category_confirm")
+                ) {
+                    Text("Save Category", color = palette.background, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddCategoryDialog = false }) {
+                    Text("Cancel", color = palette.textSecondary)
+                }
+            }
+        )
+    }
+
+    if (showAddSubcategoryDialog) {
+        val targetCat = if (selectedCategory == "Select Category") "Other" else selectedCategory
+        var newSubName by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddSubcategoryDialog = false },
+            containerColor = palette.surfaceElevated,
+            title = { Text("➕ Add Subcategory", fontWeight = FontWeight.ExtraBold, color = palette.primary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("For category: $targetCat", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    OutlinedTextField(
+                        value = newSubName,
+                        onValueChange = { newSubName = it },
+                        label = { Text("Subcategory Name (e.g. Swiggy Instamart)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("quick_add_subcategory_input")
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmed = newSubName.trim()
+                        if (trimmed.isNotBlank()) {
+                            if (selectedCategory == "Select Category") selectedCategory = "Other"
+                            viewModel.addSubcategory(targetCat, trimmed)
+                            subcategory = trimmed
+                            showAddSubcategoryDialog = false
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    modifier = Modifier.testTag("quick_add_subcategory_confirm")
+                ) {
+                    Text("Save Subcategory", color = palette.background, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddSubcategoryDialog = false }) {
+                    Text("Cancel", color = palette.textSecondary)
+                }
+            }
+        )
+    }
+
+    if (showManageCategoriesDialog) {
+        CategoryManagerDialog(
+            categories = state.categories,
+            categoryEntities = state.categoryEntities,
+            palette = palette,
+            onAddCategory = { name -> viewModel.addCategory(name, txType) },
+            onUpdateCategory = { entity, oldName, newName ->
+                viewModel.updateCategory(entity, oldName, newName)
+                if (selectedCategory.equals(oldName, ignoreCase = true)) {
+                    selectedCategory = newName
+                }
+            },
+            onDeleteCategory = { entity, name ->
+                viewModel.deleteCategory(entity, name)
+                if (selectedCategory.equals(name, ignoreCase = true)) {
+                    selectedCategory = "Select Category"
+                }
+            },
+            onDismiss = { showManageCategoriesDialog = false }
+        )
+    }
+}
+
+@Composable
+fun CategoryManagerDialog(
+    categories: List<String>,
+    categoryEntities: List<CategoryEntity>,
+    palette: ThemePalette,
+    onAddCategory: (String) -> Unit,
+    onUpdateCategory: (CategoryEntity?, String, String) -> Unit,
+    onDeleteCategory: (CategoryEntity?, String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var newCategoryText by remember { mutableStateOf("") }
+    var editingTarget by remember { mutableStateOf<Pair<CategoryEntity?, String>?>(null) }
+    var editNameText by remember { mutableStateOf("") }
+    var deleteConfirmTarget by remember { mutableStateOf<Pair<CategoryEntity?, String>?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = palette.surfaceElevated,
+        title = { Text("⚙️ Manage Categories", fontWeight = FontWeight.ExtraBold, color = palette.primary) },
+        text = {
+            Column(
+                modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = newCategoryText,
+                        onValueChange = { newCategoryText = it },
+                        label = { Text("New Category") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            val clean = newCategoryText.trim()
+                            if (clean.isNotBlank()) {
+                                onAddCategory(clean)
+                                newCategoryText = ""
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                    ) {
+                        Text("+ Add", color = palette.background, fontWeight = FontWeight.Bold)
+                    }
+                }
+                HorizontalDivider(color = palette.surfaceBorder)
+                categories.forEach { catName ->
+                    val entity = categoryEntities.firstOrNull { it.name.equals(catName, ignoreCase = true) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(palette.surface)
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${entity?.icon ?: "🏷️"} $catName",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(
+                                onClick = {
+                                    editingTarget = entity to catName
+                                    editNameText = catName
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text("Edit", color = palette.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            }
+                            if (!catName.equals("Other", ignoreCase = true)) {
+                                TextButton(
+                                    onClick = { deleteConfirmTarget = entity to catName },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text("Delete", color = Color(0xFFFB7185), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Done", color = palette.primary, fontWeight = FontWeight.Bold)
+            }
+        }
+    )
+
+    editingTarget?.let { (entity, oldName) ->
+        AlertDialog(
+            onDismissRequest = { editingTarget = null },
+            containerColor = palette.surfaceElevated,
+            title = { Text("Rename Category", fontWeight = FontWeight.ExtraBold, color = palette.textPrimary) },
+            text = {
+                OutlinedTextField(
+                    value = editNameText,
+                    onValueChange = { editNameText = it },
+                    label = { Text("Category Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmed = editNameText.trim()
+                        if (trimmed.isNotBlank()) {
+                            onUpdateCategory(entity, oldName, trimmed)
+                            editingTarget = null
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                ) {
+                    Text("Save", color = palette.background, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingTarget = null }) {
+                    Text("Cancel", color = palette.textSecondary)
+                }
+            }
+        )
+    }
+
+    deleteConfirmTarget?.let { (entity, name) ->
+        AlertDialog(
+            onDismissRequest = { deleteConfirmTarget = null },
+            containerColor = palette.surfaceElevated,
+            title = { Text("Delete Category?", fontWeight = FontWeight.ExtraBold, color = Color(0xFFFB7185)) },
+            text = {
+                Text(
+                    "Remove '$name' from selectable categories? Existing transactions keep their label safely.",
+                    color = palette.textSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteCategory(entity, name)
+                        deleteConfirmTarget = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFB7185))
+                ) {
+                    Text("Delete", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteConfirmTarget = null }) {
+                    Text("Cancel", color = palette.textSecondary)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+fun ExpenseReceiptModal(
+    transaction: TransactionEntity,
+    palette: ThemePalette,
+    currencySymbol: String,
+    onDismiss: () -> Unit,
+    onDelete: (TransactionEntity) -> Unit,
+    onEdit: (TransactionEntity) -> Unit,
+    onRepeat: (TransactionEntity) -> Unit,
+    onPrint: ((TransactionEntity) -> Unit)? = null
+) {
+    val dateFormatted = remember(transaction.timestamp) {
+        SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(transaction.timestamp))
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = palette.surfaceElevated,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFFFB7185).copy(alpha = 0.22f),
+                    modifier = Modifier
+                        .size(40.dp)
+                        .border(1.dp, Color(0xFFFB7185), CircleShape)
+                        .clickable { onDelete(transaction) }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("🗑️", fontSize = 16.sp)
+                    }
+                }
+                Text("🧾 Digital Receipt", fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+                Surface(
+                    shape = CircleShape,
+                    color = palette.surface,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .border(1.dp, palette.primary, CircleShape)
+                        .clickable { onEdit(transaction) }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("✏️", fontSize = 15.sp)
+                    }
+                }
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "$currencySymbol${"%,.2f".format(transaction.amount)}",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (transaction.type.equals("INCOME", true)) palette.primary else Color(0xFFFB7185)
+                )
+                Text("Type: ${transaction.type}", color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                Text("Category: ${transaction.category}${if (transaction.subcategory.isNotBlank()) " · ${transaction.subcategory}" else ""}", color = palette.textPrimary)
+                Text("Payment: ${transaction.paymentMethod}${if (transaction.upiApp.isNotBlank()) " (${transaction.upiApp})" else ""}", color = palette.textSecondary)
+                Text("Date: $dateFormatted", color = palette.textSecondary)
+                if (transaction.note.isNotBlank()) {
+                    Text("Note: ${transaction.note}", color = palette.textPrimary)
+                }
+                if (transaction.warrantyDate.isNotBlank()) {
+                    Text("🛡️ Warranty / Return Deadline: ${transaction.warrantyDate}", color = palette.primary, fontWeight = FontWeight.Bold)
+                }
+
+                Canvas(modifier = Modifier.fillMaxWidth().height(8.dp)) {
+                    drawLine(
+                        color = palette.surfaceBorder,
+                        start = Offset(0f, size.height / 2f),
+                        end = Offset(size.width, size.height / 2f),
+                        strokeWidth = 2f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
+                    )
+                }
+
+                Spacer(Modifier.height(2.dp))
+                Button(
+                    onClick = { onRepeat(transaction) },
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("↻ Repeat This Transaction", color = palette.background, fontWeight = FontWeight.ExtraBold)
+                }
+                if (onPrint != null) {
+                    OutlinedButton(
+                        onClick = { onPrint(transaction) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("🖨️ Print Receipt PDF", color = palette.primary, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close", color = palette.textSecondary)
+            }
+        }
+    )
+}
