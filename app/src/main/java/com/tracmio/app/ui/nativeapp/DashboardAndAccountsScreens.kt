@@ -28,6 +28,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -959,7 +961,13 @@ fun AccountsScreen(
     ) {
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Accounts & Wallets", style = MaterialTheme.typography.headlineSmall, color = palette.textPrimary, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    "Accounts & Wallets",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = palette.textPrimary,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.semantics { heading() }
+                )
                 Button(
                     onClick = { showCreateAccount = true },
                     colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
