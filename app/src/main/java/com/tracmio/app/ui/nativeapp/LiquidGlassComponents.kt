@@ -600,7 +600,7 @@ fun LiquidCapsuleSlider(
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = palette.surfaceElevated,
-                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(onClick = onStepMinus),
+                    modifier = Modifier.size(48.dp).clickable(onClick = onStepMinus),
                 ) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("-1", color = palette.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 }
@@ -608,7 +608,7 @@ fun LiquidCapsuleSlider(
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = palette.surfaceElevated,
-                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(onClick = onStepPlus),
+                    modifier = Modifier.size(48.dp).clickable(onClick = onStepPlus),
                 ) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("+1", color = palette.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 }
