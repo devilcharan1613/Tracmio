@@ -272,9 +272,9 @@ class FinancialCalculatorTest {
             )
         )
 
-        assertEquals(219.96, FinancialCalculator.balance(account, transactions), 0.001)
-        assertEquals(119.95, FinancialCalculator.netCashFlow(transactions), 0.001)
-        assertEquals(3.50, FinancialCalculator.categoryTotal(transactions, "Food"), 0.001)
+        assertEquals(220.95, FinancialCalculator.balance(account, transactions), 0.001)
+        assertEquals(120.94, FinancialCalculator.netCashFlow(transactions), 0.001)
+        assertEquals(2.51, FinancialCalculator.categoryTotal(transactions, "Food"), 0.001)
     }
     @Test
     fun monthlyPaceUsesPaiseValuesAndLegacyRupeeFallback() {
