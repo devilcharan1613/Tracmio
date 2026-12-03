@@ -440,6 +440,21 @@ abstract class TracmioDatabase : RoomDatabase() {
                     createdAtMillis INTEGER NOT NULL
                 )
             """.trimIndent())
+
+            // Backfill paise columns introduced after legacy rupee-only records were already stored.
+            // The zero guard makes this safe to run repeatedly across the chained migrations.
+            db.execSQL("UPDATE accounts SET balancePaise = CAST(ROUND(balance * 100) AS INTEGER) WHERE balancePaise = 0 AND balance != 0")
+            db.execSQL("UPDATE accounts SET creditLimitPaise = CAST(ROUND(creditLimit * 100) AS INTEGER) WHERE creditLimitPaise = 0 AND creditLimit != 0")
+            db.execSQL("UPDATE transactions SET amountPaise = CAST(ROUND(amount * 100) AS INTEGER) WHERE amountPaise = 0 AND amount != 0")
+            db.execSQL("UPDATE budgets SET limitPaise = CAST(ROUND(monthlyLimit * 100) AS INTEGER) WHERE limitPaise = 0 AND monthlyLimit != 0")
+            db.execSQL("UPDATE goals SET targetPaise = CAST(ROUND(targetAmount * 100) AS INTEGER) WHERE targetPaise = 0 AND targetAmount != 0")
+            db.execSQL("UPDATE goals SET currentPaise = CAST(ROUND(currentAmount * 100) AS INTEGER) WHERE currentPaise = 0 AND currentAmount != 0")
+            db.execSQL("UPDATE goal_contributions SET amountPaise = CAST(ROUND(amount * 100) AS INTEGER) WHERE amountPaise = 0 AND amount != 0")
+            db.execSQL("UPDATE loans SET principalPaise = CAST(ROUND(principal * 100) AS INTEGER) WHERE principalPaise = 0 AND principal != 0")
+            db.execSQL("UPDATE loans SET emiPaise = CAST(ROUND(monthlyPayment * 100) AS INTEGER) WHERE emiPaise = 0 AND monthlyPayment != 0")
+            db.execSQL("UPDATE loan_payments SET amountPaise = CAST(ROUND(amount * 100) AS INTEGER) WHERE amountPaise = 0 AND amount != 0")
+            db.execSQL("UPDATE persons SET netBalancePaise = CAST(ROUND(netBalance * 100) AS INTEGER) WHERE netBalancePaise = 0 AND netBalance != 0")
+            db.execSQL("UPDATE subscriptions SET amountPaise = CAST(ROUND(amount * 100) AS INTEGER) WHERE amountPaise = 0 AND amount != 0")
         }
 
         private fun addMissingColumns(
