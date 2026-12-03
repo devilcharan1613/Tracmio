@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -1390,7 +1392,13 @@ fun SettingsScreen(
                     Text("← Back", color = palette.primary, fontWeight = FontWeight.ExtraBold)
                 }
                 Column {
-                    Text("Settings", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+                    Text(
+                        "Settings",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = palette.textPrimary,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     Text("Profile, Alerts, Security, App Info & Vault", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                 }
             }
