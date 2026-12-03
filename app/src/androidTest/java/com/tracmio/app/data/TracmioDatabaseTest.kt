@@ -49,4 +49,34 @@ class TracmioDatabaseTest {
         assertEquals(1, database.accountDao().getAccountById(accountId)?.id)
         assertEquals(1, database.financeDao().transactions().first().size)
     }
+
+    @Test
+    fun legacyRupeeValuesAreBackfilledIntoPaiseColumns() = runBlocking {
+        val accountId = database.accountDao().insertAccount(
+            AccountEntity(name = "Legacy Bank", accountType = "Bank", balance = 1250.75)
+        )
+        val transactionId = database.financeDao().insertTransaction(
+            TransactionEntity(
+                accountId = accountId,
+                type = "EXPENSE",
+                amount = 123.45,
+                category = "Legacy"
+            )
+        )
+
+        val sqlDb = database.openHelper.writableDatabase
+        sqlDb.execSQL("UPDATE accounts SET balancePaise = 0 WHERE id = ?", arrayOf(accountId))
+        sqlDb.execSQL("UPDATE transactions SET amountPaise = 0 WHERE id = ?", arrayOf(transactionId))
+
+        TracmioDatabase.ensureCoreSchemaTablesAndColumns(sqlDb)
+
+        sqlDb.query("SELECT balancePaise FROM accounts WHERE id = ?", arrayOf(accountId)).use { cursor ->
+            assertEquals(true, cursor.moveToFirst())
+            assertEquals(125_075L, cursor.getLong(0))
+        }
+        sqlDb.query("SELECT amountPaise FROM transactions WHERE id = ?", arrayOf(transactionId)).use { cursor ->
+            assertEquals(true, cursor.moveToFirst())
+            assertEquals(12_345L, cursor.getLong(0))
+        }
+    }
 }
