@@ -276,4 +276,49 @@ class FinancialCalculatorTest {
         assertEquals(119.95, FinancialCalculator.netCashFlow(transactions), 0.001)
         assertEquals(3.50, FinancialCalculator.categoryTotal(transactions, "Food"), 0.001)
     }
+    @Test
+    fun monthlyPaceUsesPaiseValuesAndLegacyRupeeFallback() {
+        val nowCal = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 15, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val now = nowCal.timeInMillis
+        val transactions = listOf(
+            TransactionEntity(
+                id = 20L,
+                accountId = 1L,
+                type = "EXPENSE",
+                amount = 12.34,
+                amountPaise = 1_255L,
+                category = "Food",
+                timestamp = now
+            ),
+            TransactionEntity(
+                id = 21L,
+                accountId = 1L,
+                type = "EXPENSE",
+                amount = 1.23,
+                amountPaise = 0L,
+                category = "Food",
+                timestamp = now
+            )
+        )
+
+        val pace = NativeIntelligenceCalculators.computeMonthlyPace(
+            accounts = emptyList(),
+            transactions = transactions,
+            budgets = listOf(
+                com.tracmio.app.data.local.BudgetEntity(
+                    category = "All",
+                    monthlyLimit = 0.0,
+                    limitPaise = 1_000_000L
+                )
+            ),
+            nowMillis = now
+        )
+
+        assertEquals(13.58, pace.spentSoFar, 0.001)
+        assertEquals(10_000.0, pace.totalBudget, 0.001)
+    }
+
 }
