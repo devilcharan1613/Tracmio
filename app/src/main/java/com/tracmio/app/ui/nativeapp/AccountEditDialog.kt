@@ -52,28 +52,24 @@ fun AccountEditDialog(
     val types = listOf("Bank", "Wallet", "Cash", "Savings", "Credit Card", "UPI Lite")
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.65f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = { if (showDeleteConfirm) showDeleteConfirm = false else onDismiss() }
-            )
-            .systemBarsPadding()
-            .imePadding()
-            .padding(20.dp),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        Surface(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 500.dp)
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.65f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = {}
-                ),
+                    onClick = { if (showDeleteConfirm) showDeleteConfirm = false else onDismiss() }
+                )
+        )
+        Surface(
+            modifier = Modifier
+                .padding(20.dp)
+                .fillMaxWidth()
+                .widthIn(max = 500.dp),
             shape = RoundedCornerShape(24.dp),
             color = palette.surfaceElevated,
             border = androidx.compose.foundation.BorderStroke(1.2.dp, palette.surfaceBorder)
@@ -87,17 +83,17 @@ fun AccountEditDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    if (showDeleteConfirm && initialAccount != null) "⚠️ Delete '${initialAccount.name}'?"
+                    if (showDeleteConfirm && initialAccount != null) "📦 Archive '${initialAccount.name}'?"
                     else if (initialAccount == null) "➕ Add Account / Wallet"
                     else "✏️ Edit ${initialAccount.name}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (showDeleteConfirm) Color(0xFFFB7185) else palette.textPrimary
+                    color = if (showDeleteConfirm) Color(0xFFFBBF24) else palette.textPrimary
                 )
 
                 if (showDeleteConfirm && initialAccount != null && onDelete != null) {
                     Text(
-                        "Deleting this account permanently removes its linked transactions and balances from this vault. This cannot be undone.",
+                        "Archiving moves this account out of your active wallet selectors while preserving all historical transactions and transfers. You can restore it anytime from Archived Accounts.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textPrimary
                     )
@@ -107,17 +103,17 @@ fun AccountEditDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         TextButton(onClick = { showDeleteConfirm = false }) {
-                            Text("Keep Account", color = palette.textSecondary)
+                            Text("Keep Active", color = palette.textSecondary)
                         }
                         Button(
                             onClick = {
                                 showDeleteConfirm = false
                                 onDelete()
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFB7185)),
-                            modifier = Modifier.testTag("account_delete_confirm_button")
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
+                            modifier = Modifier.testTag("account_archive_confirm_button")
                         ) {
-                            Text("Delete Account", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                            Text("Archive Account", color = Color.Black, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 } else {
@@ -199,9 +195,9 @@ fun AccountEditDialog(
                         OutlinedButton(
                             onClick = { showDeleteConfirm = true },
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth().testTag("account_delete_button")
+                            modifier = Modifier.fillMaxWidth().testTag("account_archive_button")
                         ) {
-                            Text("🗑️ Delete Account", color = Color(0xFFFB7185), fontWeight = FontWeight.Bold)
+                            Text("📦 Archive Account (Keep History)", color = Color(0xFFFBBF24), fontWeight = FontWeight.Bold)
                         }
                     }
                     Row(

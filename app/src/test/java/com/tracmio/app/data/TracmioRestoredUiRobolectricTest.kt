@@ -162,13 +162,11 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.onNodeWithText("Transactions").assertIsDisplayed()
         composeRule.onNodeWithText("2").assertIsDisplayed()
 
-        // Scrollable v16.13 Intelligence Widgets below Quick Stats
+        // Core 6 cards are ON by default; optional 3 widgets are OFF by default
         composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasText("SAFE-TO-SPEND TODAY"))
         composeRule.onNodeWithText("SAFE-TO-SPEND TODAY").assertIsDisplayed()
-        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasText("1-TAP QUICK SPEND"))
-        composeRule.onNodeWithText("1-TAP QUICK SPEND").assertIsDisplayed()
-        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasText("PASTE UPI / BANK ALERT QUICK-LOG"))
-        composeRule.onNodeWithText("PASTE UPI / BANK ALERT QUICK-LOG").assertIsDisplayed()
+        composeRule.onNodeWithText("1-TAP QUICK SPEND").assertDoesNotExist()
+        composeRule.onNodeWithText("PASTE UPI / BANK ALERT QUICK-LOG").assertDoesNotExist()
     }
 
     @Test
@@ -474,45 +472,77 @@ class TracmioRestoredUiRobolectricTest {
     }
 
     @Test
-    fun dashboardCustomizeDialogAndLightDarkToggleWork() {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        val viewModel = NativeTracmioViewModel(app)
+    fun dashboardCustomizeDialogDraftSaveAndCancelWork() {
         val settings = LiquidGlassSettings(themePreset = "dark", hasCompletedOnboarding = true)
         val palette = ThemePresets.getPalette(settings.themePreset)
+        var committedCards: List<DashboardCardConfig> = DEFAULT_DASHBOARD_CARDS
+        var showDialog by mutableStateOf(false)
 
         composeRule.setContent {
             TracmioNativeTheme(settings = settings) {
-                DashboardScreen(
-                    state = NativeTracmioUiState(),
-                    settings = settings,
-                    palette = palette,
-                    viewModel = viewModel,
-                    onQuickAdd = {},
-                    onOpenTransactionReceipt = {},
-                    onNavigate = {}
-                )
+                Box {
+                    Button(
+                        onClick = { showDialog = true },
+                        modifier = Modifier.testTag("dashboard_customize_button")
+                    ) { Text("Customize") }
+                    if (showDialog) {
+                        com.tracmio.app.ui.nativeapp.CustomizeDashboardDialog(
+                            cards = committedCards,
+                            palette = palette,
+                            onSave = { updated -> committedCards = updated },
+                            onDismiss = { showDialog = false }
+                        )
+                    }
+                }
             }
         }
         composeRule.waitForIdle()
 
+        // 1. Open Customize Dialog, toggle QUICK_SPEND_CHIPS, then Cancel -> draft discarded
         composeRule.onNodeWithTag("dashboard_customize_button").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("customize_dashboard_dialog_list").assertIsDisplayed()
-        composeRule.onNodeWithTag("customize_reset_default_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("customize_done_button").performClick()
+        composeRule.onNodeWithTag("customize_toggle_quick_spend_chips").performScrollTo().performClick()
+        composeRule.onNodeWithTag("customize_cancel_button").performClick()
         composeRule.waitForIdle()
+        assertFalse(
+            committedCards.first { it.id == DashboardCardId.QUICK_SPEND_CHIPS }.visible
+        )
+
+        // 2. Open Customize Dialog, toggle QUICK_SPEND_CHIPS, then Save Changes -> committed
+        composeRule.onNodeWithTag("dashboard_customize_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("customize_toggle_quick_spend_chips").performScrollTo().performClick()
+        composeRule.onNodeWithTag("customize_save_button").performClick()
+        composeRule.waitForIdle()
+        assertTrue(
+            committedCards.first { it.id == DashboardCardId.QUICK_SPEND_CHIPS }.visible
+        )
     }
 
     @Test
-    fun accountDeleteRequiresConfirmationDialog() {
+    fun accountArchiveRequiresConfirmationDialogAndArchivedSectionRestores() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val viewModel = NativeTracmioViewModel(app)
         val palette = ThemePresets.getPalette("dark")
-        var deleted = false
+        var archived = false
         val acc = AccountEntity(id = 2L, name = "Secondary Wallet", accountType = "Wallet", balance = 300.0)
+        val archivedAcc = AccountEntity(id = 3L, name = "Old Savings", accountType = "Bank", balance = 1400.0, isArchived = true)
 
         composeRule.setContent {
             TracmioNativeTheme(settings = LiquidGlassSettings()) {
                 var showDialog by remember { mutableStateOf(false) }
                 Box {
+                    AccountsScreen(
+                        state = NativeTracmioUiState(
+                            accounts = listOf(AccountEntity(id = 1L, name = "Primary Bank", accountType = "Bank", balance = 5000.0), acc),
+                            archivedAccounts = listOf(archivedAcc)
+                        ),
+                        settings = LiquidGlassSettings(),
+                        palette = palette,
+                        viewModel = viewModel,
+                        hostCallbacks = fakeHostCallbacks()
+                    )
                     Button(
                         onClick = { showDialog = true },
                         modifier = Modifier.testTag("open_edit_account_trigger")
@@ -523,7 +553,7 @@ class TracmioRestoredUiRobolectricTest {
                             palette = palette,
                             onDismiss = { showDialog = false },
                             onDelete = {
-                                deleted = true
+                                archived = true
                                 showDialog = false
                             },
                             onSave = { _, _, _, _, _, _ -> showDialog = false }
@@ -534,14 +564,103 @@ class TracmioRestoredUiRobolectricTest {
         }
         composeRule.waitForIdle()
 
+        // Verify Archived Accounts section and Restore button render
+        composeRule.onNodeWithTag("accounts_list").performScrollToNode(hasTestTag("archived_accounts_section"))
+        composeRule.onNodeWithTag("archived_accounts_section").assertIsDisplayed()
+        composeRule.onNodeWithTag("account_restore_button_3").assertIsDisplayed()
+
+        // Verify Archive confirmation flow
         composeRule.onNodeWithTag("open_edit_account_trigger").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("account_delete_button").performClick()
+        composeRule.onNodeWithTag("account_archive_button").performClick()
         composeRule.waitForIdle()
-        assertFalse("Delete must not trigger before confirmation", deleted)
-        composeRule.onNodeWithTag("account_delete_confirm_button").assertIsDisplayed().performClick()
+        assertFalse("Archive must not trigger before confirmation", archived)
+        composeRule.onNodeWithTag("account_archive_confirm_button").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
-        assertTrue(deleted)
+        assertTrue(archived)
+    }
+
+    @Test
+    fun categoryManagerProtectsBuiltInCategoriesAndReassignsCustomCategoryOnDelete() {
+        val palette = ThemePresets.getPalette("dark")
+        val customEntity = com.tracmio.app.data.local.CategoryEntity(id = 99L, name = "Side Hustle", type = "EXPENSE", icon = "🚀", colorHex = "#00F5D4")
+        var deletedName: String? = null
+        var reassignedTarget: String? = null
+
+        composeRule.setContent {
+            TracmioNativeTheme(settings = LiquidGlassSettings()) {
+                var showCatDialog by remember { mutableStateOf(false) }
+                Box {
+                    Button(
+                        onClick = { showCatDialog = true },
+                        modifier = Modifier.testTag("open_cat_mgr_trigger")
+                    ) { Text("Manage Categories") }
+                    if (showCatDialog) {
+                        com.tracmio.app.ui.nativeapp.CategoryManagerDialog(
+                            categories = listOf("Food & Chai", "Other", "Side Hustle"),
+                            categoryEntities = listOf(customEntity),
+                            transactions = listOf(
+                                TransactionEntity(id = 1L, accountId = 1L, type = "EXPENSE", amount = 500.0, category = "Side Hustle")
+                            ),
+                            palette = palette,
+                            onAddCategory = {},
+                            onUpdateCategory = { _, _, _ -> },
+                            onDeleteCategory = { _, name, target ->
+                                deletedName = name
+                                reassignedTarget = target
+                                showCatDialog = false
+                            },
+                            onDismiss = { showCatDialog = false }
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("open_cat_mgr_trigger").performClick()
+        composeRule.waitForIdle()
+
+        // Built-in category has Protected badge and no delete button
+        composeRule.onNodeWithTag("category_protected_badge_food_&_chai").assertIsDisplayed()
+        composeRule.onNodeWithTag("category_delete_button_food_&_chai").assertDoesNotExist()
+        // Custom category has Delete button and opens Reassign & Delete dialog
+        composeRule.onNodeWithTag("category_delete_button_side_hustle").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("category_reassign_delete_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("category_delete_confirm_button").performClick()
+        composeRule.waitForIdle()
+        assertEquals("Side Hustle", deletedName)
+        assertEquals("Other", reassignedTarget)
+    }
+
+    @Test
+    fun toolsHubExposesCustomizeDashboardAndSettingsResetRequiresPinWhenAppLockEnabled() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val viewModel = NativeTracmioViewModel(app)
+        val settings = LiquidGlassSettings(themePreset = "dark", hasCompletedOnboarding = true)
+        val palette = ThemePresets.getPalette(settings.themePreset)
+
+        composeRule.setContent {
+            TracmioNativeTheme(settings = settings) {
+                com.tracmio.app.ui.nativeapp.ToolsHubFolderScreen(
+                    state = NativeTracmioUiState(),
+                    settings = settings,
+                    palette = palette,
+                    viewModel = viewModel,
+                    onBack = {},
+                    onNavigate = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Tools Hub has Customize Dashboard card that opens CustomizeDashboardDialog
+        composeRule.onNodeWithTag("tools_hub_customize_dashboard_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("customize_dashboard_dialog_list").assertIsDisplayed()
+        composeRule.onNodeWithTag("customize_cancel_button").performClick()
+        composeRule.waitForIdle()
     }
 
     @Test

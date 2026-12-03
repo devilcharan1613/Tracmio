@@ -27,8 +27,16 @@ object NativeBackupService {
         root.put("app", "Tracmio")
         root.put("backupFormatVersion", BACKUP_FORMAT_VERSION)
         root.put("versionName", "16.13")
-        root.put("versionCode", 30)
+        root.put("versionCode", 31)
         root.put("exportedAtMillis", System.currentTimeMillis())
+
+        val dashArr = JSONArray()
+        state.dashboardCards.forEach { card ->
+            dashArr.put(JSONObject().apply {
+                put("id", card.id.name)
+                put("visible", card.visible)
+            })
+        }
 
         val prefsObj = JSONObject().apply {
             put("userName", settings.userName)
@@ -48,11 +56,14 @@ object NativeBackupService {
             put("customWallpaperPath", settings.customWallpaperPath ?: JSONObject.NULL)
             put("dailyReminderEnabled", state.dailyReminderEnabled)
             put("monthlyBackupEnabled", state.monthlyBackupEnabled)
+            put("dashboardCards", dashArr)
         }
         root.put("appPreferences", prefsObj)
+        root.put("dashboardCards", dashArr)
 
+        val allBackupAccounts = (state.accounts + state.archivedAccounts).distinctBy { it.id }
         val accountsArr = JSONArray()
-        state.accounts.forEach { acc ->
+        allBackupAccounts.forEach { acc ->
             accountsArr.put(
                 JSONObject().apply {
                     put("id", acc.id)

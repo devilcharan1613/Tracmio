@@ -18,6 +18,13 @@ object LegacyMigrationGuard {
     private val SQLITE_MAGIC = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
     private const val MAX_LEGACY_DB_BYTES = 50L * 1024L * 1024L
 
+    fun hasPendingLegacyMigration(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(MIGRATION_PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_MIGRATED_V16_13, false)) return false
+        val legacyDbFile = context.getDatabasePath("fintrack_database")
+        return legacyDbFile.exists()
+    }
+
     suspend fun runOneTimeLegacyMigrationIfNeeded(
         context: Context,
         repository: FinanceRepository
@@ -42,6 +49,25 @@ object LegacyMigrationGuard {
             return true
         }
         return false
+    }
+
+    suspend fun retryPendingLegacyMigration(
+        context: Context,
+        repository: FinanceRepository
+    ): Result<FinanceRepository.RestoreReport?> {
+        val prefs = context.getSharedPreferences(MIGRATION_PREFS, Context.MODE_PRIVATE)
+        val legacyDbFile = context.getDatabasePath("fintrack_database")
+        if (!legacyDbFile.exists()) {
+            prefs.edit().putBoolean(KEY_MIGRATED_V16_13, true).commit()
+            return Result.success(null)
+        }
+        val backupCopy = File(context.filesDir, "fintrack_database_legacy.bak")
+        runCatching { legacyDbFile.copyTo(backupCopy, overwrite = true) }
+        val result = runCatching { importLegacySqliteFile(legacyDbFile, repository) }
+        if (result.isSuccess) {
+            prefs.edit().putBoolean(KEY_MIGRATED_V16_13, true).commit()
+        }
+        return result
     }
 
     suspend fun importLegacyJsonSnapshotToRepo(

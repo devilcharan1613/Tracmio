@@ -565,7 +565,7 @@ fun NativeTracmioApp(
                 )
             }
 
-            if (!settings.hasCompletedOnboarding || replayWelcome) {
+            if ((!settings.hasCompletedOnboarding || replayWelcome) && !state.isAppLocked) {
                 OnboardingDialog(
                     settings = settings,
                     palette = palette,
@@ -692,7 +692,7 @@ fun TracmioTopBar(
                             append("mio")
                         }
                     },
-                    fontFamily = PlusJakartaFontFamily,
+                    fontFamily = SpaceGroteskFontFamily,
                     fontSize = 24.sp,
                     letterSpacing = (-0.5).sp
                 )

@@ -34,6 +34,12 @@ interface AccountDao {
         timestamp: Long = System.currentTimeMillis()
     )
 
+    @Query("UPDATE accounts SET isArchived = 0, updatedAt = :timestamp WHERE id = :accountId")
+    suspend fun restoreAccount(
+        accountId: Long,
+        timestamp: Long = System.currentTimeMillis()
+    )
+
     @Query("DELETE FROM accounts")
     suspend fun deleteAll()
 

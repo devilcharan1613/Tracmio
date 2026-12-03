@@ -184,14 +184,21 @@ class PreferencesAndThemeStore(context: Context) {
     fun getDashboardCards(): List<DashboardCardConfig> {
         val raw = prefs.getString("dashboard_cards_v1", null) ?: return DEFAULT_DASHBOARD_CARDS
         return runCatching {
-            val arr = JSONArray(raw)
+            parseDashboardCardsJson(JSONArray(raw))
+        }.getOrDefault(DEFAULT_DASHBOARD_CARDS)
+    }
+
+    fun parseDashboardCardsJson(arr: JSONArray?): List<DashboardCardConfig> {
+        if (arr == null) return DEFAULT_DASHBOARD_CARDS
+        return runCatching {
             val parsed = mutableListOf<DashboardCardConfig>()
             val seen = mutableSetOf<DashboardCardId>()
             for (i in 0 until arr.length()) {
-                val obj = arr.getJSONObject(i)
+                val obj = arr.optJSONObject(i) ?: continue
                 val id = runCatching { DashboardCardId.valueOf(obj.getString("id")) }.getOrNull() ?: continue
                 if (seen.add(id)) {
-                    parsed += DashboardCardConfig(id = id, visible = obj.optBoolean("visible", true))
+                    val defaultVisible = DEFAULT_DASHBOARD_CARDS.firstOrNull { it.id == id }?.visible ?: true
+                    parsed += DashboardCardConfig(id = id, visible = obj.optBoolean("visible", defaultVisible))
                 }
             }
             DEFAULT_DASHBOARD_CARDS.forEach { def ->

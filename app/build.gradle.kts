@@ -16,7 +16,7 @@ android {
         applicationId = "com.tracmio.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30
+        versionCode = 31
         versionName = "16.13"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

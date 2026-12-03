@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -36,6 +37,8 @@ fun OnboardingDialog(
     onDismiss: () -> Unit = {},
     onComplete: (userName: String, currencySymbol: String) -> Unit
 ) {
+    val context = LocalContext.current
+    val reducedMotion = remember(context) { isSystemReducedMotionEnabled(context) }
     var name by remember(settings.userName) { mutableStateOf(settings.userName.ifBlank { "Charan" }) }
     var selectedCurrency by remember(settings.currencySymbol) { mutableStateOf(settings.currencySymbol.ifBlank { "₹" }) }
     var customCurrency by remember { mutableStateOf("") }
@@ -43,58 +46,76 @@ fun OnboardingDialog(
         mutableStateOf(settings.currencySymbol !in LiquidGlassSettings.ALLOWED_CURRENCIES)
     }
 
-    val infinite = rememberInfiniteTransition(label = "welcome_splash_anim")
-    val pulse1 by infinite.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.65f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "pulse_ring_1"
-    )
-    val pulse1Alpha by infinite.animateFloat(
-        initialValue = 0.55f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "pulse_alpha_1"
-    )
-    val pulse2 by infinite.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.65f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2200, delayMillis = 900, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "pulse_ring_2"
-    )
-    val pulse2Alpha by infinite.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2200, delayMillis = 900, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "pulse_alpha_2"
-    )
-    val badgeFloatY by infinite.animateFloat(
-        initialValue = -5f,
-        targetValue = 5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "badge_float"
-    )
+    val pulse1: Float
+    val pulse1Alpha: Float
+    val pulse2: Float
+    val pulse2Alpha: Float
+    val badgeFloatY: Float
+    if (reducedMotion) {
+        pulse1 = 1.15f
+        pulse1Alpha = 0.35f
+        pulse2 = 1.35f
+        pulse2Alpha = 0.22f
+        badgeFloatY = 0f
+    } else {
+        val infinite = rememberInfiniteTransition(label = "welcome_splash_anim")
+        val p1 by infinite.animateFloat(
+            initialValue = 0.85f,
+            targetValue = 1.65f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2200, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "pulse_ring_1"
+        )
+        val p1a by infinite.animateFloat(
+            initialValue = 0.55f,
+            targetValue = 0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "pulse_alpha_1"
+        )
+        val p2 by infinite.animateFloat(
+            initialValue = 0.85f,
+            targetValue = 1.65f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2200, delayMillis = 900, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "pulse_ring_2"
+        )
+        val p2a by infinite.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2200, delayMillis = 900, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "pulse_alpha_2"
+        )
+        val bfy by infinite.animateFloat(
+            initialValue = -5f,
+            targetValue = 5f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "badge_float"
+        )
+        pulse1 = p1
+        pulse1Alpha = p1a
+        pulse2 = p2
+        pulse2Alpha = p2a
+        badgeFloatY = bfy
+    }
 
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
     val entranceScale by animateFloatAsState(
-        targetValue = if (visible) 1f else 0.94f,
-        animationSpec = tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+        targetValue = if (visible || reducedMotion) 1f else 0.94f,
+        animationSpec = tween(if (reducedMotion) 0 else 420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
         label = "welcome_entrance_scale"
     )
 
@@ -104,9 +125,9 @@ fun OnboardingDialog(
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        palette.background.copy(alpha = 0.97f),
-                        palette.backgroundMid.copy(alpha = 0.98f),
-                        palette.backgroundBottom.copy(alpha = 0.98f)
+                        palette.background.copy(alpha = 0.82f),
+                        palette.backgroundMid.copy(alpha = 0.86f),
+                        palette.backgroundBottom.copy(alpha = 0.90f)
                     )
                 )
             )
@@ -183,7 +204,7 @@ fun OnboardingDialog(
                                 append("mio")
                             }
                         },
-                        fontFamily = PlusJakartaFontFamily,
+                        fontFamily = SpaceGroteskFontFamily,
                         fontSize = 34.sp,
                         letterSpacing = (-0.6).sp
                     )

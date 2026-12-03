@@ -127,6 +127,18 @@ interface FinanceDao {
     @Delete
     suspend fun deleteCategory(category: CategoryEntity)
 
+    @Query("SELECT * FROM categories WHERE LOWER(name) = LOWER(:categoryName) LIMIT 1")
+    suspend fun findCategoryByName(categoryName: String): CategoryEntity?
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE LOWER(category) = LOWER(:categoryName)")
+    suspend fun countTransactionsInCategory(categoryName: String): Int
+
+    @Query("SELECT * FROM budgets WHERE LOWER(category) = LOWER(:categoryName)")
+    suspend fun findBudgetsByCategory(categoryName: String): List<BudgetEntity>
+
+    @Query("DELETE FROM budgets WHERE id = :budgetId")
+    suspend fun deleteBudgetById(budgetId: Long)
+
     @Query("UPDATE transactions SET category = :newName WHERE LOWER(category) = LOWER(:oldName)")
     suspend fun renameTransactionCategory(oldName: String, newName: String)
 }

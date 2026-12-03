@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.tracmio.app.data.FinancialCalculator
 import com.tracmio.app.data.NativeLedgerCalculator
 import com.tracmio.app.data.NativeTracmioUiState
+import com.tracmio.app.data.isBuiltInCategory
 import com.tracmio.app.data.local.CategoryEntity
 import com.tracmio.app.data.local.TransactionEntity
 import java.text.SimpleDateFormat
@@ -819,6 +820,7 @@ fun AddEditTransactionSheet(
         CategoryManagerDialog(
             categories = state.categories,
             categoryEntities = state.categoryEntities,
+            transactions = state.transactions,
             palette = palette,
             onAddCategory = { name -> viewModel.addCategory(name, txType) },
             onUpdateCategory = { entity, oldName, newName ->
@@ -827,10 +829,10 @@ fun AddEditTransactionSheet(
                     selectedCategory = newName
                 }
             },
-            onDeleteCategory = { entity, name ->
-                viewModel.deleteCategory(entity, name)
+            onDeleteCategory = { entity, name, targetCategory ->
+                viewModel.deleteCategory(entity, name, targetCategory)
                 if (selectedCategory.equals(name, ignoreCase = true)) {
-                    selectedCategory = "Select Category"
+                    selectedCategory = targetCategory
                 }
             },
             onDismiss = { showManageCategoriesDialog = false }
@@ -842,10 +844,11 @@ fun AddEditTransactionSheet(
 fun CategoryManagerDialog(
     categories: List<String>,
     categoryEntities: List<CategoryEntity>,
+    transactions: List<TransactionEntity> = emptyList(),
     palette: ThemePalette,
     onAddCategory: (String) -> Unit,
     onUpdateCategory: (CategoryEntity?, String, String) -> Unit,
-    onDeleteCategory: (CategoryEntity?, String) -> Unit,
+    onDeleteCategory: (CategoryEntity?, String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var newCategoryText by remember { mutableStateOf("") }
@@ -853,148 +856,277 @@ fun CategoryManagerDialog(
     var editNameText by remember { mutableStateOf("") }
     var deleteConfirmTarget by remember { mutableStateOf<Pair<CategoryEntity?, String>?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = palette.surfaceElevated,
-        title = { Text("⚙️ Manage Categories", fontWeight = FontWeight.ExtraBold, color = palette.primary) },
-        text = {
-            Column(
-                modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = newCategoryText,
-                        onValueChange = { newCategoryText = it },
-                        label = { Text("New Category") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(
-                        onClick = {
-                            val clean = newCategoryText.trim()
-                            if (clean.isNotBlank()) {
-                                onAddCategory(clean)
-                                newCategoryText = ""
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
-                    ) {
-                        Text("+ Add", color = palette.background, fontWeight = FontWeight.Bold)
+    val activeEdit = editingTarget
+    val activeDelete = deleteConfirmTarget
+    val reassignTargets = remember(categories, activeDelete?.second) {
+        val deletingName = activeDelete?.second.orEmpty()
+        categories.filter { !it.equals(deletingName, ignoreCase = true) }.ifEmpty { listOf("Other") }
+    }
+    val affectedCount = remember(transactions, activeDelete?.second) {
+        val deletingName = activeDelete?.second.orEmpty()
+        transactions.count { it.category.equals(deletingName, ignoreCase = true) }
+    }
+    var targetCategory by remember(activeDelete?.second, reassignTargets) {
+        mutableStateOf(reassignTargets.firstOrNull { it.equals("Other", ignoreCase = true) } ?: reassignTargets.first())
+    }
+
+    androidx.activity.compose.BackHandler {
+        when {
+            activeEdit != null -> editingTarget = null
+            activeDelete != null -> deleteConfirmTarget = null
+            else -> onDismiss()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+        ,
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.65f))
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                    onClick = {
+                        when {
+                            activeEdit != null -> editingTarget = null
+                            activeDelete != null -> deleteConfirmTarget = null
+                            else -> onDismiss()
+                        }
                     }
+                )
+        )
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = palette.surfaceElevated,
+            border = androidx.compose.foundation.BorderStroke(1.2.dp, palette.surfaceBorder),
+            modifier = Modifier
+                .padding(20.dp)
+                .fillMaxWidth()
+                .widthIn(max = 500.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                when {
+                    activeEdit != null -> Text("Rename Category", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+                    activeDelete != null -> Text("Reassign & Delete '${activeDelete.second}'", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFB7185))
+                    else -> Text("⚙️ Manage Categories", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = palette.primary)
                 }
-                HorizontalDivider(color = palette.surfaceBorder)
-                categories.forEach { catName ->
-                    val entity = categoryEntities.firstOrNull { it.name.equals(catName, ignoreCase = true) }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(palette.surface)
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "${entity?.icon ?: "🏷️"} $catName",
-                            color = palette.textPrimary,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f)
+
+                when {
+                    activeEdit != null -> {
+                        OutlinedTextField(
+                            value = editNameText,
+                            onValueChange = { editNameText = it },
+                            label = { Text("Category Name") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(
-                                onClick = {
-                                    editingTarget = entity to catName
-                                    editNameText = catName
+                    }
+                    activeDelete != null -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("category_reassign_delete_dialog"),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                if (affectedCount > 0) {
+                                    "$affectedCount linked transaction(s) will be reassigned before deleting this custom category. Choose the replacement category:"
+                                } else {
+                                    "Choose a fallback category for any linked budgets/subcategories before deleting '${activeDelete.second}':"
                                 },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.textSecondary
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 220.dp)
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text("Edit", color = palette.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                reassignTargets.forEach { option ->
+                                    val selected = targetCategory.equals(option, ignoreCase = true)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(if (selected) palette.primary.copy(alpha = 0.2f) else palette.surface)
+                                            .border(1.dp, if (selected) palette.primary else palette.surfaceBorder, RoundedCornerShape(10.dp))
+                                            .clickable { targetCategory = option }
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(option, color = if (selected) palette.primary else palette.textPrimary, fontWeight = FontWeight.Bold)
+                                        if (selected) Text("✓", color = palette.primary, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
                             }
-                            if (!catName.equals("Other", ignoreCase = true)) {
-                                TextButton(
-                                    onClick = { deleteConfirmTarget = entity to catName },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        }
+                    }
+                    else -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 380.dp)
+                                .verticalScroll(rememberScrollState())
+                                .testTag("category_manager_dialog"),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = newCategoryText,
+                                    onValueChange = { newCategoryText = it },
+                                    label = { Text("New Custom Category") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f).testTag("category_manager_add_input")
+                                )
+                                Button(
+                                    onClick = {
+                                        val clean = newCategoryText.trim()
+                                        if (clean.isNotBlank()) {
+                                            onAddCategory(clean)
+                                            newCategoryText = ""
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                                    modifier = Modifier.testTag("category_manager_add_button")
                                 ) {
-                                    Text("Delete", color = Color(0xFFFB7185), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                    Text("+ Add", color = palette.background, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            HorizontalDivider(color = palette.surfaceBorder)
+                            categories.forEach { catName ->
+                                val entity = categoryEntities.firstOrNull { it.name.equals(catName, ignoreCase = true) }
+                                val isBuiltIn = isBuiltInCategory(catName)
+                                val txCount = remember(transactions, catName) {
+                                    transactions.count { it.category.equals(catName, ignoreCase = true) }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(palette.surface)
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${entity?.icon ?: "🏷️"} $catName",
+                                            color = palette.textPrimary,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = if (isBuiltIn) "Built-in · $txCount txn(s)" else "Custom · $txCount txn(s)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.textSecondary,
+                                            fontSize = 10.sp
+                                        )
+                                    }
+                                    if (isBuiltIn) {
+                                        Text(
+                                            text = "Protected",
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(palette.primary.copy(alpha = 0.14f))
+                                                .border(1.dp, palette.primary.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                                .testTag("category_protected_badge_${catName.lowercase().replace(" ", "_")}"),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.primary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.sp
+                                        )
+                                    } else {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            TextButton(
+                                                onClick = {
+                                                    editingTarget = entity to catName
+                                                    editNameText = catName
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                            ) {
+                                                Text("Edit", color = palette.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                            }
+                                            TextButton(
+                                                onClick = { deleteConfirmTarget = entity to catName },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                                modifier = Modifier.testTag("category_delete_button_${catName.lowercase().replace(" ", "_")}")
+                                            ) {
+                                                Text("Delete", color = Color(0xFFFB7185), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Done", color = palette.primary, fontWeight = FontWeight.Bold)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    when {
+                        activeEdit != null -> {
+                            TextButton(onClick = { editingTarget = null }) {
+                                Text("Cancel", color = palette.textSecondary)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    val trimmed = editNameText.trim()
+                                    if (trimmed.isNotBlank()) {
+                                        onUpdateCategory(activeEdit.first, activeEdit.second, trimmed)
+                                        editingTarget = null
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
+                            ) {
+                                Text("Save", color = palette.background, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        activeDelete != null -> {
+                            TextButton(onClick = { deleteConfirmTarget = null }) {
+                                Text("Cancel", color = palette.textSecondary)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    onDeleteCategory(activeDelete.first, activeDelete.second, targetCategory)
+                                    deleteConfirmTarget = null
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFB7185)),
+                                modifier = Modifier.testTag("category_delete_confirm_button")
+                            ) {
+                                Text("Reassign & Delete", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        else -> {
+                            TextButton(onClick = onDismiss) {
+                                Text("Done", color = palette.primary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
             }
         }
-    )
-
-    editingTarget?.let { (entity, oldName) ->
-        AlertDialog(
-            onDismissRequest = { editingTarget = null },
-            containerColor = palette.surfaceElevated,
-            title = { Text("Rename Category", fontWeight = FontWeight.ExtraBold, color = palette.textPrimary) },
-            text = {
-                OutlinedTextField(
-                    value = editNameText,
-                    onValueChange = { editNameText = it },
-                    label = { Text("Category Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val trimmed = editNameText.trim()
-                        if (trimmed.isNotBlank()) {
-                            onUpdateCategory(entity, oldName, trimmed)
-                            editingTarget = null
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
-                ) {
-                    Text("Save", color = palette.background, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingTarget = null }) {
-                    Text("Cancel", color = palette.textSecondary)
-                }
-            }
-        )
-    }
-
-    deleteConfirmTarget?.let { (entity, name) ->
-        AlertDialog(
-            onDismissRequest = { deleteConfirmTarget = null },
-            containerColor = palette.surfaceElevated,
-            title = { Text("Delete Category?", fontWeight = FontWeight.ExtraBold, color = Color(0xFFFB7185)) },
-            text = {
-                Text(
-                    "Remove '$name' from selectable categories? Existing transactions keep their label safely.",
-                    color = palette.textSecondary
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onDeleteCategory(entity, name)
-                        deleteConfirmTarget = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFB7185))
-                ) {
-                    Text("Delete", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteConfirmTarget = null }) {
-                    Text("Cancel", color = palette.textSecondary)
-                }
-            }
-        )
     }
 }
 

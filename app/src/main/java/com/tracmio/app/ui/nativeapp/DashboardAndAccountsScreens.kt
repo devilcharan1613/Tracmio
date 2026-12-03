@@ -129,6 +129,44 @@ fun DashboardScreen(
             }
         }
 
+        if (state.hasPendingLegacyMigration) {
+            item(key = "dashboard_pending_legacy_migration") {
+                LiquidGlassComponents(
+                    settings = settings,
+                    palette = palette,
+                    modifier = Modifier.testTag("dashboard_pending_legacy_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                "⚠️ Pending Legacy Vault Found",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFFFBBF24)
+                            )
+                            Text(
+                                "Previous database file was retained safely. Tap Retry to import without losing records.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary
+                            )
+                        }
+                        Button(
+                            onClick = { viewModel.retryPendingLegacyMigration() },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFBBF24)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("dashboard_retry_legacy_button")
+                        ) {
+                            Text("↻ Retry", color = Color.Black, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
+            }
+        }
+
         if (visibleCards.isEmpty()) {
             item(key = "dashboard_empty_customized") {
                 LiquidGlassComponents(settings = settings, palette = palette) {
@@ -606,10 +644,7 @@ fun DashboardScreen(
         CustomizeDashboardDialog(
             cards = dashboardCards,
             palette = palette,
-            onToggleVisibility = { id, _ -> viewModel.toggleDashboardCardVisibility(id) },
-            onMoveUp = { id -> viewModel.moveDashboardCard(id, -1) },
-            onMoveDown = { id -> viewModel.moveDashboardCard(id, +1) },
-            onResetDefault = { viewModel.resetDashboardCustomization() },
+            onSave = { updated -> viewModel.commitDashboardCustomization(updated) },
             onDismiss = { showCustomizeDialog = false }
         )
     }
@@ -1234,6 +1269,65 @@ fun AccountsScreen(
                     }
                 }
             }
+
+            if (state.archivedAccounts.isNotEmpty()) {
+                item(key = "archived_accounts_section") {
+                    LiquidGlassComponents(
+                        settings = settings,
+                        palette = palette,
+                        modifier = Modifier.testTag("archived_accounts_section")
+                    ) {
+                        Text(
+                            "📦 Archived Accounts (${state.archivedAccounts.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = palette.textPrimary
+                        )
+                        Text(
+                            "Archived accounts preserve all historical transactions and transfers while staying hidden from active selectors.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textSecondary
+                        )
+                        state.archivedAccounts.forEach { archAcc ->
+                            val histBalance = remember(archAcc, state.transactions) {
+                                FinancialCalculator.balance(archAcc, state.transactions)
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(palette.surfaceElevated.copy(alpha = 0.65f))
+                                    .border(1.dp, palette.surfaceBorder, RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .testTag("archived_account_row_${archAcc.id}"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "${archAcc.name} (${archAcc.accountType})",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = palette.textPrimary
+                                    )
+                                    Text(
+                                        "Historical balance: ${MoneyPaise.formatCurrency(histBalance, curr, stealth, mask)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.textSecondary
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.restoreArchivedAccount(archAcc) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.testTag("account_restore_button_${archAcc.id}")
+                                ) {
+                                    Text("↺ Restore", color = palette.primary, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         detailsAccount?.let { selectedAcc ->
@@ -1289,7 +1383,7 @@ fun AccountsScreen(
                 },
                 onDelete = if (currentEditing != null && state.accounts.size > 1) {
                     {
-                        viewModel.deleteAccount(currentEditing)
+                        viewModel.archiveAccount(currentEditing)
                         if (detailsAccount?.id == currentEditing.id) detailsAccount = null
                         showCreateAccount = false
                         editingAccount = null

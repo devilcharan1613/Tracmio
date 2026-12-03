@@ -77,9 +77,9 @@ val DEFAULT_DASHBOARD_CARDS: List<DashboardCardConfig> = listOf(
     DashboardCardConfig(DashboardCardId.QUICK_STATS, true),
     DashboardCardConfig(DashboardCardId.RECENT_TRANSACTIONS, true),
     DashboardCardConfig(DashboardCardId.ACCOUNTS_STRIP, true),
-    DashboardCardConfig(DashboardCardId.QUICK_SPEND_CHIPS, true),
-    DashboardCardConfig(DashboardCardId.QUICK_INTELLIGENCE, true),
-    DashboardCardConfig(DashboardCardId.SMS_QUICK_LOG, true)
+    DashboardCardConfig(DashboardCardId.QUICK_SPEND_CHIPS, false),
+    DashboardCardConfig(DashboardCardId.QUICK_INTELLIGENCE, false),
+    DashboardCardConfig(DashboardCardId.SMS_QUICK_LOG, false)
 )
 
 val DEFAULT_CATEGORIES: List<String> = listOf(
@@ -102,10 +102,14 @@ val DEFAULT_CATEGORIES: List<String> = listOf(
     "Other"
 )
 
+fun isBuiltInCategory(name: String): Boolean =
+    DEFAULT_CATEGORIES.any { it.equals(name.trim(), ignoreCase = true) }
+
 data class NativeTracmioUiState(
     val vaultInitState: com.tracmio.app.data.security.TracmioSecurityEngine.VaultInitState =
         com.tracmio.app.data.security.TracmioSecurityEngine.VaultInitState.Ready,
     val accounts: List<AccountEntity> = emptyList(),
+    val archivedAccounts: List<AccountEntity> = emptyList(),
     val transactions: List<TransactionEntity> = emptyList(),
     val budgets: List<BudgetEntity> = emptyList(),
     val goals: List<GoalEntity> = emptyList(),
@@ -148,5 +152,6 @@ data class NativeTracmioUiState(
     val dailyReminderEnabled: Boolean = false,
     val dailyReminderHour: Int = 21,
     val dailyReminderMinute: Int = 0,
-    val monthlyBackupEnabled: Boolean = false
+    val monthlyBackupEnabled: Boolean = false,
+    val hasPendingLegacyMigration: Boolean = false
 )

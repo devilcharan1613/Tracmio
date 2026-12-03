@@ -306,6 +306,7 @@ fun ToolsHubFolderScreen(
 ) {
     var organizeMode by remember { mutableStateOf(false) }
     var selectedGroup by remember { mutableStateOf(ToolWorkflowGroup.ALL) }
+    var showCustomizeDashboardDialog by remember { mutableStateOf(false) }
 
     val orderedTools = remember(state.pinnedToolIds, selectedGroup) {
         val base = if (selectedGroup == ToolWorkflowGroup.ALL) {
@@ -367,6 +368,59 @@ fun ToolsHubFolderScreen(
                         color = if (organizeMode) palette.background else palette.primary,
                         fontWeight = FontWeight.ExtraBold
                     )
+                }
+            }
+        }
+
+        // Customize Dashboard entry accessible directly from Tools Hub
+        item(key = "tools_hub_customize_dashboard_card") {
+            GlassCard(
+                settings = settings,
+                shape = RoundedCornerShape(20.dp),
+                borderColor = palette.primary.copy(alpha = 0.50f),
+                onClick = { showCustomizeDashboardDialog = true },
+                modifier = Modifier.fillMaxWidth().testTag("tools_hub_customize_dashboard_button")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        GlassBadge3D(emoji = "⚙️", accent = palette.primary, sizeDp = 38.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "Customize Dashboard",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = palette.textPrimary
+                            )
+                            Text(
+                                "Show, hide, or reorder Home overview cards & optional widgets",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textSecondary
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = palette.primary.copy(alpha = 0.18f),
+                        modifier = Modifier.border(1.dp, palette.primary, RoundedCornerShape(12.dp))
+                    ) {
+                        Text(
+                            "Layout →",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.primary,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
             }
         }
@@ -481,6 +535,15 @@ fun ToolsHubFolderScreen(
                 }
             }
         }
+    }
+
+    if (showCustomizeDashboardDialog) {
+        CustomizeDashboardDialog(
+            cards = state.dashboardCards.ifEmpty { com.tracmio.app.data.DEFAULT_DASHBOARD_CARDS },
+            palette = palette,
+            onSave = { updated -> viewModel.commitDashboardCustomization(updated) },
+            onDismiss = { showCustomizeDashboardDialog = false }
+        )
     }
 }
 

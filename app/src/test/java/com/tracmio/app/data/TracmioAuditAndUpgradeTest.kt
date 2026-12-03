@@ -230,13 +230,21 @@ class TracmioAuditAndUpgradeTest {
                 DashboardCardId.SAFE_TO_SPEND,
                 DashboardCardId.MONTHLY_PACE,
                 DashboardCardId.QUICK_STATS,
-                DashboardCardId.RECENT_TRANSACTIONS
+                DashboardCardId.RECENT_TRANSACTIONS,
+                DashboardCardId.ACCOUNTS_STRIP
             ),
-            initial.take(5).map { it.id }
+            initial.filter { it.visible }.map { it.id }
         )
+        assertFalse(initial.first { it.id == DashboardCardId.QUICK_SPEND_CHIPS }.visible)
+        assertFalse(initial.first { it.id == DashboardCardId.QUICK_INTELLIGENCE }.visible)
+        assertFalse(initial.first { it.id == DashboardCardId.SMS_QUICK_LOG }.visible)
 
         val toggled = initial.map {
-            if (it.id == DashboardCardId.SMS_QUICK_LOG) it.copy(visible = false) else it
+            when (it.id) {
+                DashboardCardId.SMS_QUICK_LOG -> it.copy(visible = true)
+                DashboardCardId.ACCOUNTS_STRIP -> it.copy(visible = false)
+                else -> it
+            }
         }
         val reordered = toggled.toMutableList().apply {
             val idx = indexOfFirst { it.id == DashboardCardId.QUICK_STATS }
@@ -247,17 +255,100 @@ class TracmioAuditAndUpgradeTest {
 
         val reloaded = store.getDashboardCards()
         assertEquals(DashboardCardId.QUICK_STATS, reloaded[1].id)
-        assertFalse(reloaded.first { it.id == DashboardCardId.SMS_QUICK_LOG }.visible)
+        assertTrue(reloaded.first { it.id == DashboardCardId.SMS_QUICK_LOG }.visible)
+        assertFalse(reloaded.first { it.id == DashboardCardId.ACCOUNTS_STRIP }.visible)
 
         store.resetDashboardCards()
         val afterReset = store.getDashboardCards()
-        assertEquals(DEFAULT_DASHBOARD_CARDS.map { it.id }, afterReset.map { it.id })
-        assertTrue(afterReset.all { it.visible })
+        assertEquals(DEFAULT_DASHBOARD_CARDS, afterReset)
 
         // Custom subcategories persist
         store.saveCustomSubcategories(mapOf("Food & Chai" to listOf("Filter Coffee", "Late Dinner")))
         val subs = store.getCustomSubcategories()
         assertTrue(subs["Food & Chai"]?.contains("Filter Coffee") == true)
+    }
+
+    @Test
+    fun accountArchiveRestoreCategoryReassignmentAndDashboardBackupRoundTripWork() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = PreferencesAndThemeStore(context)
+        val db = Room.inMemoryDatabaseBuilder(context, TracmioDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = FinanceRepository(db)
+            val bankId = repo.insertAccount(AccountEntity(name = "HDFC", accountType = "Bank", balance = 5000.0, balancePaise = 500_000L))
+            val walletId = repo.insertAccount(AccountEntity(name = "Paytm Wallet", accountType = "Wallet", balance = 800.0, balancePaise = 80_000L))
+
+            // Add transaction linked to walletId
+            repo.insertTransaction(
+                TransactionEntity(
+                    accountId = walletId,
+                    type = "EXPENSE",
+                    amount = 200.0,
+                    amountPaise = 20_000L,
+                    category = "Custom Gaming",
+                    note = "Steam purchase"
+                )
+            )
+
+            // Archive walletId: hidden from active accounts, present in allAccountsIncludingArchived, transaction preserved!
+            val walletAcc = repo.getAccountById(walletId)!!
+            repo.archiveAccount(walletAcc)
+            assertEquals(1, repo.accounts.first().size)
+            val allWithArchived = repo.allAccountsIncludingArchived.first()
+            assertEquals(2, allWithArchived.size)
+            assertTrue(allWithArchived.first { it.id == walletId }.isArchived)
+            assertEquals(1, repo.transactions.first().size)
+
+            // Restore archived wallet
+            repo.restoreArchivedAccount(walletId)
+            assertEquals(2, repo.accounts.first().size)
+            assertFalse(repo.getAccountById(walletId)!!.isArchived)
+
+            // Built-in categories are protected from deletion
+            assertTrue(isBuiltInCategory("Food & Chai"))
+            assertTrue(
+                runCatching {
+                    repo.deleteCustomCategoryWithReassignment(null, "Food & Chai", "Other")
+                }.isFailure
+            )
+
+            // Custom category deletion atomically reassigns transactions and budgets
+            val customCatId = repo.insertCategory(CategoryEntity(name = "Custom Gaming", type = "EXPENSE", icon = "🎮", colorHex = "#A855F7"))
+            repo.upsertBudget("Custom Gaming", 2000.0, "2026-12")
+            val customCatEntity = repo.categories.first().first { it.id == customCatId }
+            val reassignedCount = repo.deleteCustomCategoryWithReassignment(
+                entity = customCatEntity,
+                categoryName = "Custom Gaming",
+                targetCategory = "Entertainment"
+            )
+            assertEquals(1, reassignedCount)
+            assertEquals("Entertainment", repo.transactions.first().first().category)
+            assertEquals("Entertainment", repo.budgets.first().first().category)
+            assertFalse(repo.categories.first().any { it.name.equals("Custom Gaming", ignoreCase = true) })
+
+            // Backup & restore round-trip includes dashboardCards customization and archived accounts
+            repo.archiveAccount(walletAcc)
+            val customCards = DEFAULT_DASHBOARD_CARDS.map {
+                if (it.id == DashboardCardId.QUICK_SPEND_CHIPS) it.copy(visible = true) else it
+            }.reversed()
+            val backupJson = com.tracmio.app.data.services.NativeBackupService.buildFullBackupJson(
+                state = NativeTracmioUiState(
+                    accounts = repo.accounts.first(),
+                    archivedAccounts = repo.allAccountsIncludingArchived.first().filter { it.isArchived },
+                    transactions = repo.transactions.first(),
+                    dashboardCards = customCards
+                ),
+                settings = com.tracmio.app.ui.nativeapp.LiquidGlassSettings()
+            )
+            val parsedRoot = org.json.JSONObject(backupJson)
+            assertEquals(31, parsedRoot.getInt("versionCode"))
+            val restoredCards = store.parseDashboardCardsJson(parsedRoot.optJSONArray("dashboardCards"))
+            assertEquals(customCards, restoredCards)
+        } finally {
+            db.close()
+        }
     }
 
     @Test

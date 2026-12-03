@@ -647,6 +647,34 @@ fun DataAndExportScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textSecondary
                 )
+                if (state.hasPendingLegacyMigration) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFFBBF24).copy(alpha = 0.14f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, Color(0xFFFBBF24).copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                "Pending legacy database detected on device. Your existing records are preserved safely.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFFBBF24),
+                                fontWeight = FontWeight.Bold
+                            )
+                            Button(
+                                onClick = { viewModel.retryPendingLegacyMigration() },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFBBF24)),
+                                modifier = Modifier.fillMaxWidth().testTag("retry_legacy_migration_button")
+                            ) {
+                                Text("↻ Retry Legacy Vault Import", color = Color.Black, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = { hostCallbacks.importLegacyJsonBackup() },
@@ -1707,7 +1735,7 @@ fun SettingsScreen(
                     modifier = Modifier.testTag("settings_live_counts_text")
                 )
                 Text(
-                    "Zero Network Permissions · Zero Telemetry · Build 16.13 (30)",
+                    "Zero Network Permissions · Zero Telemetry · Build 16.13 (31)",
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.textSecondary
                 )
@@ -1796,9 +1824,26 @@ fun SettingsScreen(
                         label = { Text("Current PIN") },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().testTag("settings_reset_pin_input")
                     )
                     resetPinError?.let { Text(it, color = Color(0xFFFB7185), style = MaterialTheme.typography.labelSmall) }
+                    if (state.appLockState.biometricEnabled) {
+                        OutlinedButton(
+                            onClick = {
+                                hostCallbacks.authenticateBiometric(
+                                    onSuccess = {
+                                        viewModel.unlockWithBiometricSuccess()
+                                        viewModel.resetAllVaultData()
+                                        resetConfirmStep = 0
+                                    },
+                                    onFailure = { err -> resetPinError = err }
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Verify with Biometrics", color = palette.primary)
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -1808,11 +1853,13 @@ fun SettingsScreen(
                             viewModel.resetAllVaultData()
                             resetConfirmStep = 0
                         } else {
-                            resetPinError = "Incorrect PIN"
+                            val lockSec = viewModel.uiState.value.appLockState.lockoutRemainingSeconds
+                            resetPinError = if (lockSec > 0) "Too many attempts. Locked for ${lockSec}s" else "Incorrect PIN"
                             resetPinInput = ""
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFB7185))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFB7185)),
+                    modifier = Modifier.testTag("settings_reset_pin_confirm_button")
                 ) {
                     Text("Confirm Wipe", color = Color.White, fontWeight = FontWeight.ExtraBold)
                 }

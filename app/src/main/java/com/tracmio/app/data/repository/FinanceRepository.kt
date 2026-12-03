@@ -79,6 +79,12 @@ class FinanceRepository(private val db: TracmioDatabase) {
     suspend fun getAccountById(id: Long): AccountEntity? = accountDao.getAccountById(id)
     suspend fun insertAccount(account: AccountEntity): Long = accountDao.insertAccount(account)
     suspend fun updateAccount(account: AccountEntity) = accountDao.updateAccount(account)
+    suspend fun archiveAccount(account: AccountEntity) {
+        accountDao.archiveAccount(account.id, System.currentTimeMillis())
+    }
+    suspend fun restoreArchivedAccount(accountId: Long) {
+        accountDao.restoreAccount(accountId, System.currentTimeMillis())
+    }
     suspend fun deleteAccount(account: AccountEntity) {
         db.withTransaction {
             financeDao.clearTransferAccountReferences(account.id)
@@ -160,6 +166,42 @@ class FinanceRepository(private val db: TracmioDatabase) {
     suspend fun deleteCategory(category: CategoryEntity) = financeDao.deleteCategory(category)
     suspend fun renameTransactionCategory(oldName: String, newName: String) =
         financeDao.renameTransactionCategory(oldName, newName)
+    suspend fun countTransactionsInCategory(categoryName: String): Int =
+        financeDao.countTransactionsInCategory(categoryName)
+
+    suspend fun deleteCustomCategoryWithReassignment(
+        entity: CategoryEntity?,
+        categoryName: String,
+        targetCategory: String
+    ): Int {
+        val cleanOld = TracmioSecurityEngine.sanitizeInput(categoryName, 60).trim()
+        val cleanTarget = TracmioSecurityEngine.sanitizeInput(targetCategory, 60).trim()
+        require(cleanOld.isNotBlank()) { "Category name cannot be blank" }
+        require(!com.tracmio.app.data.isBuiltInCategory(cleanOld)) {
+            "Built-in categories are protected and cannot be deleted"
+        }
+        require(cleanTarget.isNotBlank() && !cleanTarget.equals(cleanOld, ignoreCase = true)) {
+            "Select a different target category to reassign transactions"
+        }
+        return db.withTransaction {
+            val impactedCount = financeDao.countTransactionsInCategory(cleanOld)
+            financeDao.renameTransactionCategory(cleanOld, cleanTarget)
+            val oldBudgets = financeDao.findBudgetsByCategory(cleanOld)
+            for (b in oldBudgets) {
+                val targetExisting = financeDao.findBudgetByCategoryAndMonth(cleanTarget, b.month)
+                if (targetExisting == null) {
+                    financeDao.updateBudget(b.copy(category = cleanTarget))
+                } else {
+                    financeDao.deleteBudgetById(b.id)
+                }
+            }
+            val resolvedEntity = entity ?: financeDao.findCategoryByName(cleanOld)
+            if (resolvedEntity != null) {
+                financeDao.deleteCategory(resolvedEntity)
+            }
+            impactedCount
+        }
+    }
 
     suspend fun insertCustomTracker(tracker: CustomTrackerEntity): Long = customTrackerDao.insertTracker(tracker)
     suspend fun updateCustomTracker(tracker: CustomTrackerEntity) = customTrackerDao.updateTracker(tracker)

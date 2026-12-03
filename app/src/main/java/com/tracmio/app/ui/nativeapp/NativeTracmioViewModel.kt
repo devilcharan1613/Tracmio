@@ -72,12 +72,14 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
     private val lastRestoreReportFlow = MutableStateFlow<FinanceRepository.RestoreReport?>(null)
     val lastRestoreReport: StateFlow<FinanceRepository.RestoreReport?> = lastRestoreReportFlow.asStateFlow()
 
+    private val pendingLegacyMigrationFlow = MutableStateFlow(LegacyMigrationGuard.hasPendingLegacyMigration(appContext))
+
     private val coreLedgerFlow = repositoryFlow.flatMapLatest { repo ->
         if (repo == null) {
             flowOf(CoreLedgerSnapshot(emptyList(), emptyList(), emptyList(), emptyList(), emptyList()))
         } else {
             combine(
-                repo.accounts,
+                repo.allAccountsIncludingArchived,
                 repo.transactions,
                 repo.budgets,
                 repo.goals,
@@ -171,13 +173,15 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         categoriesFlow,
         customSubcategoriesFlow,
         hiddenDefaultCategoriesFlow,
-        dashboardCardsFlow
-    ) { catEntities, subMap, hiddenDefaults, dashCards ->
+        dashboardCardsFlow,
+        pendingLegacyMigrationFlow
+    ) { catEntities, subMap, hiddenDefaults, dashCards, pendingLegacy ->
         CustomizationSnapshot(
             categoryEntities = catEntities,
             subcategoriesByCategory = subMap,
             hiddenDefaultCategories = hiddenDefaults,
-            dashboardCards = dashCards
+            dashboardCards = dashCards,
+            hasPendingLegacyMigration = pendingLegacy
         )
     }
 
@@ -198,7 +202,9 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         val aux = array[5] as AuxFlagsSnapshot
         val cust = array[6] as CustomizationSnapshot
 
-        val totalBal = MoneyPaise.roundRupees(core.accounts.sumOf { FinancialCalculator.balance(it, core.transactions) })
+        val activeAccounts = core.accounts.filter { !it.isArchived }
+        val archivedAccounts = core.accounts.filter { it.isArchived }
+        val totalBal = MoneyPaise.roundRupees(activeAccounts.sumOf { FinancialCalculator.balance(it, core.transactions) })
         val totalInc = MoneyPaise.toRupees(
             core.transactions.filter { it.type.equals("INCOME", true) }
                 .sumOf { if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount) }
@@ -210,9 +216,7 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
 
         val mergedCategories = buildList {
             DEFAULT_CATEGORIES.forEach { def ->
-                if (cust.hiddenDefaultCategories.none { it.equals(def, ignoreCase = true) }) {
-                    add(def)
-                }
+                add(def)
             }
             cust.categoryEntities.forEach { ce ->
                 if (ce.name.isNotBlank() && none { it.equals(ce.name, ignoreCase = true) }) {
@@ -224,7 +228,8 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
 
         NativeTracmioUiState(
             vaultInitState = aux.vaultInitState,
-            accounts = core.accounts,
+            accounts = activeAccounts,
+            archivedAccounts = archivedAccounts,
             transactions = core.transactions,
             budgets = core.budgets,
             goals = core.goals,
@@ -262,7 +267,8 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             dailyReminderEnabled = aux.dailyReminderEnabled,
             dailyReminderHour = aux.dailyReminderHour,
             dailyReminderMinute = aux.dailyReminderMinute,
-            monthlyBackupEnabled = aux.monthlyBackupEnabled
+            monthlyBackupEnabled = aux.monthlyBackupEnabled,
+            hasPendingLegacyMigration = cust.hasPendingLegacyMigration
         )
     }.stateIn(
         scope = viewModelScope,
@@ -308,6 +314,7 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                         vaultStateFlow.value = TracmioSecurityEngine.VaultInitState.Ready
 
                         LegacyMigrationGuard.runOneTimeLegacyMigrationIfNeeded(appContext, repo)
+                        pendingLegacyMigrationFlow.value = LegacyMigrationGuard.hasPendingLegacyMigration(appContext)
                         val existingAccounts = repo.accounts.first()
                         if (existingAccounts.isEmpty() && !prefsStore.hasSeededDefaults()) {
                             repo.insertAccount(
@@ -531,17 +538,47 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    fun deleteAccount(account: AccountEntity) {
+    fun archiveAccount(account: AccountEntity) {
         val repo = requireRepo() ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val allAccounts = repo.accounts.first()
-            if (allAccounts.size <= 1) {
-                statusMessageFlow.value = "Cannot delete the last remaining account"
+            val activeAccounts = repo.accounts.first()
+            if (activeAccounts.size <= 1) {
+                statusMessageFlow.value = "Cannot archive the last active account"
                 return@launch
             }
-            repo.deleteAccount(account)
-            statusMessageFlow.value = "Deleted account ${account.name}"
+            repo.archiveAccount(account)
+            statusMessageFlow.value = "Archived ${account.name} (transaction history preserved)"
         }
+    }
+
+    fun restoreArchivedAccount(account: AccountEntity) {
+        val repo = requireRepo() ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.restoreArchivedAccount(account.id)
+            statusMessageFlow.value = "Restored account ${account.name}"
+        }
+    }
+
+    fun retryPendingLegacyMigration() {
+        val repo = requireRepo() ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val res = LegacyMigrationGuard.retryPendingLegacyMigration(appContext, repo)
+            pendingLegacyMigrationFlow.value = LegacyMigrationGuard.hasPendingLegacyMigration(appContext)
+            res.onSuccess { report ->
+                if (report != null) {
+                    lastRestoreReportFlow.value = report
+                    statusMessageFlow.value = "Legacy vault imported: ${report.details}"
+                } else {
+                    statusMessageFlow.value = "No pending legacy database remained"
+                }
+            }.onFailure { err ->
+                statusMessageFlow.value = "Legacy import retry failed: ${err.localizedMessage ?: "corrupted or encrypted file"}"
+            }
+        }
+    }
+
+    fun deleteAccount(account: AccountEntity) {
+        archiveAccount(account)
     }
 
     fun quickAccountDepositOrWithdraw(accountId: Long, isDeposit: Boolean, amount: Double, note: String) {
@@ -1027,24 +1064,37 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    fun deleteCategory(entity: CategoryEntity?, name: String) {
+    fun deleteCategory(entity: CategoryEntity?, name: String, reassignToCategory: String = "Other") {
         val cleanName = name.trim()
-        if (cleanName.equals("Other", ignoreCase = true)) {
-            statusMessageFlow.value = "'Other' fallback category cannot be deleted"
+        if (isBuiltInCategory(cleanName)) {
+            statusMessageFlow.value = "Built-in category '$cleanName' is protected and cannot be deleted"
+            return
+        }
+        val safeTarget = reassignToCategory.trim().ifBlank { "Other" }
+        if (safeTarget.equals(cleanName, ignoreCase = true)) {
+            statusMessageFlow.value = "Choose a different target category to reassign transactions"
             return
         }
         val repo = requireRepo() ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            if (entity != null) {
-                repo.deleteCategory(entity)
+            val count = runCatching {
+                repo.deleteCustomCategoryWithReassignment(entity, cleanName, safeTarget)
+            }.getOrElse { err ->
+                statusMessageFlow.value = err.localizedMessage ?: "Failed to delete category"
+                return@launch
             }
-            val matchingDefault = DEFAULT_CATEGORIES.firstOrNull { it.equals(cleanName, ignoreCase = true) }
-            if (matchingDefault != null) {
-                val updatedHidden = hiddenDefaultCategoriesFlow.value + matchingDefault
-                hiddenDefaultCategoriesFlow.value = updatedHidden
-                prefsStore.saveHiddenDefaultCategories(updatedHidden)
+            val currentSubs = customSubcategoriesFlow.value.toMutableMap()
+            val movedSubs = currentSubs.remove(cleanName).orEmpty()
+            if (movedSubs.isNotEmpty()) {
+                currentSubs[safeTarget] = (currentSubs[safeTarget].orEmpty() + movedSubs).distinct()
             }
-            statusMessageFlow.value = "Removed category '$cleanName'"
+            customSubcategoriesFlow.value = currentSubs
+            prefsStore.saveCustomSubcategories(currentSubs)
+            statusMessageFlow.value = if (count > 0) {
+                "Deleted '$cleanName' and reassigned $count transaction(s) to '$safeTarget'"
+            } else {
+                "Deleted custom category '$cleanName'"
+            }
         }
     }
 
@@ -1063,6 +1113,21 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             prefsStore.saveCustomSubcategories(current)
         }
         statusMessageFlow.value = "Saved subcategory '$cleanSub'"
+    }
+
+    fun commitDashboardCustomization(cards: List<DashboardCardConfig>) {
+        val normalized = buildList {
+            val seen = mutableSetOf<DashboardCardId>()
+            cards.forEach { card ->
+                if (seen.add(card.id)) add(card)
+            }
+            DEFAULT_DASHBOARD_CARDS.forEach { def ->
+                if (seen.add(def.id)) add(def)
+            }
+        }
+        dashboardCardsFlow.value = normalized
+        prefsStore.saveDashboardCards(normalized)
+        statusMessageFlow.value = "Dashboard layout saved"
     }
 
     fun toggleDashboardCardVisibility(cardId: DashboardCardId) {
@@ -1701,6 +1766,9 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             prefsStore.savePendingRefunds(emptyList())
             pinnedToolIdsFlow.value = emptyList()
             prefsStore.savePinnedToolIds(emptyList())
+            hiddenDefaultCategoriesFlow.value = emptySet()
+            prefsStore.saveHiddenDefaultCategories(emptySet())
+            dashboardCardsFlow.value = prefsStore.resetDashboardCards()
             deletedTxFlow.value = null
             deletedPairTxFlow.value = emptyList()
             deletedChipFlow.value = null
@@ -2058,6 +2126,16 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                 if (p.has("monthlyBackupEnabled")) {
                     setMonthlyBackupEnabled(p.optBoolean("monthlyBackupEnabled", false))
                 }
+                p.optJSONArray("dashboardCards")?.let { dashArr ->
+                    val parsedCards = prefsStore.parseDashboardCardsJson(dashArr)
+                    dashboardCardsFlow.value = parsedCards
+                    prefsStore.saveDashboardCards(parsedCards)
+                }
+            }
+            obj.optJSONArray("dashboardCards")?.let { dashArr ->
+                val parsedCards = prefsStore.parseDashboardCardsJson(dashArr)
+                dashboardCardsFlow.value = parsedCards
+                prefsStore.saveDashboardCards(parsedCards)
             }
             obj.optJSONArray("quickSpendChips")?.let { arr ->
                 val chips = (0 until arr.length()).map { idx ->
@@ -2164,6 +2242,7 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         val categoryEntities: List<CategoryEntity>,
         val subcategoriesByCategory: Map<String, List<String>>,
         val hiddenDefaultCategories: Set<String>,
-        val dashboardCards: List<DashboardCardConfig>
+        val dashboardCards: List<DashboardCardConfig>,
+        val hasPendingLegacyMigration: Boolean = false
     )
 }

@@ -1,7 +1,10 @@
 package com.tracmio.app.ui.nativeapp
 
+import android.animation.ValueAnimator
+import android.content.Context
 import android.graphics.BitmapFactory
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -34,10 +37,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -52,19 +57,19 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-val NunitoFontFamily = FontFamily(
-    Font(R.font.nunito, FontWeight.Normal),
-    Font(R.font.nunito, FontWeight.Medium),
-    Font(R.font.nunito, FontWeight.SemiBold),
-    Font(R.font.nunito, FontWeight.Bold),
-    Font(R.font.nunito, FontWeight.ExtraBold)
+val InterFontFamily = FontFamily(
+    Font(R.font.inter, FontWeight.Normal),
+    Font(R.font.inter, FontWeight.Medium),
+    Font(R.font.inter, FontWeight.SemiBold),
+    Font(R.font.inter, FontWeight.Bold),
+    Font(R.font.inter, FontWeight.ExtraBold)
 )
 
-val PlusJakartaFontFamily = FontFamily(
-    Font(R.font.plus_jakarta_sans, FontWeight.Normal),
-    Font(R.font.plus_jakarta_sans, FontWeight.SemiBold),
-    Font(R.font.plus_jakarta_sans, FontWeight.Bold),
-    Font(R.font.plus_jakarta_sans, FontWeight.ExtraBold)
+val SpaceGroteskFontFamily = FontFamily(
+    Font(R.font.space_grotesk, FontWeight.Normal),
+    Font(R.font.space_grotesk, FontWeight.SemiBold),
+    Font(R.font.space_grotesk, FontWeight.Bold),
+    Font(R.font.space_grotesk, FontWeight.ExtraBold)
 )
 
 val JetBrainsMonoFontFamily = FontFamily(
@@ -72,9 +77,24 @@ val JetBrainsMonoFontFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold)
 )
 
+// Backwards-compatible aliases mapped to the new bundled pairing
+val NunitoFontFamily: FontFamily = InterFontFamily
+val PlusJakartaFontFamily: FontFamily = SpaceGroteskFontFamily
+
+fun isSystemReducedMotionEnabled(context: Context): Boolean {
+    return runCatching {
+        val scale = Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        )
+        scale <= 0.01f || !ValueAnimator.areAnimatorsEnabled()
+    }.getOrDefault(false)
+}
+
 val TracmioTypography = Typography(
     displaySmall = TextStyle(
-        fontFamily = PlusJakartaFontFamily,
+        fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 36.sp,
         lineHeight = 42.sp,
@@ -82,65 +102,65 @@ val TracmioTypography = Typography(
         fontFeatureSettings = "tnum"
     ),
     headlineSmall = TextStyle(
-        fontFamily = PlusJakartaFontFamily,
+        fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
         letterSpacing = (-0.3).sp
     ),
     titleLarge = TextStyle(
-        fontFamily = PlusJakartaFontFamily,
+        fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
         fontFeatureSettings = "tnum"
     ),
     titleMedium = TextStyle(
-        fontFamily = PlusJakartaFontFamily,
+        fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
         fontFeatureSettings = "tnum"
     ),
     titleSmall = TextStyle(
-        fontFamily = NunitoFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
     bodyLarge = TextStyle(
-        fontFamily = NunitoFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
         lineHeight = 22.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = NunitoFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
     bodySmall = TextStyle(
-        fontFamily = NunitoFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp
     ),
     labelLarge = TextStyle(
-        fontFamily = NunitoFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 14.sp,
         lineHeight = 18.sp,
         fontFeatureSettings = "tnum"
     ),
     labelMedium = TextStyle(
-        fontFamily = NunitoFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 12.sp,
         lineHeight = 16.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = NunitoFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 11.sp,
         lineHeight = 14.sp
@@ -786,17 +806,24 @@ fun LiquidMeshBackground(
     tiltXProvider: () -> Float,
     tiltYProvider: () -> Float
 ) {
+    val context = LocalContext.current
+    val reducedMotion = remember(context) { isSystemReducedMotionEnabled(context) }
     val palette = ThemePresets.getPalette(settings.themePreset, settings.customPrimaryHex, settings.customSecondaryHex)
-    val infiniteTransition = rememberInfiniteTransition(label = "aurora_mesh")
-    val phase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 12000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "aurora_phase"
-    )
+    val phase = if (reducedMotion) {
+        0.45f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "aurora_mesh")
+        val animatedPhase by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 12000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "aurora_phase"
+        )
+        animatedPhase
+    }
 
     val customBitmap = remember(settings.customWallpaperPath) {
         settings.customWallpaperPath?.let { path ->
@@ -839,16 +866,16 @@ fun LiquidMeshBackground(
             }
         }
 
-        // GPU-composited radial aurora orbs (zero per-frame .blur() modifier)
+        // GPU-composited radial aurora orbs & flowing liquid ribbons (zero per-frame .blur() modifier)
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    translationX = tiltXProvider() * 14f
-                    translationY = tiltYProvider() * 14f
+                    translationX = if (reducedMotion) 0f else tiltXProvider() * 14f
+                    translationY = if (reducedMotion) 0f else tiltYProvider() * 14f
                 }
         ) {
-            val glowAlpha = (0.26f * settings.glowIntensity).coerceIn(0.08f, 0.52f)
+            val glowAlpha = (0.28f * settings.glowIntensity).coerceIn(0.08f, 0.54f)
             val (orb1Color, orb2Color, orb3Color) = when (settings.wallpaperPreset) {
                 "wp2" -> Triple(Color(0xFFA855F7), Color(0xFF6366F1), palette.primary)
                 "wp3" -> Triple(Color(0xFF10B981), Color(0xFF00D6A3), Color(0xFF38BDF8))
@@ -898,12 +925,42 @@ fun LiquidMeshBackground(
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(orb3Color.copy(alpha = glowAlpha * 0.55f), Color.Transparent),
+                    colors = listOf(orb3Color.copy(alpha = glowAlpha * 0.60f), Color.Transparent),
                     center = orb3Center,
-                    radius = size.width * 0.65f
+                    radius = size.width * 0.68f
                 ),
                 center = orb3Center,
-                radius = size.width * 0.65f
+                radius = size.width * 0.68f
+            )
+
+            // Subtle diagonal liquid aurora wave ribbon across the full viewport
+            val waveShift = 0.04f * sin(phase)
+            val auroraRibbon = Path().apply {
+                moveTo(0f, size.height * (0.28f + waveShift))
+                cubicTo(
+                    size.width * 0.35f, size.height * (0.18f - waveShift),
+                    size.width * 0.68f, size.height * (0.42f + waveShift),
+                    size.width, size.height * (0.30f - waveShift)
+                )
+                lineTo(size.width, size.height * (0.54f + waveShift))
+                cubicTo(
+                    size.width * 0.64f, size.height * (0.62f - waveShift),
+                    size.width * 0.32f, size.height * (0.38f + waveShift),
+                    0f, size.height * (0.48f - waveShift)
+                )
+                close()
+            }
+            drawPath(
+                path = auroraRibbon,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        orb1Color.copy(alpha = glowAlpha * 0.28f),
+                        orb3Color.copy(alpha = glowAlpha * 0.22f),
+                        orb2Color.copy(alpha = glowAlpha * 0.26f)
+                    ),
+                    start = Offset(0f, size.height * 0.22f),
+                    end = Offset(size.width, size.height * 0.56f)
+                )
             )
         }
     }
