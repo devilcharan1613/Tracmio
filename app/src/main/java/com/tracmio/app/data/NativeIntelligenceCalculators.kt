@@ -89,25 +89,36 @@ object NativeIntelligenceCalculators {
         budgets: List<BudgetEntity>,
         nowMillis: Long = System.currentTimeMillis()
     ): MonthlyPaceResult {
-        val totalBudget = budgets.sumOf {
-            if (it.monthlyLimit > 0.0) it.monthlyLimit else MoneyPaise.toRupees(it.limitPaise)
-        }.let { if (it <= 0.0) 15000.0 else it }
+        val totalBudgetPaise = budgets.fold(0L) { total, budget ->
+            val budgetPaise = if (budget.monthlyLimit > 0.0) {
+                MoneyPaise.toPaise(budget.monthlyLimit)
+            } else {
+                budget.limitPaise.coerceAtLeast(0L)
+            }
+            Math.addExact(total, budgetPaise)
+        }.let { if (it <= 0L) 1_500_000L else it }
+        val totalBudget = MoneyPaise.toRupees(totalBudgetPaise)
 
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
         val curYear = cal.get(Calendar.YEAR)
         val curMonth = cal.get(Calendar.MONTH)
         val txCal = Calendar.getInstance()
-        val spentSoFar = transactions.filter { tx ->
-            if (!tx.type.equals("EXPENSE", true)) return@filter false
+        val spentSoFarPaise = transactions.fold(0L) { total, tx ->
+            if (!tx.type.equals("EXPENSE", true)) return@fold total
             txCal.timeInMillis = tx.timestamp
-            txCal.get(Calendar.YEAR) == curYear && txCal.get(Calendar.MONTH) == curMonth
-        }.sumOf { it.amount }
+            if (txCal.get(Calendar.YEAR) != curYear || txCal.get(Calendar.MONTH) != curMonth) {
+                return@fold total
+            }
+            val amountPaise = if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+            Math.addExact(total, amountPaise)
+        }
+        val spentSoFar = MoneyPaise.toRupees(spentSoFarPaise)
 
         val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
         val currentDay = cal.get(Calendar.DAY_OF_MONTH)
         val remainingDays = (daysInMonth - currentDay + 1).coerceAtLeast(1)
-        val remainingBudget = (totalBudget - spentSoFar).coerceAtLeast(0.0)
-        val dailySafeLimit = remainingBudget / remainingDays.toDouble()
+        val remainingBudgetPaise = (totalBudgetPaise - spentSoFarPaise).coerceAtLeast(0L)
+        val dailySafeLimit = MoneyPaise.toRupees(remainingBudgetPaise) / remainingDays.toDouble()
 
         return MonthlyPaceResult(
             totalBudget = totalBudget,
