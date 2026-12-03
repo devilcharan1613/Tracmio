@@ -1718,7 +1718,28 @@ body{background:#020711;color:#f7fbff}#shell{background:radial-gradient(ellipse 
   <div class="page" id="page-runway"><div class="tool-page-heading"><span class="tool-mark mark-teal">⌁</span><div><h2>Emergency Runway</h2><p>Estimate months of essential-expense coverage.</p></div></div><div class="liquid-panel"><div class="field"><label>Available savings (₹)</label><input id="runwaySavings" type="number" min="0" value="0" oninput="calculateRunway()"></div><div class="field"><label>Essential monthly expenses (₹)</label><input id="runwayExpenses" type="number" min="1" value="15000" oninput="calculateRunway()"></div><div class="runway-result" id="runwayResult">0.0 months</div><small class="micro-copy">Planning estimate only. Use your actual emergency fund and essential costs.</small></div></div>
   <div class="page" id="page-debtplanner"><div class="tool-page-heading"><span class="tool-mark mark-purple">⇅</span><div><h2>Debt Payoff Planner</h2><p>Simplified blended repayment estimate.</p></div></div><div class="liquid-panel"><div class="field"><label>Outstanding debt (₹)</label><input id="debtTotal" type="number" min="0" value="0" oninput="calculateDebtPlan()"></div><div class="field"><label>Monthly repayment budget (₹)</label><input id="debtMonthly" type="number" min="1" value="5000" oninput="calculateDebtPlan()"></div><div class="field"><label>Average annual interest (%)</label><input id="debtRate" type="number" min="0" max="100" value="12" oninput="calculateDebtPlan()"></div><div id="debtPlanResult" class="runway-result">Enter your amounts</div><small class="micro-copy">Illustrative estimate. Add individual loans in Loans &amp; EMI for a detailed payoff plan.</small></div></div>
   <div class="page" id="page-roundup"><div class="tool-page-heading"><span class="tool-mark mark-gold">◉</span><div><h2>Round-Up Change Jar</h2><p>Estimate spare change from recorded expenses.</p></div></div><div class="liquid-panel"><div class="field"><label>Target amount (₹)</label><input id="roundupTarget" type="number" min="1" value="5000" oninput="calculateRoundup()"></div><div class="field"><label>Round-up unit</label><select id="roundupUnit" onchange="calculateRoundup()"><option value="10">Nearest ₹10</option><option value="50">Nearest ₹50</option><option value="100">Nearest ₹100</option></select></div><div id="roundupResult" class="runway-result">Estimated jar: ₹0</div></div></div>
-  <div class="page" id="page-warranty"><div class="tool-page-heading"><span class="tool-mark mark-blue">▣</span><div><h2>Receipt Warranty Vault</h2><p>Store warranty and return deadlines locally.</p></div></div><div class="liquid-panel"><div class="field"><label>Item / receipt title</label><input id="warrantyTitle" placeholder="e.g. Phone purchase"></div><div class="field"><label>Purchase date</label><input id="warrantyDate" type="date"></div><div class="field"><label>Warranty / return expiry</label><input id="warrantyExpiry" type="date"></div><div class="field"><label>Receipt reference</label><input id="warrantyRef" placeholder="Invoice number or local note"></div><button class="btn btn-primary" onclick="addWarrantyItem()">+ Save Warranty Record</button></div><div id="warrantyItemsList"></div></div>
+
+  <div class="page" id="page-wishlist">
+    <div class="tool-page-heading"><span class="tool-mark mark-purple">❄</span><div><h2>24h Cooling Wishlist</h2><p>Pause impulse purchases and revisit an item after the cooling period.</p></div></div>
+    <div class="liquid-panel">
+      <div class="field"><label>Item name</label><input id="wishlistItemName" maxlength="80" placeholder="What are you thinking of buying?"></div>
+      <div class="field"><label>Estimated price (₹)</label><input id="wishlistItemPrice" type="number" min="0" step="0.01" placeholder="0.00"></div>
+      <button class="btn btn-primary" onclick="addWishlistItem()">＋ Start 24h cooling period</button>
+      <p class="micro-copy">The cooling period is stored locally in this browser. It is a reminder, not a purchase restriction.</p>
+    </div>
+    <div class="section-title">YOUR WISHLIST</div><div id="wishlistItemsList"></div>
+  </div>
+  <div class="page" id="page-app_lock">
+    <div class="tool-page-heading"><span class="tool-mark mark-blue">⌑</span><div><h2>App Lock &amp; Biometrics</h2><p>Native Android security capability.</p></div></div>
+    <div class="liquid-panel">
+      <div class="notification-item"><span class="notif-symbol">▣</span><div><b>PIN protection</b><small>Android app lock uses the native secure PIN flow and lockout policy.</small></div></div>
+      <div class="notification-item"><span class="notif-symbol">◇</span><div><b>Biometric unlock</b><small>BiometricPrompt is managed by Android, not by this browser prototype.</small></div></div>
+      <div class="notification-item"><span class="notif-symbol">♢</span><div><b>Recovery key</b><small>Recovery secrets must remain in the encrypted native security store.</small></div></div>
+      <p class="micro-copy">This standalone HTML prototype does not create or store a PIN and cannot secure the browser page with Android Keystore or SQLCipher. Use the native Tracmio app for real app locking.</p>
+      <button class="btn btn-secondary" onclick="showPage('permissions')">Open Privacy &amp; Security overview</button>
+    </div>
+  </div>
+\n  <div class="page" id="page-warranty"><div class="tool-page-heading"><span class="tool-mark mark-blue">▣</span><div><h2>Receipt Warranty Vault</h2><p>Store warranty and return deadlines locally.</p></div></div><div class="liquid-panel"><div class="field"><label>Item / receipt title</label><input id="warrantyTitle" placeholder="e.g. Phone purchase"></div><div class="field"><label>Purchase date</label><input id="warrantyDate" type="date"></div><div class="field"><label>Warranty / return expiry</label><input id="warrantyExpiry" type="date"></div><div class="field"><label>Receipt reference</label><input id="warrantyRef" placeholder="Invoice number or local note"></div><button class="btn btn-primary" onclick="addWarrantyItem()">+ Save Warranty Record</button></div><div id="warrantyItemsList"></div></div>
 
 
   <div class="overlay" id="overlay-tracmioNotifications" onclick="if(event.target===this)closeTracmioNotifications()"><div class="sheet notification-sheet"><div class="sheet-handle"></div><div class="sheet-title">Notifications &amp; Reminders</div><div class="notification-item"><span class="notif-symbol">◷</span><div><b>Daily check-in</b><small>Review today's income and expenses.</small></div></div><div class="notification-item"><span class="notif-symbol">▣</span><div><b>Upcoming bills</b><small>Reminder entries appear here when configured.</small></div></div><div class="notification-item"><span class="notif-symbol">◇</span><div><b>Prototype privacy</b><small>This HTML prototype stores records in browser storage. Android system notifications require native integration.</small></div></div><button class="btn btn-secondary" onclick="showPage('reminders');closeTracmioNotifications()">Manage reminders</button><button class="btn btn-secondary" onclick="closeTracmioNotifications()">Close</button></div></div>
@@ -4784,9 +4805,9 @@ var MORE_ALL_ITEMS = [
   ,{id:'debtplanner',ic:'⇅',title:'Debt Payoff Planner',sub:'Snowball vs Avalanche'}
   ,{id:'roundup',ic:'◉',title:'Round-Up Change Jar',sub:'Spare change savings'}
   ,{id:'warranty',ic:'▣',title:'Receipt Warranty Vault',sub:'Warranty and return dates'}
-  ,{id:'customize',ic:'☷',title:'Customize Dashboard',sub:'Choose Home screen modules'}
+  ,{id:'customize',ic:'☷',title:'Customize Dashboard',sub:'Choose Home screen modules'}\n  ,{id:'khata',ic:'♧',title:'Khata / Pay Later',sub:'People, borrowed and lent balances'}\n  ,{id:'recharge',ic:'▤',title:'SIM & WiFi Recharge',sub:'Recurring validity and renewals'}\n  ,{id:'wishlist',ic:'❄',title:'24h Cooling Wishlist',sub:'Pause impulse purchases'}\n  ,{id:'app_lock',ic:'⌑',title:'App Lock & Biometrics',sub:'Native Android security'}
 ];
-var DEFAULT_TOOLS_HUB_IDS = ['reports','transactions','subscriptions','xray','story','globalsearch','spendingdna','calendar','reminders','timemachine','datacenter','permissions','trackers','themes','budgets','goals','loans','persons','settings','cashcounter','refunds','cashback','priceperuse','runway','debtplanner','roundup','warranty','customize'];
+var DEFAULT_TOOLS_HUB_IDS = ['reports','transactions','subscriptions','xray','story','globalsearch','spendingdna','calendar','reminders','timemachine','datacenter','permissions','trackers','themes','budgets','goals','loans','persons','settings','cashcounter','refunds','cashback','priceperuse','runway','debtplanner','roundup','warranty','customize','khata','recharge','wishlist','app_lock'];
 var _moreHubEditMode = false;
 
 function getToolsHubIds(){
@@ -11106,6 +11127,62 @@ html[data-anim-style="anim10"] .page.active { animation: animAuroraHorizon .38s 
  var oldMore=window.renderMore;window.renderMore=function(){oldMore();var root=document.getElementById('moreDynamicRoot');if(root&&!root.querySelector('.customize-dashboard-launch')){var b=document.createElement('button');b.type='button';b.className='customize-dashboard-launch';b.innerHTML='<span class="customize-symbol">☷</span><span><b>Customize Dashboard</b><small>Choose what appears on your Home screen</small></span><strong>›</strong>';b.onclick=function(){showPage('customize');};root.insertBefore(b,root.firstChild);}};
  var oldHome=window.renderDashboard;window.renderDashboard=function(){oldHome();renderChips();updateSafe();applyLayout();};
  window.addEventListener('load',function(){applyLayout();renderChips();updateSafe();},{once:true});setTimeout(function(){applyLayout();renderChips();updateSafe();},100);
+})();
+</script>
+
+<script id="tracmio-additional-native-tool-aliases">
+(function(){
+ 'use strict';
+ Object.assign(PAGE_META,{
+  wishlist:{title:'24h Cooling Wishlist',sub:'Pause impulse spending',action:{label:'',show:false}},
+  app_lock:{title:'App Lock & Biometrics',sub:'Native Android security',action:{label:'',show:false}}
+ });
+ var prevShow=window.showPage;
+ window.showPage=function(id){
+  if(id==='khata')id='persons';
+  if(id==='recharge')id='subscriptions';
+  if(id==='price_per_use')id='priceperuse';
+  if(id==='round_up')id='roundup';
+  if(id==='debt_planner')id='debtplanner';
+  if(id==='warranty_vault')id='warranty';
+  if(id==='custom_trackers')id='trackers';
+  if(id==='financial_xray')id='xray';
+  if(id==='money_story')id='story';
+  if(id==='global_search')id='globalsearch';
+  if(id==='spending_dna')id='spendingdna';
+  if(id==='data_export')id='datacenter';
+  prevShow(id);
+  if(id==='wishlist')renderWishlist();
+  if(id==='app_lock')document.querySelectorAll('.nav-item[data-page="more"]').forEach(function(n){n.classList.add('active');});
+ };
+ window.addWishlistItem=function(){
+  var name=document.getElementById('wishlistItemName').value.trim();
+  var price=Number(document.getElementById('wishlistItemPrice').value);
+  if(!name||price<0||!Number.isFinite(price)){showToast('Enter an item and a valid price','error');return;}
+  var a;try{a=JSON.parse(localStorage.getItem('tracmio_wishlist_items')||'[]');}catch(e){a=[];}
+  a.unshift({id:'wish'+Date.now(),name:name,price:price,createdAt:Date.now(),status:'COOLING'});
+  localStorage.setItem('tracmio_wishlist_items',JSON.stringify(a));
+  document.getElementById('wishlistItemName').value='';document.getElementById('wishlistItemPrice').value='';
+  renderWishlist();
+ };
+ function renderWishlist(){
+  var root=document.getElementById('wishlistItemsList');if(!root)return;
+  var items=[];try{items=JSON.parse(localStorage.getItem('tracmio_wishlist_items')||'[]');}catch(e){}
+  var now=Date.now();
+  root.innerHTML=items.length?items.map(function(x){
+   var remaining=Math.max(0,86400000-(now-Number(x.createdAt||now)));
+   var hrs=Math.floor(remaining/3600000),mins=Math.floor((remaining%3600000)/60000);
+   var ready=remaining===0;
+   return '<div class="liquid-panel"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b>'+escHtml(x.name)+'</b><strong>'+fmt(x.price)+'</strong></div><div class="micro-copy">'+(ready?'Cooling complete · You can review this purchase':'Cooling period · '+hrs+'h '+mins+'m remaining')+'</div><div class="btn-row"><button class="btn btn-secondary" onclick="setWishlistStatus(\''+x.id+'\',\'SKIPPED\')">Skip</button><button class="btn btn-primary" '+(ready?'':'disabled')+' onclick="setWishlistStatus(\''+x.id+'\',\'APPROVED\')">Review purchase</button></div></div>';
+  }).join(''):'<div class="empty-state"><div class="ti">Your wishlist is clear</div><div class="su">Add a purchase idea to start the 24-hour cooling period.</div></div>';
+ }
+ window.renderWishlist=renderWishlist;
+ window.setWishlistStatus=function(id,status){
+  var a=[];try{a=JSON.parse(localStorage.getItem('tracmio_wishlist_items')||'[]');}catch(e){}
+  var item=a.find(function(x){return x.id===id;});if(!item)return;
+  if(status==='APPROVED'&&Date.now()-item.createdAt<86400000){showToast('Wait until the cooling period ends','error');return;}
+  item.status=status;item.updatedAt=Date.now();localStorage.setItem('tracmio_wishlist_items',JSON.stringify(a));renderWishlist();
+ };
 })();
 </script>
 </body>
