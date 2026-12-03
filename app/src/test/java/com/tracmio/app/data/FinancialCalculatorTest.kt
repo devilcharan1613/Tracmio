@@ -7,6 +7,7 @@ import com.tracmio.app.data.local.TransactionEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
@@ -23,6 +24,17 @@ class FinancialCalculatorTest {
         assertEquals(250.0, FinancialCalculator.netCashFlow(txs), 0.01)
         assertEquals(195.0, FinancialCalculator.evaluateMathExpression("120 + 45 + 30")!!, 0.01)
         assertEquals(150.0, FinancialCalculator.evaluateMathExpression("₹300 / 2")!!, 0.01)
+        assertEquals(14.0, FinancialCalculator.evaluateMathExpression("(2 + 5) * 2")!!, 0.01)
+    }
+
+    @Test
+    fun mathEvaluatorRejectsMalformedAndNonFiniteExpressions() {
+        assertNull(FinancialCalculator.evaluateMathExpression("(2 + 3"))
+        assertNull(FinancialCalculator.evaluateMathExpression("2 + 3)"))
+        assertNull(FinancialCalculator.evaluateMathExpression("10 / 0"))
+        assertNull(FinancialCalculator.evaluateMathExpression("1 / (2 - 2)"))
+        assertNull(FinancialCalculator.evaluateMathExpression("1 +"))
+        assertNull(FinancialCalculator.evaluateMathExpression("1e309"))
     }
 
     @Test
