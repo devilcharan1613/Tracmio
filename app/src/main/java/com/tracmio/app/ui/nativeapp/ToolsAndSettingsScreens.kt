@@ -881,7 +881,7 @@ fun PrivacyAndSecurityAuditScreen(
                 OutlinedButton(onClick = onBack, shape = RoundedCornerShape(14.dp)) {
                     Text("← Back", color = palette.primary, fontWeight = FontWeight.ExtraBold)
                 }
-                Text("Offline Security Audit", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+                Text("Offline Security Audit", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary, modifier = Modifier.semantics { heading() })
             }
         }
 
@@ -972,7 +972,7 @@ fun AppLockScreen(
                 OutlinedButton(onClick = onBack, shape = RoundedCornerShape(14.dp)) {
                     Text("← Back", color = palette.primary, fontWeight = FontWeight.ExtraBold)
                 }
-                Text("App Lock & Biometrics", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+                Text("App Lock & Biometrics", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary, modifier = Modifier.semantics { heading() })
             }
         }
 
@@ -1822,7 +1822,7 @@ fun ThemesStudioScreen(
                 OutlinedButton(onClick = onBack, shape = RoundedCornerShape(14.dp)) {
                     Text("← Back", color = palette.primary, fontWeight = FontWeight.ExtraBold)
                 }
-                Text("Liquid Glass UI Studio", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+                Text("Liquid Glass UI Studio", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary, modifier = Modifier.semantics { heading() })
             }
         }
 
