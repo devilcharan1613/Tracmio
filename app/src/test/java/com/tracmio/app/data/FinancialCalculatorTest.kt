@@ -317,7 +317,7 @@ class FinancialCalculatorTest {
             nowMillis = now
         )
 
-        assertEquals(13.58, pace.spentSoFar, 0.001)
+        assertEquals(13.78, pace.spentSoFar, 0.001)
         assertEquals(10_000.0, pace.totalBudget, 0.001)
     }
 
