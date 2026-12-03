@@ -528,7 +528,8 @@ fun AddEditTransactionSheet(
                             if (editingTransaction == null) "➕ Add Transaction" else "✏️ Edit Transaction",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold,
-                            color = palette.textPrimary
+                            color = palette.textPrimary,
+                            modifier = Modifier.semantics { heading() }
                         )
                         TextButton(onClick = onDismiss) {
                             Text("✕ Close", color = palette.textSecondary, fontWeight = FontWeight.Bold)
