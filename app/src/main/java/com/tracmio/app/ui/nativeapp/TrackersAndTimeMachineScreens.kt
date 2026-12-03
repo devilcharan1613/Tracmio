@@ -3,6 +3,7 @@ package com.tracmio.app.ui.nativeapp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -76,8 +77,7 @@ fun TrackersAndTimeMachineScreens(
                             .clip(RoundedCornerShape(16.dp))
                             .background(if (sel) palette.primary else palette.surface)
                             .border(1.dp, if (sel) palette.primary else palette.surfaceBorder, RoundedCornerShape(16.dp))
-                            .clickable { onSelectSubRoute(key) }
-                            .semantics { role = Role.Tab; selected = sel }
+                            .selectable(selected = sel, onClick = { onSelectSubRoute(key) }, role = Role.Tab)
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
