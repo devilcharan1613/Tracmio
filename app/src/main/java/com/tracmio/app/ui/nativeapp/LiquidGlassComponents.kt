@@ -37,6 +37,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.mergeDescendants
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -535,6 +540,7 @@ fun QuickStatGlassCard(
                 indication = LocalIndication.current,
                 onClick = onClick
             )
+            .semantics(mergeDescendants = true) { role = Role.Button }
             .padding(18.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -594,17 +600,17 @@ fun LiquidCapsuleSlider(
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = palette.surfaceElevated,
-                    modifier = Modifier.clickable(onClick = onStepMinus)
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(onClick = onStepMinus),
                 ) {
-                    Text("-1", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = palette.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("-1", color = palette.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 }
                 Text(displayText, style = MaterialTheme.typography.labelLarge, color = palette.primary, fontWeight = FontWeight.ExtraBold)
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = palette.surfaceElevated,
-                    modifier = Modifier.clickable(onClick = onStepPlus)
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(onClick = onStepPlus),
                 ) {
-                    Text("+1", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = palette.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("+1", color = palette.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 }
             }
         }
@@ -630,7 +636,7 @@ fun AuroraGlassSectionHeader(
     trailing: (@Composable () -> Unit)? = null
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
