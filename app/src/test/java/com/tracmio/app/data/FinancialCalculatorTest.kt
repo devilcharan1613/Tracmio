@@ -221,6 +221,20 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun monthlyPaceShowsMissingBudgetInsteadOfInventingTarget() {
+        val result = NativeIntelligenceCalculators.computeMonthlyPace(
+            accounts = emptyList(),
+            transactions = emptyList(),
+            budgets = emptyList()
+        )
+
+        assertFalse(result.hasBudget)
+        assertEquals(0.0, result.totalBudget, 0.0)
+        assertEquals(0.0, result.dailySafeLimit, 0.0)
+        assertFalse(result.isOnTrack)
+    }
+
+    @Test
     fun allocationAdjustmentReversesAndReappliesCleanly() {
         val allocJson = NativeLedgerCalculator.serializeAllocations(
             listOf(AccountAllocation(id = "a1", category = "Emergency", allocatedAmount = 2000.0, percentage = 20.0))
