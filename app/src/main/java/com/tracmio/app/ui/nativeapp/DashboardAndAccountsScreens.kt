@@ -87,14 +87,29 @@ fun DashboardScreen(
     val dashboardCards = remember(state.dashboardCards) {
         state.dashboardCards.ifEmpty { DEFAULT_DASHBOARD_CARDS }
     }
-    val visibleCards = remember(dashboardCards) {
-        dashboardCards.filter { it.visible }
+    val visibleCards = remember(dashboardCards, settings.dashboardLayout) {
+        val visible = dashboardCards.filter { it.visible }
+        if (settings.dashboardLayout == "focus") {
+            val focusOrder = listOf(
+                DashboardCardId.TOTAL_BALANCE,
+                DashboardCardId.SAFE_TO_SPEND,
+                DashboardCardId.MONTHLY_PACE,
+                DashboardCardId.QUICK_STATS,
+                DashboardCardId.RECENT_TRANSACTIONS
+            )
+            visible.sortedBy { card ->
+                val index = focusOrder.indexOf(card.id)
+                if (index >= 0) index else focusOrder.size + dashboardCards.indexOf(card)
+            }
+        } else {
+            visible
+        }
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("dashboard_list"),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 108.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(if (settings.dashboardLayout == "compact") 8.dp else 12.dp)
     ) {
         // Compact Customize Row
         item(key = "dashboard_customize_bar") {
