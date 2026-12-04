@@ -966,30 +966,42 @@ private fun DashboardMonthlyPaceCard(
                 }
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = if (pace.isOnTrack) Color(0xCC064E3B) else Color(0xCC78350F),
+                    color = if (!pace.hasBudget) palette.surfaceElevated else if (pace.isOnTrack) Color(0xCC064E3B) else Color(0xCC78350F),
                     modifier = Modifier.border(
                         1.1.dp,
-                        if (pace.isOnTrack) Color(0xFF10B981) else Color(0xFFF59E0B),
+                        if (!pace.hasBudget) palette.surfaceBorder else if (pace.isOnTrack) Color(0xFF10B981) else Color(0xFFF59E0B),
                         RoundedCornerShape(999.dp)
                     )
                 ) {
                     Text(
-                        text = if (pace.isOnTrack) "● On Track" else "● Overpace",
+                        text = when {
+                            !pace.hasBudget -> "Set a Budget"
+                            pace.isOnTrack -> "● On Track"
+                            else -> "● Overpace"
+                        },
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (pace.isOnTrack) Color(0xFF34D399) else Color(0xFFFBBF24),
+                        color = if (!pace.hasBudget) palette.textSecondary else if (pace.isOnTrack) Color(0xFF34D399) else Color(0xFFFBBF24),
                         fontWeight = FontWeight.Bold
                     )
                 }
             }
 
-            val spentFraction = (pace.spentSoFar / pace.totalBudget.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
-            MonthlyPaceNeedleTrack(
-                spentFraction = spentFraction,
-                expectedFraction = monthDateFraction,
-                isOnTrack = pace.isOnTrack,
-                primary = palette.primary
-            )
+            if (pace.hasBudget) {
+                val spentFraction = (pace.spentSoFar / pace.totalBudget.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
+                MonthlyPaceNeedleTrack(
+                    spentFraction = spentFraction,
+                    expectedFraction = monthDateFraction,
+                    isOnTrack = pace.isOnTrack,
+                    primary = palette.primary
+                )
+            } else {
+                Text(
+                    "Add a monthly budget to see your spending pace and daily safe limit.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1002,7 +1014,7 @@ private fun DashboardMonthlyPaceCard(
                     color = palette.textSecondary
                 )
                 Text(
-                    text = "${MoneyPaise.formatCurrency(pace.dailySafeLimit, curr, stealth, mask)}/day safe limit",
+                    text = if (pace.hasBudget) "${MoneyPaise.formatCurrency(pace.dailySafeLimit, curr, stealth, mask)}/day safe limit" else "No budget target",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textPrimary,
                     fontWeight = FontWeight.Bold
