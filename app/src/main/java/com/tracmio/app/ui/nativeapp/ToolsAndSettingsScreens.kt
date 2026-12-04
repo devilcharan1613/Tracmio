@@ -2242,6 +2242,16 @@ fun ThemesStudioScreen(
                     onStepMinus = { viewModel.updateSettings { it.copy(uiScale = (it.uiScale - 0.01f).coerceAtLeast(0.8f)) } },
                     onStepPlus = { viewModel.updateSettings { it.copy(uiScale = (it.uiScale + 0.01f).coerceAtMost(1.3f)) } }
                 )
+                LiquidCapsuleSlider(
+                    label = "Text Size",
+                    value = settings.textScale,
+                    valueRange = 0.8f..1.5f,
+                    displayText = "${(settings.textScale * 100).toInt()}%",
+                    palette = palette,
+                    onValueChange = { v -> viewModel.updateSettings { it.copy(textScale = v) } },
+                    onStepMinus = { viewModel.updateSettings { it.copy(textScale = (it.textScale - 0.01f).coerceAtLeast(0.8f)) } },
+                    onStepPlus = { viewModel.updateSettings { it.copy(textScale = (it.textScale + 0.01f).coerceAtMost(1.5f)) } }
+                )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Phone-Tilt Liquid Parallax", fontWeight = FontWeight.Bold, color = palette.textPrimary)
