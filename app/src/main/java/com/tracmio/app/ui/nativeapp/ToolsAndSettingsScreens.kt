@@ -1692,6 +1692,38 @@ fun SettingsScreen(
         item {
             LiquidGlassComponents(settings = settings, palette = palette) {
                 Text("💾 Data Management & Vault Reset", fontWeight = FontWeight.ExtraBold, color = palette.primary)
+                if (state.hasPendingLegacyMigration) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFFBBF24).copy(alpha = 0.14f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, Color(0xFFFBBF24).copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                            .testTag("settings_pending_legacy_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Pending legacy database detected. Safe to retry anytime.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFFBBF24),
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            Button(
+                                onClick = { viewModel.retryPendingLegacyMigration() },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFBBF24)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.testTag("settings_retry_legacy_button")
+                            ) {
+                                Text("↻ Retry", color = Color.Black, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = { onNavigate("data_export") },

@@ -10,9 +10,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesomeMosaic
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Settings
@@ -198,7 +198,7 @@ fun MoreScreen(
                                 "budgets" -> Icons.Default.PieChart
                                 "people" -> Icons.Default.Groups
                                 "cash_counter" -> Icons.Default.Payments
-                                else -> Icons.Default.MenuBook
+                                else -> Icons.AutoMirrored.Filled.MenuBook
                             }
                             GlassBadge3D(
                                 icon = cardIcon,

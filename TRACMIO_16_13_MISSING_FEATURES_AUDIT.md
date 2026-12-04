@@ -1,7 +1,7 @@
 # TRACMIO 16.13 – MISSING FEATURES AUDIT & UI RESTORATION REPORT
 
 **Audit Scope:** Full repository inspection (`app/src/main/java/com/tracmio/app/`, `app/src/test/`, `AndroidManifest.xml`, `app/build.gradle.kts`) compared against Tracmio 2.5 (`public/assets/aistudio/Tracmio___Personal_Finance___Budget_Tracker___v1.00__6__2d08f923.html`, `Tracmio_Complete_App_v16.13.html`, `TRACMIO_UI_UX_MASTER_SPEC.md`, `TRACMIO_EMD_PRD_v16.13.md`).  
-**Target Build:** `com.tracmio.app` · `versionCode = 30` · `versionName = "16.13"` · Room v10 (SQLCipher + Android Keystore) · Zero network permissions.
+**Target Build:** `com.tracmio.app` · `versionCode = 31` · `versionName = "16.13"` · Room v10 (SQLCipher + Android Keystore) · Zero network permissions.
 
 ---
 
