@@ -11,7 +11,8 @@ object NativeIntelligenceCalculators {
         val remainingDays: Int,
         val dailySafeLimit: Double,
         val safePerDay: Double = dailySafeLimit,
-        val isOnTrack: Boolean
+        val isOnTrack: Boolean,
+        val hasBudget: Boolean = true
     )
 
     data class Breakdown503020(
@@ -91,7 +92,8 @@ object NativeIntelligenceCalculators {
     ): MonthlyPaceResult {
         val totalBudget = budgets.sumOf {
             if (it.monthlyLimit > 0.0) it.monthlyLimit else MoneyPaise.toRupees(it.limitPaise)
-        }.let { if (it <= 0.0) 15000.0 else it }
+        }.coerceAtLeast(0.0)
+        val hasBudget = totalBudget > 0.0
 
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
         val curYear = cal.get(Calendar.YEAR)
@@ -116,7 +118,8 @@ object NativeIntelligenceCalculators {
             remainingDays = remainingDays,
             dailySafeLimit = dailySafeLimit,
             safePerDay = dailySafeLimit,
-            isOnTrack = spentSoFar <= (totalBudget * (currentDay.toDouble() / daysInMonth.toDouble()))
+            isOnTrack = hasBudget && spentSoFar <= (totalBudget * (currentDay.toDouble() / daysInMonth.toDouble())),
+            hasBudget = hasBudget
         )
     }
 
