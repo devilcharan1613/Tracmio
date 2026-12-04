@@ -374,7 +374,8 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
     fun togglePrivacyMask() = prefsStore.updatePrivacyMask(!settingsFlow.value.privacyMaskActive)
     fun toggleStealthMode() = prefsStore.updateStealthMode(!settingsFlow.value.stealthModeActive)
     fun toggleRoundUp(enabled: Boolean) = prefsStore.updateSettings { it.copy(roundUpEnabled = enabled) }
-    fun completeOnboarding(name: String, currency: String) = prefsStore.completeOnboarding(name, currency)
+    fun completeOnboarding(name: String, currency: String, dashboardLayout: String) =
+        prefsStore.completeOnboarding(name, currency, dashboardLayout)
     fun triggerNotificationAction(action: String) { pendingNotificationActionFlow.value = action }
     fun consumePendingNotificationAction() { pendingNotificationActionFlow.value = null }
     fun clearStatusMessage() { statusMessageFlow.value = null }
