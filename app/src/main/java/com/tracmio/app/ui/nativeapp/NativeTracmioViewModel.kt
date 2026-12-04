@@ -2112,6 +2112,7 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                         wallpaperBlurDp = p.optDouble("wallpaperBlurDp", cur.wallpaperBlurDp.toDouble()).toFloat().coerceIn(0f, 30f),
                         glowIntensity = p.optDouble("glowIntensity", cur.glowIntensity.toDouble()).toFloat().coerceIn(0.1f, 1.2f),
                         uiScale = p.optDouble("uiScale", cur.uiScale.toDouble()).toFloat().coerceIn(0.8f, 1.3f),
+                        textScale = p.optDouble("textScale", cur.textScale.toDouble()).toFloat().coerceIn(0.8f, 1.5f),
                         deviceMotionEnabled = p.optBoolean("deviceMotionEnabled", cur.deviceMotionEnabled),
                         animationStyle = p.optInt("animationStyle", cur.animationStyle),
                         customPrimaryHex = TracmioSecurityEngine.sanitizeInput(p.optString("customPrimaryHex", cur.customPrimaryHex), 16).ifBlank { cur.customPrimaryHex },
