@@ -28,7 +28,8 @@ class PreferencesAndThemeStore(context: Context) {
             backgroundVisibility = prefs.getFloat("bg_visibility", 0.45f),
             wallpaperBlurDp = prefs.getFloat("bg_blur", 8f),
             glowIntensity = prefs.getFloat("glow_intensity", 0.75f),
-            uiScale = prefs.getFloat("ui_scale", 1.0f),
+            uiScale = prefs.getFloat("ui_scale", 1.0f).coerceIn(0.8f, 1.3f),
+            textScale = prefs.getFloat("text_scale", 1.0f).coerceIn(0.8f, 1.5f),
             deviceMotionEnabled = prefs.getBoolean("device_motion", false),
             animationStyle = prefs.getInt("anim_style", 1),
             customPrimaryHex = prefs.getString("custom_primary", "#00F5D4") ?: "#00F5D4",
@@ -53,7 +54,8 @@ class PreferencesAndThemeStore(context: Context) {
             .putFloat("bg_visibility", next.backgroundVisibility)
             .putFloat("bg_blur", next.wallpaperBlurDp)
             .putFloat("glow_intensity", next.glowIntensity)
-            .putFloat("ui_scale", next.uiScale)
+            .putFloat("ui_scale", next.uiScale.coerceIn(0.8f, 1.3f))
+            .putFloat("text_scale", next.textScale.coerceIn(0.8f, 1.5f))
             .putBoolean("device_motion", next.deviceMotionEnabled)
             .putInt("anim_style", next.animationStyle)
             .putString("custom_primary", next.customPrimaryHex)
