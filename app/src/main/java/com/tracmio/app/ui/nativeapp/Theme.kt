@@ -184,7 +184,7 @@ data class LiquidGlassSettings(
     val privacyMaskActive: Boolean = false,
     val stealthModeActive: Boolean = false,
     val customWallpaperPath: String? = null,
-    val userName: String = "Charan",
+    val userName: String = "",
     val currencySymbol: String = "₹",
     val hasCompletedOnboarding: Boolean = false,
     val roundUpEnabled: Boolean = false
