@@ -39,7 +39,7 @@ fun OnboardingDialog(
 ) {
     val context = LocalContext.current
     val reducedMotion = remember(context) { isSystemReducedMotionEnabled(context) }
-    var name by remember(settings.userName) { mutableStateOf(settings.userName.ifBlank { "Charan" }) }
+    var name by remember(settings.userName) { mutableStateOf(settings.userName) }
     var selectedCurrency by remember(settings.currencySymbol) { mutableStateOf(settings.currencySymbol.ifBlank { "₹" }) }
     var customCurrency by remember { mutableStateOf("") }
     var showCustomCurrency by remember {
@@ -320,8 +320,9 @@ fun OnboardingDialog(
                 }
 
                 Button(
+                    enabled = name.isNotBlank(),
                     onClick = {
-                        onComplete(name.trim().ifBlank { "Charan" }, resolvedCurrency)
+                        onComplete(name.trim(), resolvedCurrency)
                         if (isReplayMode) onDismiss()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
