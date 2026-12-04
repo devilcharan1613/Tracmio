@@ -201,27 +201,49 @@ fun DashboardScreen(
                         palette = palette,
                         modifier = Modifier.testTag("dashboard_safe_to_spend_card")
                     ) {
+                        Text(
+                            "SAFE-TO-SPEND",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.textSecondary,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.sp
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("🛡️", fontSize = 15.sp)
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(palette.primary.copy(alpha = 0.10f))
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text("Unallocated capacity", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                                 Text(
-                                    "SAFE-TO-SPEND TODAY",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = palette.textSecondary,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 1.sp
+                                    MoneyPaise.formatCurrency(safeToSpend.unallocatedBalance, curr, stealth, mask),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.textPrimary,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
-                            Text(
-                                "${MoneyPaise.formatCurrency(safeToSpend.dailyAllowance, curr, stealth, mask)} / day",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = palette.primary,
-                                fontWeight = FontWeight.ExtraBold
-                            )
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(palette.secondary.copy(alpha = 0.10f))
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text("Daily allowance", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                Text(
+                                    MoneyPaise.formatCurrency(safeToSpend.dailyAllowance, curr, stealth, mask),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.primary,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(
@@ -230,11 +252,16 @@ fun DashboardScreen(
                                 color = palette.textPrimary
                             )
                             Text(
-                                "${safeToSpend.remainingDaysInMonth}d left · Unallocated ${MoneyPaise.formatCurrency(safeToSpend.unallocatedBalance, curr, stealth, mask)}",
+                                "Remaining today: ${MoneyPaise.formatCurrency(safeToSpend.remainingToday, curr, stealth, mask)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.textSecondary
                             )
                         }
+                        Text(
+                            "${safeToSpend.remainingDaysInMonth} days left this month · Capacity is unallocated account balance before scheduled obligations.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textSecondary
+                        )
                     }
                 }
 
