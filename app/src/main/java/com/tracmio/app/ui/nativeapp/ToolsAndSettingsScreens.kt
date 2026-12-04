@@ -1380,7 +1380,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onNavigate: (String) -> Unit
 ) {
-    var editName by remember(settings.userName) { mutableStateOf(settings.userName.ifBlank { "Charan" }) }
+    var editName by remember(settings.userName) { mutableStateOf(settings.userName) }
     var editCurrency by remember(settings.currencySymbol) { mutableStateOf(settings.currencySymbol.ifBlank { "₹" }) }
     var remHour by remember(state.dailyReminderHour) { mutableIntStateOf(state.dailyReminderHour) }
     var remMinute by remember(state.dailyReminderMinute) { mutableIntStateOf(state.dailyReminderMinute) }
@@ -1453,10 +1453,11 @@ fun SettingsScreen(
                     }
                 }
                 Button(
+                    enabled = editName.isNotBlank(),
                     onClick = {
                         viewModel.updateSettings {
                             it.copy(
-                                userName = editName.trim().ifBlank { "Charan" },
+                                userName = editName.trim(),
                                 currencySymbol = editCurrency.trim().ifBlank { "₹" }
                             )
                         }
