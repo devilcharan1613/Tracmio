@@ -41,6 +41,7 @@ class PreferencesAndThemeStore(context: Context) {
             userName = prefs.getString("user_name", "") ?: "",
             currencySymbol = prefs.getString("currency", "₹") ?: "₹",
             hasCompletedOnboarding = prefs.getBoolean("onboarding", false),
+            dashboardLayout = prefs.getString("dashboard_layout", "balanced") ?: "balanced",
             roundUpEnabled = prefs.getBoolean("round_up", false)
         )
     }
@@ -66,6 +67,7 @@ class PreferencesAndThemeStore(context: Context) {
             .putString("user_name", next.userName)
             .putString("currency", next.currencySymbol)
             .putBoolean("onboarding", next.hasCompletedOnboarding)
+            .putString("dashboard_layout", next.dashboardLayout)
             .putBoolean("round_up", next.roundUpEnabled)
             .apply()
         _settingsFlow.value = next
@@ -74,8 +76,15 @@ class PreferencesAndThemeStore(context: Context) {
     fun updateTheme(preset: String) = updateSettings { it.copy(themePreset = preset) }
     fun updatePrivacyMask(active: Boolean) = updateSettings { it.copy(privacyMaskEnabled = active, privacyMaskActive = active) }
     fun updateStealthMode(active: Boolean) = updateSettings { it.copy(stealthModeActive = active) }
-    fun completeOnboarding(name: String, currency: String) =
-        updateSettings { it.copy(userName = name, currencySymbol = currency, hasCompletedOnboarding = true) }
+    fun completeOnboarding(name: String, currency: String, dashboardLayout: String) =
+        updateSettings {
+            it.copy(
+                userName = name,
+                currencySymbol = currency,
+                dashboardLayout = dashboardLayout.takeIf { value -> value in setOf("balanced", "compact", "focus") } ?: "balanced",
+                hasCompletedOnboarding = true
+            )
+        }
 
     fun hasSeededDefaults(): Boolean = prefs.getBoolean("seeded_defaults_v1", false)
     fun markSeededDefaults() = prefs.edit().putBoolean("seeded_defaults_v1", true).apply()
