@@ -187,6 +187,7 @@ data class LiquidGlassSettings(
     val userName: String = "",
     val currencySymbol: String = "₹",
     val hasCompletedOnboarding: Boolean = false,
+    val dashboardLayout: String = "balanced",
     val roundUpEnabled: Boolean = false
 ) {
     companion object {
