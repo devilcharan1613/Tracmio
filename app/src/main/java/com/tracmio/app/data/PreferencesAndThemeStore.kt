@@ -38,7 +38,7 @@ class PreferencesAndThemeStore(context: Context) {
             privacyMaskActive = prefs.getBoolean("privacy", false),
             stealthModeActive = prefs.getBoolean("stealth", false),
             customWallpaperPath = prefs.getString("custom_wallpaper_path", null),
-            userName = prefs.getString("user_name", "Charan") ?: "Charan",
+            userName = prefs.getString("user_name", "") ?: "",
             currencySymbol = prefs.getString("currency", "₹") ?: "₹",
             hasCompletedOnboarding = prefs.getBoolean("onboarding", false),
             roundUpEnabled = prefs.getBoolean("round_up", false)
