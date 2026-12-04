@@ -365,7 +365,7 @@ class TracmioRestoredUiRobolectricTest {
                 OnboardingDialog(
                     settings = settings,
                     palette = palette,
-                    onComplete = { _, _ -> completed = true }
+                    onComplete = { _, _, _ -> completed = true }
                 )
             }
         }
