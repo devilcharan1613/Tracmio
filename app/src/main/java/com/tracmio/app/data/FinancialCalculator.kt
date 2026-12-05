@@ -5,30 +5,39 @@ import com.tracmio.app.data.local.TransactionEntity
 import kotlin.math.pow
 
 object FinancialCalculator {
+    private fun transactionAmountPaise(transaction: TransactionEntity): Long =
+        transaction.amountPaise.takeIf { it != 0L } ?: MoneyPaise.toPaise(transaction.amount)
+
     fun balance(account: AccountEntity, transactions: List<TransactionEntity>): Double {
-        var bal = if (account.balance != 0.0) account.balance else MoneyPaise.toRupees(account.balancePaise)
+        var balancePaise = if (account.balance != 0.0) {
+            MoneyPaise.toPaise(account.balance)
+        } else {
+            account.balancePaise
+        }
         for (tx in transactions) {
-            if (tx.accountId == account.id) {
-                when (tx.type.uppercase()) {
-                    "INCOME", "TRANSFER_IN", "BORROW" -> bal += tx.amount
-                    "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> bal -= tx.amount
-                }
+            if (tx.accountId != account.id) continue
+            val amountPaise = transactionAmountPaise(tx)
+            when (tx.type.uppercase()) {
+                "INCOME", "TRANSFER_IN", "BORROW" -> balancePaise += amountPaise
+                "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> balancePaise -= amountPaise
             }
         }
-        return bal
+        return MoneyPaise.toRupees(balancePaise)
     }
 
-    fun netCashFlow(income: Double, expense: Double): Double = income - expense
+    fun netCashFlow(income: Double, expense: Double): Double =
+        MoneyPaise.toRupees(MoneyPaise.toPaise(income) - MoneyPaise.toPaise(expense))
 
     fun netCashFlow(transactions: List<TransactionEntity>): Double {
-        var net = 0.0
+        var netPaise = 0L
         for (tx in transactions) {
+            val amountPaise = transactionAmountPaise(tx)
             when (tx.type.uppercase()) {
-                "INCOME", "TRANSFER_IN", "BORROW" -> net += tx.amount
-                "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> net -= tx.amount
+                "INCOME", "TRANSFER_IN", "BORROW" -> netPaise += amountPaise
+                "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> netPaise -= amountPaise
             }
         }
-        return net
+        return MoneyPaise.toRupees(netPaise)
     }
 
     fun categoryTotal(
