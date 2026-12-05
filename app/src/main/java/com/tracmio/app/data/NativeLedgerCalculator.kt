@@ -225,8 +225,17 @@ object NativeLedgerCalculator {
         return paiseMap.mapValues { (_, p) -> MoneyPaise.toRupees(p) }
     }
 
+    /**
+     * Uses checked Long arithmetic so large denomination × quantity values cannot
+     * overflow Int and silently produce an incorrect cash reconciliation total.
+     */
     fun computeCashDenominationTotal(lines: List<CashCountLine>): Double {
-        return lines.sumOf { (it.value.coerceAtLeast(0) * it.count.coerceAtLeast(0)).toDouble() }
+        val totalRupees = lines.fold(0L) { total, line ->
+            val denomination = line.value.coerceAtLeast(0).toLong()
+            val quantity = line.count.coerceAtLeast(0).toLong()
+            Math.addExact(total, Math.multiplyExact(denomination, quantity))
+        }
+        return totalRupees.toDouble()
     }
 
     fun summarizeHashtags(transactions: List<TransactionEntity>): List<HashtagSummary> {
