@@ -187,8 +187,11 @@ object NativeLedgerCalculator {
 
     fun loanRemainingPaise(loan: LoanEntity, payments: List<LoanPaymentEntity>): Long {
         val principalPaise = if (loan.principalPaise > 0L) loan.principalPaise else MoneyPaise.toPaise(loan.principal)
-        val paid = payments.filter { it.loanId == loan.id }.sumOf {
-            if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount)
+        val paid = payments.asSequence().filter { it.loanId == loan.id }.fold(0L) { total, payment ->
+            saturatingAddPaise(
+                total,
+                if (payment.amountPaise > 0L) payment.amountPaise else MoneyPaise.toPaise(payment.amount)
+            )
         }
         return (principalPaise - paid).coerceAtLeast(0L)
     }
@@ -249,8 +252,8 @@ object NativeLedgerCalculator {
             val amtPaise = if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
             for (tag in tags) {
                 val cur = map[tag] ?: Triple(0L, 0L, 0)
-                val exp = if (tx.type.equals("EXPENSE", true)) cur.first + amtPaise else cur.first
-                val inc = if (tx.type.equals("INCOME", true)) cur.second + amtPaise else cur.second
+                val exp = if (tx.type.equals("EXPENSE", true)) saturatingAddPaise(cur.first, amtPaise) else cur.first
+                val inc = if (tx.type.equals("INCOME", true)) saturatingAddPaise(cur.second, amtPaise) else cur.second
                 map[tag] = Triple(exp, inc, cur.third + 1)
             }
         }
