@@ -450,9 +450,9 @@ fun CashCountDenominationDialog(
                             contentPadding = PaddingValues(0.dp),
                             modifier = Modifier.size(36.dp)
                         ) { Text("−", color = palette.textPrimary, fontWeight = FontWeight.Bold) }
-                        Text("$quantity × ₹$selectedDenom = ₹${quantity * selectedDenom}", fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                        Text("$quantity × ₹$selectedDenom = ₹${quantity.toLong() * selectedDenom}", fontWeight = FontWeight.Bold, color = palette.textPrimary)
                         Button(
-                            onClick = { quantity++ },
+                            onClick = { if (quantity < Int.MAX_VALUE) quantity++ },
                             colors = ButtonDefaults.buttonColors(containerColor = palette.surface),
                             contentPadding = PaddingValues(0.dp),
                             modifier = Modifier.size(36.dp)
