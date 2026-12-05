@@ -24,7 +24,7 @@ class FinancialCalculatorTest {
         assertEquals(0L, PersonLedgerCalculator.applyDelta(afterBorrow, "BORROW", 8_000L, -1))
 
         assertEquals(0L, PersonLedgerCalculator.deltaPaise("EXPENSE", 12_345L))
-        assertEquals(0L, PersonLedgerCalculator.applyDelta(12_345L, "LEND", 0L))
+        assertEquals(12_345L, PersonLedgerCalculator.applyDelta(12_345L, "LEND", 0L))
     }
 
     @Test
