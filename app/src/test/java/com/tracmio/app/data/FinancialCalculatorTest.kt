@@ -13,13 +13,18 @@ import org.junit.Test
 import java.util.Calendar
 
 class FinancialCalculatorTest {
-    @org.junit.Test
+    @Test
     fun personLedgerUsesSignedPaiseAndReversesBorrowAndLend() {
-        assertEquals(12_345L, PersonLedgerCalculator.deltaPaise("LEND", 12_345L))
-        assertEquals(-12_345L, PersonLedgerCalculator.deltaPaise("BORROW", 12_345L))
+        val afterLend = PersonLedgerCalculator.applyDelta(0L, "LEND", 12_345L)
+        assertEquals(12_345L, afterLend)
+        assertEquals(0L, PersonLedgerCalculator.applyDelta(afterLend, "LEND", 12_345L, -1))
+
+        val afterBorrow = PersonLedgerCalculator.applyDelta(0L, "BORROW", 8_000L)
+        assertEquals(-8_000L, afterBorrow)
+        assertEquals(0L, PersonLedgerCalculator.applyDelta(afterBorrow, "BORROW", 8_000L, -1))
+
         assertEquals(0L, PersonLedgerCalculator.deltaPaise("EXPENSE", 12_345L))
-        assertEquals(0L, PersonLedgerCalculator.deltaPaise("LEND", 0L))
-        assertEquals(-12_345L, PersonLedgerCalculator.deltaPaise("BORROW", 12_345L))
+        assertEquals(0L, PersonLedgerCalculator.applyDelta(12_345L, "LEND", 0L))
     }
 
     @Test
