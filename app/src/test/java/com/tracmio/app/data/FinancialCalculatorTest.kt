@@ -13,6 +13,26 @@ import java.util.Calendar
 
 class FinancialCalculatorTest {
     @Test
+    fun cashDenominationCountUsesWideArithmeticForLargeQuantities() {
+        assertEquals(
+            2_500_000_000.0,
+            NativeLedgerCalculator.computeCashDenominationTotal(
+                listOf(CashCountLine("NOTE", 500, 5_000_000))
+            ),
+            0.0
+        )
+    }
+
+    @Test
+    fun cashDenominationCountRejectsAggregateOverflow() {
+        val hugeLine = CashCountLine("NOTE", Int.MAX_VALUE, Int.MAX_VALUE)
+        val result = runCatching {
+            NativeLedgerCalculator.computeCashDenominationTotal(listOf(hugeLine, hugeLine))
+        }
+        assertTrue("Cash count must reject totals outside Long range", result.isFailure)
+    }
+
+    @Test
     fun accountBalanceAndMathEvaluatorWork() {
         val acc = AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balance = 1000.0)
         val txs = listOf(
