@@ -11,7 +11,8 @@ object NativeIntelligenceCalculators {
         val remainingDays: Int,
         val dailySafeLimit: Double,
         val safePerDay: Double = dailySafeLimit,
-        val isOnTrack: Boolean
+        val isOnTrack: Boolean,
+        val hasBudget: Boolean = true
     )
 
     data class Breakdown503020(
@@ -89,13 +90,20 @@ object NativeIntelligenceCalculators {
         budgets: List<BudgetEntity>,
         nowMillis: Long = System.currentTimeMillis()
     ): MonthlyPaceResult {
-        val totalBudget = budgets.sumOf {
-            if (it.monthlyLimit > 0.0) it.monthlyLimit else MoneyPaise.toRupees(it.limitPaise)
-        }.let { if (it <= 0.0) 15000.0 else it }
-
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
         val curYear = cal.get(Calendar.YEAR)
         val curMonth = cal.get(Calendar.MONTH)
+        val currentMonthKey = "%04d-%02d".format(java.util.Locale.US, curYear, curMonth + 1)
+        // Prefer explicitly scoped current-month budgets. Older records created before
+        // month-scoped budgets existed may have an empty month; use those only when
+        // no current-month records exist, so historical budgets never inflate today's target.
+        val currentMonthBudgets = budgets.filter { it.month == currentMonthKey }
+        val legacyBudgets = budgets.filter { it.month.isBlank() }
+        val applicableBudgets = currentMonthBudgets.ifEmpty { legacyBudgets }
+        val totalBudget = applicableBudgets.sumOf {
+            if (it.monthlyLimit > 0.0) it.monthlyLimit else MoneyPaise.toRupees(it.limitPaise)
+        }.coerceAtLeast(0.0)
+        val hasBudget = totalBudget > 0.0
         val txCal = Calendar.getInstance()
         val spentSoFar = transactions.filter { tx ->
             if (!tx.type.equals("EXPENSE", true)) return@filter false
@@ -116,7 +124,8 @@ object NativeIntelligenceCalculators {
             remainingDays = remainingDays,
             dailySafeLimit = dailySafeLimit,
             safePerDay = dailySafeLimit,
-            isOnTrack = spentSoFar <= (totalBudget * (currentDay.toDouble() / daysInMonth.toDouble()))
+            isOnTrack = hasBudget && spentSoFar <= (totalBudget * (currentDay.toDouble() / daysInMonth.toDouble())),
+            hasBudget = hasBudget
         )
     }
 

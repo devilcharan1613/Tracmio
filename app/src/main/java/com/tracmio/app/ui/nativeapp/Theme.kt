@@ -175,6 +175,7 @@ data class LiquidGlassSettings(
     val wallpaperBlurDp: Float = 8f,
     val glowIntensity: Float = 0.75f,
     val uiScale: Float = 1.0f,
+    val textScale: Float = 1.0f,
     val deviceMotionEnabled: Boolean = false,
     val animationStyle: Int = 1,
     val customPrimaryHex: String = "#00F5D4",
@@ -183,9 +184,10 @@ data class LiquidGlassSettings(
     val privacyMaskActive: Boolean = false,
     val stealthModeActive: Boolean = false,
     val customWallpaperPath: String? = null,
-    val userName: String = "Charan",
+    val userName: String = "",
     val currencySymbol: String = "₹",
     val hasCompletedOnboarding: Boolean = false,
+    val dashboardLayout: String = "balanced",
     val roundUpEnabled: Boolean = false
 ) {
     companion object {
@@ -486,9 +488,13 @@ fun TracmioNativeTheme(
 ) {
     val palette = ThemePresets.getPalette(settings.themePreset, settings.customPrimaryHex, settings.customSecondaryHex)
     val baseDensity = LocalDensity.current
-    val scaledDensity = remember(baseDensity, settings.uiScale) {
-        val factor = settings.uiScale.coerceIn(0.8f, 1.3f)
-        Density(density = baseDensity.density * factor, fontScale = baseDensity.fontScale)
+    val scaledDensity = remember(baseDensity, settings.uiScale, settings.textScale) {
+        val layoutFactor = settings.uiScale.coerceIn(0.8f, 1.3f)
+        val textFactor = settings.textScale.coerceIn(0.8f, 1.5f)
+        Density(
+            density = baseDensity.density * layoutFactor,
+            fontScale = baseDensity.fontScale * textFactor
+        )
     }
 
     val colorScheme = if (palette.isLight) {

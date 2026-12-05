@@ -1380,7 +1380,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onNavigate: (String) -> Unit
 ) {
-    var editName by remember(settings.userName) { mutableStateOf(settings.userName.ifBlank { "Charan" }) }
+    var editName by remember(settings.userName) { mutableStateOf(settings.userName) }
     var editCurrency by remember(settings.currencySymbol) { mutableStateOf(settings.currencySymbol.ifBlank { "₹" }) }
     var remHour by remember(state.dailyReminderHour) { mutableIntStateOf(state.dailyReminderHour) }
     var remMinute by remember(state.dailyReminderMinute) { mutableIntStateOf(state.dailyReminderMinute) }
@@ -1453,10 +1453,11 @@ fun SettingsScreen(
                     }
                 }
                 Button(
+                    enabled = editName.isNotBlank(),
                     onClick = {
                         viewModel.updateSettings {
                             it.copy(
-                                userName = editName.trim().ifBlank { "Charan" },
+                                userName = editName.trim(),
                                 currencySymbol = editCurrency.trim().ifBlank { "₹" }
                             )
                         }
@@ -2241,6 +2242,16 @@ fun ThemesStudioScreen(
                     onValueChange = { v -> viewModel.updateSettings { it.copy(uiScale = v) } },
                     onStepMinus = { viewModel.updateSettings { it.copy(uiScale = (it.uiScale - 0.01f).coerceAtLeast(0.8f)) } },
                     onStepPlus = { viewModel.updateSettings { it.copy(uiScale = (it.uiScale + 0.01f).coerceAtMost(1.3f)) } }
+                )
+                LiquidCapsuleSlider(
+                    label = "Text Size",
+                    value = settings.textScale,
+                    valueRange = 0.8f..1.5f,
+                    displayText = "${(settings.textScale * 100).toInt()}%",
+                    palette = palette,
+                    onValueChange = { v -> viewModel.updateSettings { it.copy(textScale = v) } },
+                    onStepMinus = { viewModel.updateSettings { it.copy(textScale = (it.textScale - 0.01f).coerceAtLeast(0.8f)) } },
+                    onStepPlus = { viewModel.updateSettings { it.copy(textScale = (it.textScale + 0.01f).coerceAtMost(1.5f)) } }
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {

@@ -79,8 +79,15 @@ object NativeLedgerCalculator {
         nowMillis: Long = System.currentTimeMillis()
     ): TodaySummary {
         val todayKey = dayKey(nowMillis)
+        val activeAccountIds = accounts.asSequence()
+            .filterNot { it.isArchived }
+            .map { it.id }
+            .toSet()
         val todayExpenses = transactions.filter {
-            it.type.equals("EXPENSE", true) && dayKey(it.timestamp) == todayKey && it.amount.isFinite() && it.amount > 0.0
+            it.accountId in activeAccountIds &&
+                it.type.equals("EXPENSE", true) &&
+                dayKey(it.timestamp) == todayKey &&
+                it.amount.isFinite() && it.amount > 0.0
         }
         val sumPaise = todayExpenses.sumOf { if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount) }
         return TodaySummary(
