@@ -13,6 +13,12 @@ import androidx.core.content.ContextCompat
 
 class EventReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val eventId = intent.getStringExtra("event_id").orEmpty()
+        // Re-arm the next calendar-month backup reminder even when the user
+        // has denied notification permission; otherwise the series stops.
+        if (eventId == "monthly_backup") {
+            TracmioReminderScheduler.scheduleMonthlyBackupReminder(context, enabled = true)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
