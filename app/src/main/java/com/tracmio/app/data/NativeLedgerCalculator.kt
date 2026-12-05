@@ -9,6 +9,11 @@ import org.json.JSONObject
 import java.util.Calendar
 
 object NativeLedgerCalculator {
+    // Financial aggregates must fail conservatively instead of wrapping negative.
+    private fun saturatingAddPaise(total: Long, amount: Long): Long {
+        if (amount <= 0L) return total
+        return if (total > Long.MAX_VALUE - amount) Long.MAX_VALUE else total + amount
+    }
     data class SafeToSpendResult(
         val remainingToday: Double,
         val dailyAllowance: Double,
@@ -98,7 +103,12 @@ object NativeLedgerCalculator {
         val safeLookback = lookbackMonths.coerceIn(1, 12)
         val liquidSavingsPaise = accounts.filter {
             !it.isArchived && !it.accountType.equals("Credit Card", true)
-        }.sumOf { MoneyPaise.toPaise(FinancialCalculator.balance(it, transactions).coerceAtLeast(0.0)) }
+        }.fold(0L) { total, account ->
+            saturatingAddPaise(
+                total,
+                MoneyPaise.toPaise(FinancialCalculator.balance(account, transactions).coerceAtLeast(0.0))
+            )
+        }
         val liquidSavings = MoneyPaise.toRupees(liquidSavingsPaise)
 
         val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
@@ -144,7 +154,8 @@ object NativeLedgerCalculator {
             val monthIndex = txCal.get(Calendar.YEAR) * 12 + txCal.get(Calendar.MONTH)
             if (monthIndex < earliestMonthIndex) earliestMonthIndex = monthIndex
             distinctMonthKeys.add(monthIndex)
-            totalWindowExpensePaise += if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+            val amountPaise = if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+            totalWindowExpensePaise = saturatingAddPaise(totalWindowExpensePaise, amountPaise)
         }
 
         val currentMonthIndex = nowYear * 12 + nowMonth
@@ -220,7 +231,7 @@ object NativeLedgerCalculator {
             }
         }.forEach { tx ->
             val txPaise = if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
-            paiseMap[tx.category] = (paiseMap[tx.category] ?: 0L) + txPaise
+            paiseMap[tx.category] = saturatingAddPaise(paiseMap[tx.category] ?: 0L, txPaise)
         }
         return paiseMap.mapValues { (_, p) -> MoneyPaise.toRupees(p) }
     }

@@ -26,6 +26,28 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun emergencyRunwayAndSpendingDistributionSaturatePaiseAggregates() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.DECEMBER, 5, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val transactions = listOf(
+            TransactionEntity(id = 1L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = Long.MAX_VALUE, category = "Food", timestamp = now),
+            TransactionEntity(id = 2L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = 1L, category = "Food", timestamp = now)
+        )
+        val accounts = listOf(AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balancePaise = 1_000_000L))
+
+        val runway = NativeLedgerCalculator.computeEmergencyRunway(accounts, transactions, nowMillis = now)
+        assertEquals(MoneyPaise.toRupees(Long.MAX_VALUE), runway.averageMonthlyExpense, 0.0)
+        assertTrue("Runway expense must not wrap negative", runway.averageMonthlyExpense > 0.0)
+
+        val distribution = NativeLedgerCalculator.computeSpendingDistribution(
+            transactions, emptyList(), SpendingChartWindow.DAILY, nowMillis = now
+        )
+        assertEquals(MoneyPaise.toRupees(Long.MAX_VALUE), distribution["Food"] ?: 0.0, 0.0)
+    }
+
+    @Test
     fun safeToSpendAndRunwayReflectLiveBalances() {
         val accounts = listOf(AccountEntity(id = 1L, name = "Savings", accountType = "Bank", balancePaise = 1_000_000L))
         val txs = listOf(
