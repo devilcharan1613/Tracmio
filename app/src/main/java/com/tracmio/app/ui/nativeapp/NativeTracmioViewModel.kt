@@ -374,7 +374,8 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
     fun togglePrivacyMask() = prefsStore.updatePrivacyMask(!settingsFlow.value.privacyMaskActive)
     fun toggleStealthMode() = prefsStore.updateStealthMode(!settingsFlow.value.stealthModeActive)
     fun toggleRoundUp(enabled: Boolean) = prefsStore.updateSettings { it.copy(roundUpEnabled = enabled) }
-    fun completeOnboarding(name: String, currency: String) = prefsStore.completeOnboarding(name, currency)
+    fun completeOnboarding(name: String, currency: String, dashboardLayout: String) =
+        prefsStore.completeOnboarding(name, currency, dashboardLayout)
     fun triggerNotificationAction(action: String) { pendingNotificationActionFlow.value = action }
     fun consumePendingNotificationAction() { pendingNotificationActionFlow.value = null }
     fun clearStatusMessage() { statusMessageFlow.value = null }
@@ -2112,6 +2113,8 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                         wallpaperBlurDp = p.optDouble("wallpaperBlurDp", cur.wallpaperBlurDp.toDouble()).toFloat().coerceIn(0f, 30f),
                         glowIntensity = p.optDouble("glowIntensity", cur.glowIntensity.toDouble()).toFloat().coerceIn(0.1f, 1.2f),
                         uiScale = p.optDouble("uiScale", cur.uiScale.toDouble()).toFloat().coerceIn(0.8f, 1.3f),
+                        textScale = p.optDouble("textScale", cur.textScale.toDouble()).toFloat().coerceIn(0.8f, 1.5f),
+                        dashboardLayout = p.optString("dashboardLayout", cur.dashboardLayout).takeIf { it in setOf("balanced", "compact", "focus") } ?: cur.dashboardLayout,
                         deviceMotionEnabled = p.optBoolean("deviceMotionEnabled", cur.deviceMotionEnabled),
                         animationStyle = p.optInt("animationStyle", cur.animationStyle),
                         customPrimaryHex = TracmioSecurityEngine.sanitizeInput(p.optString("customPrimaryHex", cur.customPrimaryHex), 16).ifBlank { cur.customPrimaryHex },

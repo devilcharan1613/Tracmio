@@ -1,6 +1,7 @@
 package com.tracmio.app.data
 
 import com.tracmio.app.data.local.AccountEntity
+import com.tracmio.app.data.local.BudgetEntity
 import com.tracmio.app.data.local.LoanEntity
 import com.tracmio.app.data.local.LoanPaymentEntity
 import com.tracmio.app.data.local.TransactionEntity
@@ -9,7 +10,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 class FinancialCalculatorTest {
     @Test
@@ -35,6 +39,9 @@ class FinancialCalculatorTest {
         assertTrue(result.remainingDaysInMonth > 0)
         assertEquals(9000.0, result.unallocatedBalance, 0.01)
         assertTrue(result.dailyAllowance > 0.0)
+        assertEquals(1000.0, result.spentToday, 0.01)
+        // Today's expense has already reduced the live balance, so it must not be subtracted twice.
+        assertEquals(result.dailyAllowance, result.remainingToday, 0.01)
 
         val runway = NativeLedgerCalculator.computeEmergencyRunwayMonths(accounts, txs)
         assertEquals(9.0, runway, 0.01)
@@ -218,6 +225,56 @@ class FinancialCalculatorTest {
             now
         )
         assertEquals(100.0, foodInMonth, 0.01)
+    }
+
+
+    @Test
+    fun monthlyPaceIncludesOnlyBudgetsForTheCurrentMonth() {
+        val nowCal = Calendar.getInstance().apply {
+            set(2026, Calendar.DECEMBER, 5, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val now = nowCal.timeInMillis
+        val currentMonth = SimpleDateFormat("yyyy-MM", Locale.US).format(Date(now))
+        val previousMonth = Calendar.getInstance().apply {
+            timeInMillis = now
+            add(Calendar.MONTH, -1)
+        }.let { SimpleDateFormat("yyyy-MM", Locale.US).format(it.time) }
+        val nextMonth = Calendar.getInstance().apply {
+            timeInMillis = now
+            add(Calendar.MONTH, 1)
+        }.let { SimpleDateFormat("yyyy-MM", Locale.US).format(it.time) }
+
+        val result = NativeIntelligenceCalculators.computeMonthlyPace(
+            accounts = emptyList(),
+            transactions = emptyList(),
+            budgets = listOf(
+                BudgetEntity(category = "Food", monthlyLimit = 2_000.0, month = currentMonth),
+                BudgetEntity(category = "Travel", monthlyLimit = 1_000.0, month = currentMonth),
+                BudgetEntity(category = "Old month", monthlyLimit = 9_000.0, month = previousMonth),
+                BudgetEntity(category = "Future month", monthlyLimit = 8_000.0, month = nextMonth),
+                BudgetEntity(category = "Legacy unknown month", monthlyLimit = 7_000.0, month = "")
+            ),
+            nowMillis = now
+        )
+
+        assertTrue(result.hasBudget)
+        assertEquals(3_000.0, result.totalBudget, 0.01)
+        assertEquals(0.0, result.spentSoFar, 0.01)
+    }
+
+    @Test
+    fun monthlyPaceShowsMissingBudgetInsteadOfInventingTarget() {
+        val result = NativeIntelligenceCalculators.computeMonthlyPace(
+            accounts = emptyList(),
+            transactions = emptyList(),
+            budgets = emptyList()
+        )
+
+        assertFalse(result.hasBudget)
+        assertEquals(0.0, result.totalBudget, 0.0)
+        assertEquals(0.0, result.dailySafeLimit, 0.0)
+        assertFalse(result.isOnTrack)
     }
 
     @Test
