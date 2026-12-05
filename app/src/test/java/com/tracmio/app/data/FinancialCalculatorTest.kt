@@ -241,6 +241,19 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun transactionFilterEndDateRespectsDaylightSavingCalendarBoundary() {
+        val originalZone = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"))
+            val start = TransactionFilterEngine.parseDateStartMillis("2026-03-08")!!
+            val end = TransactionFilterEngine.parseDateEndMillis("2026-03-08")!!
+            assertEquals(23L * 60L * 60L * 1000L - 1L, end - start)
+        } finally {
+            java.util.TimeZone.setDefault(originalZone)
+        }
+    }
+
+    @Test
     fun allocationAdjustmentReversesAndReappliesCleanly() {
         val allocJson = NativeLedgerCalculator.serializeAllocations(
             listOf(AccountAllocation(id = "a1", category = "Emergency", allocatedAmount = 2000.0, percentage = 20.0))
