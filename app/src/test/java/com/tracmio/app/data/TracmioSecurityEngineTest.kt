@@ -28,6 +28,25 @@ class TracmioSecurityEngineTest {
     }
 
     @Test
+    fun backupKeyDerivationDoesNotMutateCallerPasswordAndRoundTrips() {
+        val originalJson = """{"app":"Tracmio","amount":12345}"""
+        val password = "TemporarySecret!42".toCharArray()
+        val expectedPassword = password.copyOf()
+
+        val encrypted = TracmioSecurityEngine.encryptBackup(originalJson, password)
+        assertTrue(password.contentEquals(expectedPassword))
+        assertEquals(originalJson, TracmioSecurityEngine.decryptBackup(encrypted, password))
+        assertTrue(password.contentEquals(expectedPassword))
+
+        val wrongPassword = "WrongTemporarySecret!42".toCharArray()
+        val expectedWrongPassword = wrongPassword.copyOf()
+        assertTrue(runCatching {
+            TracmioSecurityEngine.decryptBackup(encrypted, wrongPassword)
+        }.isFailure)
+        assertTrue(wrongPassword.contentEquals(expectedWrongPassword))
+    }
+
+    @Test
     fun backupDecryptionRejectsWrongPasswordAndTamperedEnvelope() {
         val originalJson = """{"app":"Tracmio","accounts":[{"name":"Bank","balance":1000}]}"""
         val encrypted = TracmioSecurityEngine.encryptBackup(originalJson, "CorrectPass123!".toCharArray())
