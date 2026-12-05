@@ -13,7 +13,7 @@ import androidx.core.content.ContextCompat
 
 class EventReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val eventId = intent.getStringExtra("event_id").orEmpty()
+        val eventId = intent.getStringExtra("event_id").orEmpty().ifBlank { "event" }
         // Re-arm the next calendar-month backup reminder even when the user
         // has denied notification permission; otherwise the series stops.
         if (eventId == "monthly_backup") {
@@ -27,7 +27,6 @@ class EventReminderReceiver : BroadcastReceiver() {
         TracmioReminderScheduler.ensureChannel(context)
         val title = intent.getStringExtra("title").orEmpty().ifBlank { "Tracmio Reminder" }
         val message = intent.getStringExtra("message").orEmpty().ifBlank { "Review your upcoming payment or backup." }
-        val eventId = intent.getStringExtra("event_id").orEmpty().ifBlank { "event" }
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
