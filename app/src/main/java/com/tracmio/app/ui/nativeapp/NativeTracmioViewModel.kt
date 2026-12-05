@@ -822,8 +822,7 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
     private suspend fun adjustPersonLedger(repo: FinanceRepository, person: PersonEntity?, type: String, amountPaise: Long) {
         if (person == null || amountPaise == 0L) return
         val direction = if (amountPaise < 0L) -1 else 1
-        val delta = Math.multiplyExact(PersonLedgerCalculator.deltaPaise(type, kotlin.math.abs(amountPaise)), direction.toLong())
-        val next = Math.addExact(person.netBalancePaise, delta)
+        val next = PersonLedgerCalculator.applyDelta(person.netBalancePaise, type, kotlin.math.abs(amountPaise), direction)
         repo.updatePerson(person.copy(netBalance = MoneyPaise.toRupees(next), netBalancePaise = next))
     }
 
@@ -1216,7 +1215,11 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                 timestamp = System.currentTimeMillis()
             )
             repo.runInTransaction {
-                repo.insertTransaction(repeated)
+                val personName = repeated.subcategory.takeIf { it.startsWith("Person: ", true) }?.substringAfter(": ")?.trim().orEmpty()
+                val linkedPerson = repeated.personId?.let { id -> repo.persons.first().firstOrNull { it.id == id } }
+                    ?: personName.takeIf { it.isNotBlank() }?.let { name -> repo.persons.first().firstOrNull { it.name.equals(name, true) } }
+                if (linkedPerson != null) adjustPersonLedger(repo, linkedPerson, repeated.type, repeated.amountPaise)
+                repo.insertTransaction(repeated.copy(personId = linkedPerson?.id))
                 val acc = repo.getAccountById(repeated.accountId)
                 if (acc != null) {
                     if (repeated.type.equals("INCOME", true)) {
