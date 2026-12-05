@@ -232,4 +232,14 @@ class FinancialCalculatorTest {
         val afterRevert = NativeLedgerCalculator.adjustAllocationsForTransaction(afterSpend, "a1", "INCOME", 450.0)
         assertEquals(2000.0, NativeLedgerCalculator.parseAllocations(afterRevert.allocationsJson).first().allocatedAmount, 0.01)
     }
+    @Test
+    fun mathEvaluatorRejectsDivisionByZeroMalformedParenthesesAndOverflow() {
+        assertEquals(null, FinancialCalculator.evaluateMathExpression("12 / 0"))
+        assertEquals(null, FinancialCalculator.evaluateMathExpression("12 / (3 - 3)"))
+        assertEquals(null, FinancialCalculator.evaluateMathExpression("(12 + 3"))
+        assertEquals(null, FinancialCalculator.evaluateMathExpression("12 + 3)"))
+        assertEquals(null, FinancialCalculator.evaluateMathExpression("9".repeat(309) + " * 2"))
+        assertEquals(7.0, FinancialCalculator.evaluateMathExpression("(12 + 2) / 2")!!, 0.0001)
+    }
+
 }

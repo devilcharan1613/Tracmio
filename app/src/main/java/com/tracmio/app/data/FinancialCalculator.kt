@@ -84,6 +84,7 @@ object FinancialCalculator {
             nextChar()
             val x = parseExpression()
             if (pos < str.length) throw IllegalArgumentException("Unexpected char")
+            if (!x.isFinite()) throw ArithmeticException("Expression result is not finite")
             return x
         }
 
@@ -105,7 +106,8 @@ object FinancialCalculator {
                     eat('*'.code) -> x *= parseFactor()
                     eat('/'.code) -> {
                         val denom = parseFactor()
-                        x = if (denom == 0.0) 0.0 else x / denom
+                        if (denom == 0.0) throw ArithmeticException("Division by zero")
+                        x /= denom
                     }
                     else -> return x
                 }
@@ -119,7 +121,7 @@ object FinancialCalculator {
             val startPos = pos
             if (eat('('.code)) {
                 x = parseExpression()
-                eat(')'.code)
+                if (!eat(')'.code)) throw IllegalArgumentException("Missing closing parenthesis")
             } else if ((ch in '0'.code..'9'.code) || ch == '.'.code) {
                 while ((ch in '0'.code..'9'.code) || ch == '.'.code) nextChar()
                 x = str.substring(startPos, pos).toDouble()
