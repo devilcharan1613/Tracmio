@@ -2,6 +2,8 @@ package com.tracmio.app.data.repository
 
 import android.util.Base64
 import androidx.room.withTransaction
+import java.math.BigDecimal
+import java.math.RoundingMode
 import com.tracmio.app.data.MoneyPaise
 import com.tracmio.app.data.local.*
 import com.tracmio.app.data.security.TracmioSecurityEngine
@@ -192,6 +194,30 @@ class FinanceRepository(private val db: TracmioDatabase) {
                 if (targetExisting == null) {
                     financeDao.updateBudget(b.copy(category = cleanTarget))
                 } else {
+                    // Reassignment combines two category envelopes for the same month.
+                    // Preserve both limits instead of silently dropping the deleted
+                    // category's allocation. Paise remain authoritative; legacy rows
+                    // with a zero paise column are reconstructed from their rupee value.
+                    fun effectiveLimitPaise(budget: BudgetEntity): Long =
+                        if (budget.limitPaise != 0L || budget.monthlyLimit == 0.0) {
+                            budget.limitPaise
+                        } else {
+                            BigDecimal.valueOf(budget.monthlyLimit)
+                                .movePointRight(2)
+                                .setScale(0, RoundingMode.HALF_UP)
+                                .longValueExact()
+                        }
+
+                    val combinedLimitPaise = Math.addExact(
+                        effectiveLimitPaise(targetExisting),
+                        effectiveLimitPaise(b)
+                    )
+                    financeDao.updateBudget(
+                        targetExisting.copy(
+                            monthlyLimit = combinedLimitPaise / 100.0,
+                            limitPaise = combinedLimitPaise
+                        )
+                    )
                     financeDao.deleteBudgetById(b.id)
                 }
             }
