@@ -106,10 +106,11 @@ object NativeIntelligenceCalculators {
         val legacyBudgets = budgets.filter { it.month.isBlank() }
         val applicableBudgets = currentMonthBudgets.ifEmpty { legacyBudgets }
         val totalBudgetPaise = applicableBudgets.fold(0L) { total, budget ->
-            val amountPaise = if (budget.monthlyLimit.isFinite() && budget.monthlyLimit > 0.0) {
-                MoneyPaise.toPaise(budget.monthlyLimit)
-            } else {
+            // Paise is authoritative; monthlyLimit is retained only for legacy rows.
+            val amountPaise = if (budget.limitPaise > 0L) {
                 budget.limitPaise
+            } else {
+                MoneyPaise.toPaise(budget.monthlyLimit)
             }
             saturatingAddPaise(total, amountPaise)
         }
