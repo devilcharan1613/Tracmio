@@ -810,6 +810,23 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    private suspend fun resolveTransactionPerson(repo: FinanceRepository, name: String): PersonEntity? {
+        val cleanName = TracmioSecurityEngine.sanitizeInput(name, 60).trim()
+        if (cleanName.isBlank()) return null
+        val existing = repo.persons.first().firstOrNull { it.name.equals(cleanName, ignoreCase = true) }
+        if (existing != null) return existing
+        val id = repo.insertPerson(PersonEntity(name = cleanName))
+        return PersonEntity(id = id, name = cleanName)
+    }
+
+    private suspend fun adjustPersonLedger(repo: FinanceRepository, person: PersonEntity?, type: String, amountPaise: Long) {
+        if (person == null || amountPaise == 0L) return
+        val direction = if (amountPaise < 0L) -1 else 1
+        val delta = Math.multiplyExact(PersonLedgerCalculator.deltaPaise(type, kotlin.math.abs(amountPaise)), direction.toLong())
+        val next = Math.addExact(person.netBalancePaise, delta)
+        repo.updatePerson(person.copy(netBalance = MoneyPaise.toRupees(next), netBalancePaise = next))
+    }
+
     fun saveTransaction(
         editingId: Long?,
         accountId: Long,
@@ -825,7 +842,8 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         cashPortion: Double,
         upiPortion: Double,
         attachmentUri: String? = null,
-        assignedTrackerId: Long? = null
+        assignedTrackerId: Long? = null,
+        personName: String = ""
     ) {
         if (!isValidPositiveAmount(amount) || !cashPortion.isFinite() || !upiPortion.isFinite() || cashPortion < 0.0 || upiPortion < 0.0) {
             statusMessageFlow.value = "Enter a valid positive transaction amount"
@@ -885,9 +903,24 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                             if (revertedAcc != prevAcc) repo.updateAccount(revertedAcc)
                         }
                     }
+                    val oldPersonName = existing?.subcategory
+                        ?.takeIf { it.startsWith("Person: ", ignoreCase = true) }
+                        ?.substringAfter(": ")?.trim().orEmpty()
+                    val oldPerson = existing?.let { old ->
+                        old.personId?.let { id -> repo.persons.first().firstOrNull { it.id == id } }
+                            ?: oldPersonName.takeIf { it.isNotBlank() }?.let { name ->
+                                repo.persons.first().firstOrNull { it.name.equals(name, ignoreCase = true) }
+                            }
+                    }
+                    if (existing != null) adjustPersonLedger(repo, oldPerson, existing.type, -MoneyPaise.toPaise(existing.amount))
+                    val newPerson = if (type.equals("BORROW", true) || type.equals("LEND", true)) {
+                        resolveTransactionPerson(repo, personName.ifBlank { oldPersonName })
+                    } else null
+                    if (newPerson != null) adjustPersonLedger(repo, newPerson, type, MoneyPaise.toPaise(cleanAmt))
                     val updated = if (existing != null) {
                         existing.copy(
                             accountId = accountId,
+                            personId = newPerson?.id,
                             type = type.uppercase(),
                             amount = cleanAmt,
                             amountPaise = MoneyPaise.toPaise(cleanAmt),
@@ -947,7 +980,11 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                     attachmentUri = attachmentUri ?: ""
                 )
                 repo.runInTransaction {
-                    repo.insertTransaction(tx)
+                    val linkedPerson = if (type.equals("BORROW", true) || type.equals("LEND", true)) {
+                        resolveTransactionPerson(repo, personName)
+                    } else null
+                    if (linkedPerson != null) adjustPersonLedger(repo, linkedPerson, type, tx.amountPaise)
+                    repo.insertTransaction(tx.copy(personId = linkedPerson?.id))
                     val acc = repo.getAccountById(accountId)
                     if (acc != null) {
                         if (type.equals("INCOME", true)) {
@@ -1218,6 +1255,10 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             deletedPairTxFlow.value = emptyList()
             deletedTxFlow.value = tx
             repo.runInTransaction {
+                val legacyPersonName = tx.subcategory.takeIf { it.startsWith("Person: ", true) }?.substringAfter(": ")?.trim().orEmpty()
+                val linkedPerson = tx.personId?.let { id -> repo.persons.first().firstOrNull { it.id == id } }
+                    ?: legacyPersonName.takeIf { it.isNotBlank() }?.let { name -> repo.persons.first().firstOrNull { it.name.equals(name, true) } }
+                adjustPersonLedger(repo, linkedPerson, tx.type, -MoneyPaise.toPaise(tx.amount))
                 if (tx.allocationId.isNotBlank() && !tx.type.equals("TRANSFER", true)) {
                     repo.getAccountById(tx.accountId)?.let { acc ->
                         val reverseType = if (tx.type.equals("INCOME", true)) "EXPENSE" else "INCOME"
