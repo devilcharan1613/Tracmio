@@ -25,6 +25,7 @@ class LauncherIconResourceTest {
         val adaptiveIcon = icon as AdaptiveIconDrawable
         assertNotNull("Adaptive icon background must be present", adaptiveIcon.background)
         assertNotNull("Adaptive icon foreground must be present", adaptiveIcon.foreground)
+        assertNotNull("Android 13 themed icon must have a monochrome layer", adaptiveIcon.monochrome)
     }
 
     @Test
@@ -38,5 +39,6 @@ class LauncherIconResourceTest {
         val adaptiveIcon = icon as AdaptiveIconDrawable
         assertNotNull(adaptiveIcon.background)
         assertNotNull(adaptiveIcon.foreground)
+        assertNotNull(adaptiveIcon.monochrome)
     }
 }
