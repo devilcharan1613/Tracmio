@@ -252,6 +252,52 @@ class TracmioAuditRemediationRobolectricTest {
     }
 
     @Test
+    fun deletingCategoryReassignsTransactionsAndCombinesSameMonthBudgets() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, TracmioDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = FinanceRepository(db)
+            val customCategory = CategoryEntity(name = "Coffee Runs", type = "EXPENSE")
+            val categoryId = repo.insertCategory(customCategory)
+            val savedCategory = customCategory.copy(id = categoryId)
+
+            repo.upsertBudget("Coffee Runs", 1250.55, "2026-12")
+            repo.upsertBudget("Food & Chai", 2400.25, "2026-12")
+            val accountId = repo.insertAccount(
+                AccountEntity(name = "Daily Wallet", accountType = "Wallet", balance = 5000.0)
+            )
+            repo.insertTransaction(
+                TransactionEntity(
+                    accountId = accountId,
+                    type = "EXPENSE",
+                    amount = 125.0,
+                    category = "Coffee Runs"
+                )
+            )
+
+            val reassignedCount = repo.deleteCustomCategoryWithReassignment(
+                entity = savedCategory,
+                categoryName = "Coffee Runs",
+                targetCategory = "Food & Chai"
+            )
+
+            assertEquals(1, reassignedCount)
+            assertTrue(repo.categories.first().none { it.name == "Coffee Runs" })
+            assertEquals("Food & Chai", repo.transactions.first().single().category)
+
+            val remainingBudgets = repo.budgets.first().filter { it.month == "2026-12" }
+            assertEquals(1, remainingBudgets.size)
+            val merged = remainingBudgets.single()
+            assertEquals(3650.80, merged.monthlyLimit, 0.001)
+            assertEquals(365080L, merged.limitPaise)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun legacyMigrationGuardImportsLegacyJsonAndRealSqliteDb() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, TracmioDatabase::class.java)
