@@ -63,8 +63,8 @@ class FinancialCalculatorTest {
         }.timeInMillis
         val accounts = listOf(AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balancePaise = 1_000_000L))
         val transactions = listOf(
-            TransactionEntity(id = 1L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = Long.MAX_VALUE, timestamp = now),
-            TransactionEntity(id = 2L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = 1L, timestamp = now)
+            TransactionEntity(id = 1L, accountId = 1L, type = "EXPENSE", amount = 1.0, category = "Food", amountPaise = Long.MAX_VALUE, timestamp = now),
+            TransactionEntity(id = 2L, accountId = 1L, type = "EXPENSE", amount = 1.0, category = "Food", amountPaise = 1L, timestamp = now)
         )
 
         val summary = NativeLedgerCalculator.computeTodayExpenseSummary(accounts, transactions, now)
