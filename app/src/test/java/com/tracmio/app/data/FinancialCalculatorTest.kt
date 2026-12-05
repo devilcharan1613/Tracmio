@@ -254,7 +254,7 @@ class FinancialCalculatorTest {
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
         val budgets = listOf(
-            BudgetEntity(id = 1L, category = "Food", limitPaise = Long.MAX_VALUE, month = "2026-12"),
+            BudgetEntity(id = 1L, category = "Food", monthlyLimit = 1.0, limitPaise = Long.MAX_VALUE, month = "2026-12"),
             BudgetEntity(id = 2L, category = "Travel", limitPaise = 1L, month = "2026-12")
         )
         val transactions = listOf(
