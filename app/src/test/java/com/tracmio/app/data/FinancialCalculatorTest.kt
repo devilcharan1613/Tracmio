@@ -1,6 +1,7 @@
 package com.tracmio.app.data
 
 import com.tracmio.app.data.local.AccountEntity
+import com.tracmio.app.data.local.BudgetEntity
 import com.tracmio.app.data.local.LoanEntity
 import com.tracmio.app.data.local.LoanPaymentEntity
 import com.tracmio.app.data.local.TransactionEntity
@@ -243,6 +244,37 @@ class FinancialCalculatorTest {
             now
         )
         assertEquals(100.0, foodInMonth, 0.01)
+    }
+
+
+    @Test
+    fun monthlyPacePaiseTotalsSaturateInsteadOfWrappingOrBecomingInfinite() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.DECEMBER, 6, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val budgets = listOf(
+            BudgetEntity(id = 1L, category = "Food", monthlyLimit = 1.0, limitPaise = Long.MAX_VALUE, month = "2026-12"),
+            BudgetEntity(id = 2L, category = "Travel", limitPaise = 1L, month = "2026-12")
+        )
+        val transactions = listOf(
+            TransactionEntity(id = 991L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = Long.MAX_VALUE, category = "Food", timestamp = now),
+            TransactionEntity(id = 992L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = 1L, category = "Food", timestamp = now)
+        )
+
+        val result = NativeIntelligenceCalculators.computeMonthlyPace(
+            accounts = emptyList(),
+            transactions = transactions,
+            budgets = budgets,
+            nowMillis = now
+        )
+
+        val cappedRupees = MoneyPaise.toRupees(Long.MAX_VALUE)
+        assertEquals(cappedRupees, result.totalBudget, 0.0)
+        assertEquals(cappedRupees, result.spentSoFar, 0.0)
+        assertEquals(0.0, result.dailySafeLimit, 0.0)
+        assertTrue(result.totalBudget.isFinite())
+        assertTrue(result.spentSoFar.isFinite())
     }
 
     @Test

@@ -4,6 +4,11 @@ import com.tracmio.app.data.local.*
 import java.util.Calendar
 
 object NativeIntelligenceCalculators {
+    private fun saturatingAddPaise(total: Long, amount: Long): Long {
+        if (amount <= 0L) return total
+        return if (total > Long.MAX_VALUE - amount) Long.MAX_VALUE else total + amount
+    }
+
     data class MonthlyPaceResult(
         val totalBudget: Double,
         val spentSoFar: Double,
@@ -100,16 +105,27 @@ object NativeIntelligenceCalculators {
         val currentMonthBudgets = budgets.filter { it.month == currentMonthKey }
         val legacyBudgets = budgets.filter { it.month.isBlank() }
         val applicableBudgets = currentMonthBudgets.ifEmpty { legacyBudgets }
-        val totalBudget = applicableBudgets.sumOf {
-            if (it.monthlyLimit > 0.0) it.monthlyLimit else MoneyPaise.toRupees(it.limitPaise)
-        }.coerceAtLeast(0.0)
-        val hasBudget = totalBudget > 0.0
+        val totalBudgetPaise = applicableBudgets.fold(0L) { total, budget ->
+            // Paise is authoritative; monthlyLimit is retained only for legacy rows.
+            val amountPaise = if (budget.limitPaise > 0L) {
+                budget.limitPaise
+            } else {
+                MoneyPaise.toPaise(budget.monthlyLimit)
+            }
+            saturatingAddPaise(total, amountPaise)
+        }
+        val totalBudget = MoneyPaise.toRupees(totalBudgetPaise)
+        val hasBudget = totalBudgetPaise > 0L
         val txCal = Calendar.getInstance()
-        val spentSoFar = transactions.filter { tx ->
+        val spentSoFarPaise = transactions.asSequence().filter { tx ->
             if (!tx.type.equals("EXPENSE", true)) return@filter false
             txCal.timeInMillis = tx.timestamp
             txCal.get(Calendar.YEAR) == curYear && txCal.get(Calendar.MONTH) == curMonth
-        }.sumOf { it.amount }
+        }.fold(0L) { total, tx ->
+            val amountPaise = if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+            saturatingAddPaise(total, amountPaise)
+        }
+        val spentSoFar = MoneyPaise.toRupees(spentSoFarPaise)
 
         val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
         val currentDay = cal.get(Calendar.DAY_OF_MONTH)
