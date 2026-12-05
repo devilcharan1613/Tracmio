@@ -383,7 +383,7 @@ object NativeLedgerCalculator {
 
         val extraPaise = if (extraMonthlyPayment.isFinite() && extraMonthlyPayment > 0.0) MoneyPaise.toPaise(extraMonthlyPayment) else 0L
         // Total monthly debt budget remains constant as smaller/higher-APR debts are paid off (minimum payment rollover).
-        val totalMonthlyBudgetPaise = active.sumOf { it.minPaymentPaise } + extraPaise
+        val totalMonthlyBudgetPaise = active.fold(extraPaise) { total, loan -> saturatingAddPaise(total, loan.minPaymentPaise) }
 
         var months = 0
         var totalInterestPaise = 0L
@@ -391,7 +391,7 @@ object NativeLedgerCalculator {
         var nonAmortizing = false
 
         while (active.any { it.balancePaise > 0L } && months < 600) {
-            val prevTotalPaise = active.sumOf { it.balancePaise }
+            val prevTotalPaise = active.fold(0L) { total, loan -> saturatingAddPaise(total, loan.balancePaise) }
             months++
 
             // 1. Accrue monthly interest on remaining active balances
@@ -399,8 +399,8 @@ object NativeLedgerCalculator {
                 if (l.balancePaise <= 0L) continue
                 val interestPaise = Math.round(l.balancePaise * l.monthlyRate)
                 if (interestPaise > 0L) {
-                    totalInterestPaise += interestPaise
-                    l.balancePaise += interestPaise
+                    totalInterestPaise = saturatingAddPaise(totalInterestPaise, interestPaise)
+                    l.balancePaise = saturatingAddPaise(l.balancePaise, interestPaise)
                 }
             }
 
@@ -410,7 +410,7 @@ object NativeLedgerCalculator {
                 if (l.balancePaise <= 0L) continue
                 val minPay = l.minPaymentPaise.coerceAtMost(l.balancePaise)
                 l.balancePaise -= minPay
-                spentThisMonthPaise += minPay
+                spentThisMonthPaise = saturatingAddPaise(spentThisMonthPaise, minPay)
                 if (l.balancePaise == 0L && l.name !in order) {
                     order.add(l.name)
                 }
@@ -429,7 +429,7 @@ object NativeLedgerCalculator {
                 }
             }
 
-            val afterTotalPaise = active.sumOf { it.balancePaise }
+            val afterTotalPaise = active.fold(0L) { total, loan -> saturatingAddPaise(total, loan.balancePaise) }
             if (afterTotalPaise >= prevTotalPaise && months >= 12) {
                 nonAmortizing = true
                 break
