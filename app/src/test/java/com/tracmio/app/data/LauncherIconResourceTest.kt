@@ -1,6 +1,7 @@
 package com.tracmio.app.data
 
 import com.tracmio.app.R
+import com.tracmio.app.ui.nativeapp.ThemePresets
 import android.content.Context
 import android.graphics.drawable.AdaptiveIconDrawable
 import androidx.test.core.app.ApplicationProvider
@@ -62,5 +63,13 @@ class LauncherIconResourceTest {
         assertNotNull(adaptiveIcon.background)
         assertNotNull(adaptiveIcon.foreground)
         assertNotNull(adaptiveIcon.monochrome)
+    }
+    @Test
+    fun themePresetsHaveUniqueIdsAndIncludeNewStyles() {
+        val themes = ThemePresets.ALL_THEMES
+        assertTrue("Theme IDs must be unique", themes.map { it.id }.distinct().size == themes.size)
+        assertTrue(themes.any { it.id == "rose_gold" })
+        assertTrue(themes.any { it.id == "forest" })
+        assertTrue(themes.any { it.id == "slate" })
     }
 }
