@@ -9,6 +9,11 @@ import org.json.JSONObject
 import java.util.Calendar
 
 object NativeLedgerCalculator {
+    // Financial aggregates must fail conservatively instead of wrapping negative.
+    private fun saturatingAddPaise(total: Long, amount: Long): Long {
+        if (amount <= 0L) return total
+        return if (total > Long.MAX_VALUE - amount) Long.MAX_VALUE else total + amount
+    }
     data class SafeToSpendResult(
         val remainingToday: Double,
         val dailyAllowance: Double,
@@ -98,7 +103,12 @@ object NativeLedgerCalculator {
         val safeLookback = lookbackMonths.coerceIn(1, 12)
         val liquidSavingsPaise = accounts.filter {
             !it.isArchived && !it.accountType.equals("Credit Card", true)
-        }.sumOf { MoneyPaise.toPaise(FinancialCalculator.balance(it, transactions).coerceAtLeast(0.0)) }
+        }.fold(0L) { total, account ->
+            saturatingAddPaise(
+                total,
+                MoneyPaise.toPaise(FinancialCalculator.balance(account, transactions).coerceAtLeast(0.0))
+            )
+        }
         val liquidSavings = MoneyPaise.toRupees(liquidSavingsPaise)
 
         val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
@@ -144,7 +154,8 @@ object NativeLedgerCalculator {
             val monthIndex = txCal.get(Calendar.YEAR) * 12 + txCal.get(Calendar.MONTH)
             if (monthIndex < earliestMonthIndex) earliestMonthIndex = monthIndex
             distinctMonthKeys.add(monthIndex)
-            totalWindowExpensePaise += if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+            val amountPaise = if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+            totalWindowExpensePaise = saturatingAddPaise(totalWindowExpensePaise, amountPaise)
         }
 
         val currentMonthIndex = nowYear * 12 + nowMonth
@@ -176,8 +187,11 @@ object NativeLedgerCalculator {
 
     fun loanRemainingPaise(loan: LoanEntity, payments: List<LoanPaymentEntity>): Long {
         val principalPaise = if (loan.principalPaise > 0L) loan.principalPaise else MoneyPaise.toPaise(loan.principal)
-        val paid = payments.filter { it.loanId == loan.id }.sumOf {
-            if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount)
+        val paid = payments.asSequence().filter { it.loanId == loan.id }.fold(0L) { total, payment ->
+            saturatingAddPaise(
+                total,
+                if (payment.amountPaise > 0L) payment.amountPaise else MoneyPaise.toPaise(payment.amount)
+            )
         }
         return (principalPaise - paid).coerceAtLeast(0L)
     }
@@ -220,7 +234,7 @@ object NativeLedgerCalculator {
             }
         }.forEach { tx ->
             val txPaise = if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
-            paiseMap[tx.category] = (paiseMap[tx.category] ?: 0L) + txPaise
+            paiseMap[tx.category] = saturatingAddPaise(paiseMap[tx.category] ?: 0L, txPaise)
         }
         return paiseMap.mapValues { (_, p) -> MoneyPaise.toRupees(p) }
     }
@@ -238,8 +252,8 @@ object NativeLedgerCalculator {
             val amtPaise = if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
             for (tag in tags) {
                 val cur = map[tag] ?: Triple(0L, 0L, 0)
-                val exp = if (tx.type.equals("EXPENSE", true)) cur.first + amtPaise else cur.first
-                val inc = if (tx.type.equals("INCOME", true)) cur.second + amtPaise else cur.second
+                val exp = if (tx.type.equals("EXPENSE", true)) saturatingAddPaise(cur.first, amtPaise) else cur.first
+                val inc = if (tx.type.equals("INCOME", true)) saturatingAddPaise(cur.second, amtPaise) else cur.second
                 map[tag] = Triple(exp, inc, cur.third + 1)
             }
         }
@@ -369,7 +383,7 @@ object NativeLedgerCalculator {
 
         val extraPaise = if (extraMonthlyPayment.isFinite() && extraMonthlyPayment > 0.0) MoneyPaise.toPaise(extraMonthlyPayment) else 0L
         // Total monthly debt budget remains constant as smaller/higher-APR debts are paid off (minimum payment rollover).
-        val totalMonthlyBudgetPaise = active.sumOf { it.minPaymentPaise } + extraPaise
+        val totalMonthlyBudgetPaise = active.fold(extraPaise) { total, loan -> saturatingAddPaise(total, loan.minPaymentPaise) }
 
         var months = 0
         var totalInterestPaise = 0L
@@ -377,7 +391,7 @@ object NativeLedgerCalculator {
         var nonAmortizing = false
 
         while (active.any { it.balancePaise > 0L } && months < 600) {
-            val prevTotalPaise = active.sumOf { it.balancePaise }
+            val prevTotalPaise = active.fold(0L) { total, loan -> saturatingAddPaise(total, loan.balancePaise) }
             months++
 
             // 1. Accrue monthly interest on remaining active balances
@@ -385,8 +399,8 @@ object NativeLedgerCalculator {
                 if (l.balancePaise <= 0L) continue
                 val interestPaise = Math.round(l.balancePaise * l.monthlyRate)
                 if (interestPaise > 0L) {
-                    totalInterestPaise += interestPaise
-                    l.balancePaise += interestPaise
+                    totalInterestPaise = saturatingAddPaise(totalInterestPaise, interestPaise)
+                    l.balancePaise = saturatingAddPaise(l.balancePaise, interestPaise)
                 }
             }
 
@@ -396,7 +410,7 @@ object NativeLedgerCalculator {
                 if (l.balancePaise <= 0L) continue
                 val minPay = l.minPaymentPaise.coerceAtMost(l.balancePaise)
                 l.balancePaise -= minPay
-                spentThisMonthPaise += minPay
+                spentThisMonthPaise = saturatingAddPaise(spentThisMonthPaise, minPay)
                 if (l.balancePaise == 0L && l.name !in order) {
                     order.add(l.name)
                 }
@@ -415,7 +429,7 @@ object NativeLedgerCalculator {
                 }
             }
 
-            val afterTotalPaise = active.sumOf { it.balancePaise }
+            val afterTotalPaise = active.fold(0L) { total, loan -> saturatingAddPaise(total, loan.balancePaise) }
             if (afterTotalPaise >= prevTotalPaise && months >= 12) {
                 nonAmortizing = true
                 break

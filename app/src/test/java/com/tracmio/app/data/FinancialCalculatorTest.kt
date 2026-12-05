@@ -26,6 +26,28 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun emergencyRunwayAndSpendingDistributionSaturatePaiseAggregates() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.DECEMBER, 5, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val transactions = listOf(
+            TransactionEntity(id = 1L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = Long.MAX_VALUE, category = "Food", timestamp = now),
+            TransactionEntity(id = 2L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = 1L, category = "Food", timestamp = now)
+        )
+        val accounts = listOf(AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balancePaise = 1_000_000L))
+
+        val runway = NativeLedgerCalculator.computeEmergencyRunway(accounts, transactions, nowMillis = now)
+        assertEquals(MoneyPaise.toRupees(Long.MAX_VALUE), runway.averageMonthlyExpense, 0.0)
+        assertTrue("Runway expense must not wrap negative", runway.averageMonthlyExpense > 0.0)
+
+        val distribution = NativeLedgerCalculator.computeSpendingDistribution(
+            transactions, emptyList(), SpendingChartWindow.DAILY, nowMillis = now
+        )
+        assertEquals(MoneyPaise.toRupees(Long.MAX_VALUE), distribution["Food"] ?: 0.0, 0.0)
+    }
+
+    @Test
     fun safeToSpendAndRunwayReflectLiveBalances() {
         val accounts = listOf(AccountEntity(id = 1L, name = "Savings", accountType = "Bank", balancePaise = 1_000_000L))
         val txs = listOf(
@@ -232,4 +254,50 @@ class FinancialCalculatorTest {
         val afterRevert = NativeLedgerCalculator.adjustAllocationsForTransaction(afterSpend, "a1", "INCOME", 450.0)
         assertEquals(2000.0, NativeLedgerCalculator.parseAllocations(afterRevert.allocationsJson).first().allocatedAmount, 0.01)
     }
+    @Test
+    fun loanPaymentsAndHashtagTotalsSaturateInsteadOfWrapping() {
+        val loan = LoanEntity(id = 77L, name = "Large loan", principal = 1.0, principalPaise = Long.MAX_VALUE)
+        val payments = listOf(
+            LoanPaymentEntity(loanId = 77L, amount = 1.0, amountPaise = Long.MAX_VALUE),
+            LoanPaymentEntity(loanId = 77L, amount = 1.0, amountPaise = 1L)
+        )
+        assertEquals(0L, NativeLedgerCalculator.loanRemainingPaise(loan, payments))
+
+        val tagged = listOf(
+            TransactionEntity(id = 901L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = Long.MAX_VALUE, category = "Other", note = "#large"),
+            TransactionEntity(id = 902L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = 1L, category = "Other", note = "#large"),
+            TransactionEntity(id = 903L, accountId = 1L, type = "INCOME", amount = 1.0, amountPaise = Long.MAX_VALUE, category = "Other", note = "#large"),
+            TransactionEntity(id = 904L, accountId = 1L, type = "INCOME", amount = 1.0, amountPaise = 1L, category = "Other", note = "#large")
+        )
+        val summary = NativeLedgerCalculator.summarizeHashtags(tagged).single()
+        assertEquals(MoneyPaise.toRupees(Long.MAX_VALUE), summary.totalExpense, 0.0)
+        assertEquals(MoneyPaise.toRupees(Long.MAX_VALUE), summary.totalIncome, 0.0)
+        assertTrue(summary.totalExpense > 0.0 && summary.totalIncome > 0.0)
+    }
+
+
+    @Test
+    fun debtPayoffInterestCannotOverflowLoanBalanceOrInterestTotal() {
+        val loan = LoanEntity(
+            id = 991L,
+            name = "Extreme APR",
+            principal = 1.0,
+            principalPaise = Long.MAX_VALUE,
+            interestRate = 1200.0,
+            emiPaise = 10_000L
+        )
+
+        val result = NativeLedgerCalculator.simulateDebtPayoff(
+            loans = listOf(loan),
+            payments = emptyList(),
+            extraMonthlyPayment = 0.0,
+            isAvalanche = true
+        )
+
+        assertTrue("Overflowed interest must not create a negative balance or false payoff", result.nonAmortizing)
+        assertTrue("Interest total must remain non-negative", result.totalInterestPaid > 0.0)
+        assertTrue(result.totalInterestPaid.isFinite())
+        assertTrue("A loan with a capped maximum balance must not be reported as paid", result.orderOfPayoff.isEmpty())
+    }
+
 }
