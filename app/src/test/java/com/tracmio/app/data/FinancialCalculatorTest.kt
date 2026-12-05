@@ -254,4 +254,25 @@ class FinancialCalculatorTest {
         val afterRevert = NativeLedgerCalculator.adjustAllocationsForTransaction(afterSpend, "a1", "INCOME", 450.0)
         assertEquals(2000.0, NativeLedgerCalculator.parseAllocations(afterRevert.allocationsJson).first().allocatedAmount, 0.01)
     }
+    @Test
+    fun loanPaymentsAndHashtagTotalsSaturateInsteadOfWrapping() {
+        val loan = LoanEntity(id = 77L, name = "Large loan", principal = 1.0, principalPaise = Long.MAX_VALUE)
+        val payments = listOf(
+            LoanPaymentEntity(loanId = 77L, amount = 1.0, amountPaise = Long.MAX_VALUE),
+            LoanPaymentEntity(loanId = 77L, amount = 1.0, amountPaise = 1L)
+        )
+        assertEquals(0L, NativeLedgerCalculator.loanRemainingPaise(loan, payments))
+
+        val tagged = listOf(
+            TransactionEntity(id = 901L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = Long.MAX_VALUE, category = "Other", note = "#large"),
+            TransactionEntity(id = 902L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = 1L, category = "Other", note = "#large"),
+            TransactionEntity(id = 903L, accountId = 1L, type = "INCOME", amount = 1.0, amountPaise = Long.MAX_VALUE, category = "Other", note = "#large"),
+            TransactionEntity(id = 904L, accountId = 1L, type = "INCOME", amount = 1.0, amountPaise = 1L, category = "Other", note = "#large")
+        )
+        val summary = NativeLedgerCalculator.summarizeHashtags(tagged).single()
+        assertEquals(MoneyPaise.toRupees(Long.MAX_VALUE), summary.totalExpense, 0.0)
+        assertEquals(MoneyPaise.toRupees(Long.MAX_VALUE), summary.totalIncome, 0.0)
+        assertTrue(summary.totalExpense > 0.0 && summary.totalIncome > 0.0)
+    }
+
 }
