@@ -5,6 +5,7 @@ import com.tracmio.app.data.local.LoanEntity
 import com.tracmio.app.data.local.LoanPaymentEntity
 import com.tracmio.app.data.local.TransactionEntity
 import org.junit.Assert.assertEquals
+import com.tracmio.app.data.PersonLedgerCalculator
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -12,6 +13,15 @@ import org.junit.Test
 import java.util.Calendar
 
 class FinancialCalculatorTest {
+    @org.junit.Test
+    fun personLedgerUsesSignedPaiseAndReversesBorrowAndLend() {
+        assertEquals(12_345L, PersonLedgerCalculator.deltaPaise("LEND", 12_345L))
+        assertEquals(-12_345L, PersonLedgerCalculator.deltaPaise("BORROW", 12_345L))
+        assertEquals(0L, PersonLedgerCalculator.deltaPaise("EXPENSE", 12_345L))
+        assertEquals(0L, PersonLedgerCalculator.deltaPaise("LEND", 0L))
+        assertEquals(-12_345L, PersonLedgerCalculator.deltaPaise("BORROW", 12_345L))
+    }
+
     @Test
     fun accountBalanceAndMathEvaluatorWork() {
         val acc = AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balance = 1000.0)
