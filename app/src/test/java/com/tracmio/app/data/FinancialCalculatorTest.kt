@@ -41,6 +41,31 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun todaySpendSummaryIgnoresArchivedAccountsButCountsActiveCreditCardPurchases() {
+        val nowCal = Calendar.getInstance().apply {
+            set(2026, Calendar.DECEMBER, 6, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val now = nowCal.timeInMillis
+        val accounts = listOf(
+            AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balancePaise = 100_000L),
+            AccountEntity(id = 2L, name = "Archived", accountType = "Bank", balancePaise = 100_000L, isArchived = true),
+            AccountEntity(id = 3L, name = "Card", accountType = "Credit Card", balancePaise = 0L)
+        )
+        val transactions = listOf(
+            TransactionEntity(id = 1L, accountId = 1L, type = "EXPENSE", amount = 125.0, category = "Food", timestamp = now),
+            TransactionEntity(id = 2L, accountId = 2L, type = "EXPENSE", amount = 900.0, category = "Archived", timestamp = now),
+            TransactionEntity(id = 3L, accountId = 3L, type = "EXPENSE", amount = 250.0, category = "Shopping", timestamp = now),
+            TransactionEntity(id = 4L, accountId = 1L, type = "INCOME", amount = 500.0, category = "Income", timestamp = now)
+        )
+
+        val summary = NativeLedgerCalculator.computeTodayExpenseSummary(accounts, transactions, now)
+
+        assertEquals(2, summary.todayTxCount)
+        assertEquals(375.0, summary.todayExpense, 0.01)
+    }
+
+    @Test
     fun emergencyRunwayRollingWindowExcludesIncomeAndTransfersAndSupports3M6M() {
         val nowCal = Calendar.getInstance().apply {
             set(2026, Calendar.NOVEMBER, 15, 12, 0, 0)
