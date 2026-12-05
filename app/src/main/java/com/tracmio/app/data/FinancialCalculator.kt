@@ -46,11 +46,12 @@ object FinancialCalculator {
         startMillis: Long = Long.MIN_VALUE,
         endMillis: Long = Long.MAX_VALUE
     ): Double {
-        return transactions.filter {
+        val totalPaise = transactions.asSequence().filter {
             it.type.equals("EXPENSE", ignoreCase = true) &&
                 it.category.equals(category, ignoreCase = true) &&
                 it.timestamp in startMillis..endMillis
-        }.sumOf { it.amount }
+        }.sumOf(::transactionAmountPaise)
+        return MoneyPaise.toRupees(totalPaise)
     }
 
     fun monthlyEmi(principal: Double, annualInterestRate: Double, months: Int): Double {
