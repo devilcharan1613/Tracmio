@@ -13,4 +13,9 @@ object PersonLedgerCalculator {
             else -> 0L
         }
     }
+
+    fun applyDelta(currentBalancePaise: Long, type: String, amountPaise: Long, direction: Int = 1): Long {
+        require(direction == 1 || direction == -1) { "Direction must be 1 or -1" }
+        return Math.addExact(currentBalancePaise, Math.multiplyExact(deltaPaise(type, amountPaise), direction.toLong()))
+    }
 }
