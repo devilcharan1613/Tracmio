@@ -6,10 +6,12 @@ import java.math.RoundingMode
 object MoneyPaise {
     fun toPaise(rupees: Double): Long {
         if (!rupees.isFinite()) return 0L
-        return BigDecimal.valueOf(rupees)
-            .multiply(BigDecimal(100))
-            .setScale(0, RoundingMode.HALF_UP)
-            .toLong()
+        return runCatching {
+            BigDecimal.valueOf(rupees)
+                .multiply(BigDecimal(100))
+                .setScale(0, RoundingMode.HALF_UP)
+                .longValueExact()
+        }.getOrDefault(0L)
     }
 
     fun toRupees(paise: Long): Double {
