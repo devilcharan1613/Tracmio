@@ -26,6 +26,36 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun safeToSpendCountsOnlyTodayExpensesFromActiveLiquidAccounts() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.DECEMBER, 5, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val accounts = listOf(
+            AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balancePaise = 1_000_000L),
+            AccountEntity(id = 2L, name = "Card", accountType = "Credit Card", balancePaise = 0L),
+            AccountEntity(id = 3L, name = "Archived Cash", accountType = "Cash", balancePaise = 500_000L, isArchived = true)
+        )
+        val transactions = listOf(
+            TransactionEntity(id = 1L, accountId = 1L, type = "EXPENSE", amount = 100.0, category = "Food", timestamp = now),
+            TransactionEntity(id = 2L, accountId = 2L, type = "EXPENSE", amount = 500.0, category = "Shopping", timestamp = now),
+            TransactionEntity(id = 3L, accountId = 3L, type = "EXPENSE", amount = 700.0, category = "Travel", timestamp = now)
+        )
+
+        val summary = NativeLedgerCalculator.computeTodayExpenseSummary(accounts, transactions, now)
+        assertEquals(1, summary.todayTxCount)
+        assertEquals(100.0, summary.todayExpense, 0.01)
+
+        val safeToSpend = NativeLedgerCalculator.computeSafeToSpend(accounts, transactions, now)
+        assertEquals(100.0, safeToSpend.spentToday, 0.01)
+        assertEquals(
+            (safeToSpend.dailyAllowance - 100.0).coerceAtLeast(0.0),
+            safeToSpend.remainingToday,
+            0.01
+        )
+    }
+
+    @Test
     fun safeToSpendAndRunwayReflectLiveBalances() {
         val accounts = listOf(AccountEntity(id = 1L, name = "Savings", accountType = "Bank", balancePaise = 1_000_000L))
         val txs = listOf(

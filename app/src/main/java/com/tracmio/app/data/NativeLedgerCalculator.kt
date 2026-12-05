@@ -79,8 +79,18 @@ object NativeLedgerCalculator {
         nowMillis: Long = System.currentTimeMillis()
     ): TodaySummary {
         val todayKey = dayKey(nowMillis)
+        // Safe-to-Spend represents liquid cash, so card purchases and archived
+        // account activity must not reduce the cash allowance.
+        val eligibleAccountIds = accounts.asSequence()
+            .filter { !it.isArchived && !it.accountType.equals("Credit Card", ignoreCase = true) }
+            .map { it.id }
+            .toSet()
         val todayExpenses = transactions.filter {
-            it.type.equals("EXPENSE", true) && dayKey(it.timestamp) == todayKey && it.amount.isFinite() && it.amount > 0.0
+            it.accountId in eligibleAccountIds &&
+                it.type.equals("EXPENSE", true) &&
+                dayKey(it.timestamp) == todayKey &&
+                it.amount.isFinite() &&
+                it.amount > 0.0
         }
         val sumPaise = todayExpenses.sumOf { if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount) }
         return TodaySummary(
