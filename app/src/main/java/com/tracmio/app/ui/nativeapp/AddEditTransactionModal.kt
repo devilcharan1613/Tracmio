@@ -67,7 +67,13 @@ fun AddEditTransactionSheet(
     var upiApp by remember { mutableStateOf(editingTransaction?.upiApp ?: "GPay") }
     var showCustomUpiInput by remember { mutableStateOf(false) }
     var incomeSource by remember { mutableStateOf("💼 Own Earnings / Freelance") }
-    var selectedPersonName by remember { mutableStateOf("") }
+    var selectedPersonName by remember {
+        mutableStateOf(
+            editingTransaction?.subcategory
+                ?.takeIf { it.startsWith("Person: ", ignoreCase = true) }
+                ?.substringAfter(": ")?.trim().orEmpty()
+        )
+    }
     var noteText by remember { mutableStateOf(editingTransaction?.note ?: "") }
     var warrantyDate by remember { mutableStateOf(editingTransaction?.warrantyDate ?: "") }
     var selectedAllocationId by remember { mutableStateOf(editingTransaction?.allocationId ?: "") }
@@ -692,7 +698,8 @@ fun AddEditTransactionSheet(
                             cashPortion = cashPortionText.toDoubleOrNull() ?: 0.0,
                             upiPortion = upiPortionText.toDoubleOrNull() ?: 0.0,
                             attachmentUri = attachmentUri,
-                            assignedTrackerId = assignedTrackerId
+                            assignedTrackerId = assignedTrackerId,
+                            personName = selectedPersonName
                         )
                         onDismiss()
                     },
