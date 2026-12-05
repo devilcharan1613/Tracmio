@@ -298,6 +298,63 @@ class TracmioAuditRemediationRobolectricTest {
     }
 
     @Test
+    fun categoryBudgetMergeOverflowRollsBackCategoryTransactionAndBudgets() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, TracmioDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = FinanceRepository(db)
+            val customCategory = CategoryEntity(name = "Overflow Category", type = "EXPENSE")
+            val categoryId = repo.insertCategory(customCategory)
+            val savedCategory = customCategory.copy(id = categoryId)
+
+            db.financeDao().insertBudget(
+                BudgetEntity(
+                    category = "Overflow Category",
+                    monthlyLimit = Long.MAX_VALUE / 100.0,
+                    limitPaise = Long.MAX_VALUE,
+                    month = "2026-12"
+                )
+            )
+            db.financeDao().insertBudget(
+                BudgetEntity(
+                    category = "Food & Chai",
+                    monthlyLimit = 0.01,
+                    limitPaise = 1L,
+                    month = "2026-12"
+                )
+            )
+            val accountId = repo.insertAccount(
+                AccountEntity(name = "Overflow Wallet", accountType = "Wallet", balance = 100.0)
+            )
+            repo.insertTransaction(
+                TransactionEntity(
+                    accountId = accountId,
+                    type = "EXPENSE",
+                    amount = 1.0,
+                    category = "Overflow Category"
+                )
+            )
+
+            val result = runCatching {
+                repo.deleteCustomCategoryWithReassignment(
+                    entity = savedCategory,
+                    categoryName = "Overflow Category",
+                    targetCategory = "Food & Chai"
+                )
+            }
+
+            assertTrue("Expected checked paise addition to reject overflow", result.isFailure)
+            assertTrue(repo.categories.first().any { it.name == "Overflow Category" })
+            assertEquals("Overflow Category", repo.transactions.first().single().category)
+            assertEquals(2, repo.budgets.first().count { it.month == "2026-12" })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun legacyMigrationGuardImportsLegacyJsonAndRealSqliteDb() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, TracmioDatabase::class.java)
