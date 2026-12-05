@@ -27,7 +27,7 @@ class FinancialCalculatorTest {
     fun cashDenominationCountRejectsAggregateOverflow() {
         val hugeLine = CashCountLine("NOTE", Int.MAX_VALUE, Int.MAX_VALUE)
         val result = runCatching {
-            NativeLedgerCalculator.computeCashDenominationTotal(listOf(hugeLine, hugeLine))
+            NativeLedgerCalculator.computeCashDenominationTotal(listOf(hugeLine, hugeLine, hugeLine))
         }
         assertTrue("Cash count must reject totals outside Long range", result.isFailure)
     }
