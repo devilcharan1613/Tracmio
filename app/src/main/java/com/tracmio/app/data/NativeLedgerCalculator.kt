@@ -9,6 +9,12 @@ import org.json.JSONObject
 import java.util.Calendar
 
 object NativeLedgerCalculator {
+    // Prevent imported or extreme values from wrapping financial totals negative.
+    private fun addPaiseSaturated(total: Long, amount: Long): Long {
+        if (amount <= 0L) return total
+        return if (total > Long.MAX_VALUE - amount) Long.MAX_VALUE else total + amount
+    }
+
     data class SafeToSpendResult(
         val remainingToday: Double,
         val dailyAllowance: Double,
@@ -55,8 +61,13 @@ object NativeLedgerCalculator {
         for (acc in accounts) {
             if (acc.isArchived || acc.accountType.equals("Credit Card", true)) continue
             val balPaise = MoneyPaise.toPaise(FinancialCalculator.balance(acc, transactions).coerceAtLeast(0.0))
-            val allocatedPaise = parseAllocations(acc.allocationsJson).sumOf { MoneyPaise.toPaise(it.allocatedAmount) }
-            unallocatedTotalPaise += (balPaise - allocatedPaise).coerceAtLeast(0L)
+            val allocatedPaise = parseAllocations(acc.allocationsJson).fold(0L) { total, allocation ->
+                addPaiseSaturated(total, MoneyPaise.toPaise(allocation.allocatedAmount))
+            }
+            unallocatedTotalPaise = addPaiseSaturated(
+                unallocatedTotalPaise,
+                (balPaise - allocatedPaise).coerceAtLeast(0L)
+            )
         }
         val unallocatedTotal = MoneyPaise.toRupees(unallocatedTotalPaise)
 
@@ -92,7 +103,10 @@ object NativeLedgerCalculator {
                 it.amount.isFinite() &&
                 it.amount > 0.0
         }
-        val sumPaise = todayExpenses.sumOf { if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount) }
+        val sumPaise = todayExpenses.fold(0L) { total, transaction ->
+            val amountPaise = if (transaction.amountPaise > 0L) transaction.amountPaise else MoneyPaise.toPaise(transaction.amount)
+            addPaiseSaturated(total, amountPaise)
+        }
         return TodaySummary(
             todayTxCount = todayExpenses.size,
             todayExpense = MoneyPaise.toRupees(sumPaise)

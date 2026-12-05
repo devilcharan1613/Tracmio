@@ -56,6 +56,24 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun safeToSpendPaiseAggregationSaturatesInsteadOfWrappingNegative() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.DECEMBER, 5, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val accounts = listOf(AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balancePaise = 1_000_000L))
+        val transactions = listOf(
+            TransactionEntity(id = 1L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = Long.MAX_VALUE, timestamp = now),
+            TransactionEntity(id = 2L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = 1L, timestamp = now)
+        )
+
+        val summary = NativeLedgerCalculator.computeTodayExpenseSummary(accounts, transactions, now)
+        assertEquals(2, summary.todayTxCount)
+        assertEquals(MoneyPaise.toRupees(Long.MAX_VALUE), summary.todayExpense, 0.0)
+        assertTrue("Overflow must not turn today's spending negative", summary.todayExpense > 0.0)
+    }
+
+    @Test
     fun safeToSpendAndRunwayReflectLiveBalances() {
         val accounts = listOf(AccountEntity(id = 1L, name = "Savings", accountType = "Bank", balancePaise = 1_000_000L))
         val txs = listOf(
