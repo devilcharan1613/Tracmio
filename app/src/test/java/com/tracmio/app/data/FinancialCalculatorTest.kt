@@ -116,6 +116,9 @@ class FinancialCalculatorTest {
         assertEquals(15.0, MoneyPaise.toRupees(1500L), 0.001)
         assertEquals(0L, MoneyPaise.toPaise(Double.NaN))
         assertEquals(0L, MoneyPaise.toPaise(Double.POSITIVE_INFINITY))
+        // A finite Double can still exceed the representable paise Long range.
+        assertEquals(0L, MoneyPaise.toPaise(Double.MAX_VALUE))
+        assertEquals(0L, MoneyPaise.toPaise(-Double.MAX_VALUE))
         assertEquals(0.0, MoneyPaise.roundRupees(Double.NaN), 0.0001)
 
         // Currency parsing accepts valid western/Indian grouping but never
