@@ -238,7 +238,7 @@ class FinancialCalculatorTest {
         assertEquals(null, FinancialCalculator.evaluateMathExpression("12 / (3 - 3)"))
         assertEquals(null, FinancialCalculator.evaluateMathExpression("(12 + 3"))
         assertEquals(null, FinancialCalculator.evaluateMathExpression("12 + 3)"))
-        assertEquals(null, FinancialCalculator.evaluateMathExpression("1e308 * 1e308"))
+        assertEquals(null, FinancialCalculator.evaluateMathExpression("9".repeat(309) + " * 2"))
         assertEquals(7.0, FinancialCalculator.evaluateMathExpression("(12 + 2) / 2"), 0.0001)
     }
 
