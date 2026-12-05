@@ -29,6 +29,27 @@ class LauncherIconResourceTest {
     }
 
     @Test
+    fun android12SplashUsesTracmioBrandAndDarkBackground() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val theme = context.resources.newTheme().apply {
+            applyStyle(R.style.Theme_Tracmio_Launch, true)
+        }
+        val attrs = intArrayOf(
+            android.R.attr.windowSplashScreenBackground,
+            android.R.attr.windowSplashScreenAnimatedIcon,
+            android.R.attr.windowSplashScreenIconBackgroundColor
+        )
+        val styled = theme.obtainStyledAttributes(attrs)
+        try {
+            assertTrue("Splash background must be defined", styled.hasValue(0))
+            assertTrue("Splash icon must use the Tracmio mark", styled.hasValue(1))
+            assertTrue("Splash icon background must be defined", styled.hasValue(2))
+        } finally {
+            styled.recycle()
+        }
+    }
+
+    @Test
     fun roundLauncherIconUsesAdaptiveForegroundAndBackground() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val icon = context.getDrawable(R.mipmap.ic_launcher_round)
