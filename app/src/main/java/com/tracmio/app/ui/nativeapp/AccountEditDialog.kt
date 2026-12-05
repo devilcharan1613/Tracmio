@@ -170,7 +170,9 @@ fun AccountEditDialog(
                         onValueChange = { balanceText = it },
                         label = { Text(if (accountType == "Credit Card") "Current Used Balance (₹)" else "Opening Balance (₹)") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        isError = balanceValue == null,
+                        supportingText = if (balanceValue == null) ({ Text("Enter a valid finite amount") }) else null,
+                        modifier = Modifier.fillMaxWidth().testTag("account_balance_input")
                     )
                     if (accountType.equals("Credit Card", true)) {
                         OutlinedTextField(
