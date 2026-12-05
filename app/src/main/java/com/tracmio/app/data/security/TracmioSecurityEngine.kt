@@ -111,7 +111,7 @@ object TracmioSecurityEngine {
             SecretKeyFactory.getInstance(PBKDF2_ALGO).generateSecret(spec).encoded
         } finally {
             spec.clearPassword()
-            passwordCopy.fill('\\u0000')
+            passwordCopy.fill('\u0000)
         }
     }
 
