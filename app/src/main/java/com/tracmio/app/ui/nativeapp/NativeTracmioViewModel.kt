@@ -874,6 +874,14 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             }
 
             if (editingId != null) {
+                val transactionBeingEdited = repo.getTransactionById(editingId)
+                if (transactionBeingEdited != null &&
+                    !TransactionEditPolicy.canEditIndividually(transactionBeingEdited)
+                ) {
+                    statusMessageFlow.value =
+                        "Transfers must be edited as a pair. Individual transfer editing is blocked to protect both account balances."
+                    return@launch
+                }
                 repo.runInTransaction {
                     val existing = repo.getTransactionById(editingId)
                     if (existing != null && existing.allocationId.isNotBlank() && !existing.type.equals("TRANSFER", true)) {
