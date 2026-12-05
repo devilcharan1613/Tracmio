@@ -30,6 +30,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.tracmio.app.data.local.AccountEntity
 import com.tracmio.app.data.local.TransactionEntity
 import com.tracmio.app.data.security.DeviceSecurityCapability
+import com.tracmio.app.ui.nativeapp.AccountEditDialog
 import com.tracmio.app.ui.nativeapp.AccountsScreen
 import com.tracmio.app.ui.nativeapp.DashboardScreen
 import com.tracmio.app.ui.nativeapp.LiquidGlassSettings
