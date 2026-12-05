@@ -3,7 +3,28 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Keep the complete mark inside the adaptive-icon 66dp safe zone. -->
     <path
-        android:fillColor="#00F5D4"
-        android:pathData="M30,54 L54,30 L78,54 L54,78 Z" />
+        android:fillColor="#10B981"
+        android:pathData="M25,58 H37 V82 H25 Z" />
+    <path
+        android:fillColor="#2DD4BF"
+        android:pathData="M45,45 H57 V82 H45 Z" />
+    <path
+        android:fillColor="#5EEAD4"
+        android:pathData="M65,32 H77 V82 H65 Z" />
+    <path
+        android:fillColor="#D1FAE5"
+        android:pathData="M22,57 C39,54 58,40 80,24"
+        android:strokeColor="#D1FAE5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.5" />
+    <path
+        android:fillColor="#D1FAE5"
+        android:pathData="M64,24 L81,23 L78,40"
+        android:strokeColor="#D1FAE5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.5" />
 </vector>
