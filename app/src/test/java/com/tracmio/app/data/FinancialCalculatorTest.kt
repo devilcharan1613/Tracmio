@@ -116,7 +116,20 @@ class FinancialCalculatorTest {
         assertEquals(15.0, MoneyPaise.toRupees(1500L), 0.001)
         assertEquals(0L, MoneyPaise.toPaise(Double.NaN))
         assertEquals(0L, MoneyPaise.toPaise(Double.POSITIVE_INFINITY))
+        // A finite Double can still exceed the representable paise Long range.
+        assertEquals(0L, MoneyPaise.toPaise(Double.MAX_VALUE))
+        assertEquals(0L, MoneyPaise.toPaise(-Double.MAX_VALUE))
         assertEquals(0.0, MoneyPaise.roundRupees(Double.NaN), 0.0001)
+
+        // Currency parsing accepts valid western/Indian grouping but never
+        // strips arbitrary letters or accepts malformed separators.
+        assertEquals(12345678L, MoneyPaise.parsePaise("₹1,23,456.78"))
+        assertEquals(12345678L, MoneyPaise.parsePaise("$123,456.78"))
+        assertEquals(1250L, MoneyPaise.parsePaise("  ₹12.50  "))
+        assertEquals(0L, MoneyPaise.parsePaise("abc12"))
+        assertEquals(0L, MoneyPaise.parsePaise("1,2,3"))
+        assertEquals(0L, MoneyPaise.parsePaise("12.3.4"))
+        assertEquals(0L, MoneyPaise.parsePaise("999999999999999999999999999999"))
 
         assertEquals("₹••••••", MoneyPaise.formatCurrency(1234.0, "₹", stealthMode = false, privacyMask = true))
         val decoy = MoneyPaise.formatCurrency(1234.0, "₹", stealthMode = true, privacyMask = false)
