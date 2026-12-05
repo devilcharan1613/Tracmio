@@ -1,5 +1,6 @@
 package com.tracmio.app.data
 
+import com.tracmio.app.R
 import android.content.Context
 import android.graphics.drawable.AdaptiveIconDrawable
 import androidx.test.core.app.ApplicationProvider
