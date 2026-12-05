@@ -221,6 +221,26 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun transactionFilterDatesRejectInvalidAndPartialDates() {
+        assertNotNull(TransactionFilterEngine.parseDateStartMillis("2026-12-05"))
+        assertEquals(null, TransactionFilterEngine.parseDateStartMillis("2026-02-30"))
+        assertEquals(null, TransactionFilterEngine.parseDateStartMillis("2026-13-01"))
+        assertEquals(null, TransactionFilterEngine.parseDateStartMillis("2026-12-05junk"))
+        assertEquals(null, TransactionFilterEngine.parseDateEndMillis("2026-02-30"))
+    }
+
+    @Test
+    fun transactionFilterEndDateUsesNextCalendarDayRatherThanFixed24Hours() {
+        val start = TransactionFilterEngine.parseDateStartMillis("2026-12-05")!!
+        val end = TransactionFilterEngine.parseDateEndMillis("2026-12-05")!!
+        val nextDay = Calendar.getInstance().apply {
+            timeInMillis = start
+            add(Calendar.DAY_OF_MONTH, 1)
+        }.timeInMillis
+        assertEquals(nextDay - 1L, end)
+    }
+
+    @Test
     fun allocationAdjustmentReversesAndReappliesCleanly() {
         val allocJson = NativeLedgerCalculator.serializeAllocations(
             listOf(AccountAllocation(id = "a1", category = "Emergency", allocatedAmount = 2000.0, percentage = 20.0))
