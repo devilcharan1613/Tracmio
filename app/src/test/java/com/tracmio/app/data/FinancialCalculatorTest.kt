@@ -35,6 +35,9 @@ class FinancialCalculatorTest {
         assertTrue(result.remainingDaysInMonth > 0)
         assertEquals(9000.0, result.unallocatedBalance, 0.01)
         assertTrue(result.dailyAllowance > 0.0)
+        assertEquals(1000.0, result.spentToday, 0.01)
+        // Today's expense is already reflected in the live balance used above.
+        assertEquals(result.dailyAllowance, result.remainingToday, 0.01)
 
         val runway = NativeLedgerCalculator.computeEmergencyRunwayMonths(accounts, txs)
         assertEquals(9.0, runway, 0.01)
