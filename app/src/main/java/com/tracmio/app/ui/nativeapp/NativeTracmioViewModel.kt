@@ -913,7 +913,7 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                     }
                     if (existing != null) adjustPersonLedger(repo, oldPerson, existing.type, -MoneyPaise.toPaise(existing.amount))
                     val newPerson = if (type.equals("BORROW", true) || type.equals("LEND", true)) {
-                        resolveTransactionPerson(repo, personName.ifBlank { oldPersonName })
+                        resolveTransactionPerson(repo, personName.ifBlank { oldPerson?.name ?: oldPersonName })
                     } else null
                     if (newPerson != null) adjustPersonLedger(repo, newPerson, type, MoneyPaise.toPaise(cleanAmt))
                     val updated = if (existing != null) {
@@ -948,6 +948,7 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                             hashtags = hashtags,
                             warrantyDate = cleanWarranty,
                             allocationId = allocationId,
+                            personId = newPerson?.id,
                             attachmentUri = attachmentUri ?: ""
                         )
                     }
