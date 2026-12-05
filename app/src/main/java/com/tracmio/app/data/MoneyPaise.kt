@@ -46,9 +46,37 @@ object MoneyPaise {
         }
     }
 
+    /**
+     * Parses a user-entered rupee amount without silently turning malformed text
+     * into a different amount (for example, "abc12" must not become ₹12).
+     * Supports plain digits, decimal amounts, common currency symbols, and
+     * correctly grouped western or Indian thousands separators.
+     *
+     * Invalid or overflowing input returns 0, preserving the existing API contract.
+     */
     fun parsePaise(raw: String): Long {
-        val cleaned = raw.replace(Regex("[^0-9.-]"), "").trim()
-        val num = cleaned.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
-        return toPaise(num)
+        val input = raw.trim()
+        if (input.isEmpty()) return 0L
+
+        val withoutCurrency = input
+            .replace("₹", "")
+            .replace("$", "")
+            .replace("€", "")
+            .replace("£", "")
+            .replace(Regex("\\s+"), "")
+        if (withoutCurrency.isEmpty()) return 0L
+
+        val unsigned = withoutCurrency.removePrefix("-").removePrefix("+")
+        val validNumber = Regex(
+            "(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})*,[0-9]{3})(?:\\.[0-9]+)?"
+        )
+        if (!validNumber.matches(unsigned)) return 0L
+
+        return runCatching {
+            BigDecimal(withoutCurrency.replace(",", ""))
+                .multiply(BigDecimal(100))
+                .setScale(0, RoundingMode.HALF_UP)
+                .longValueExact()
+        }.getOrDefault(0L)
     }
 }
