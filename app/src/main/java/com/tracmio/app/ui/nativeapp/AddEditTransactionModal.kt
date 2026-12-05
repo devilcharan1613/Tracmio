@@ -71,7 +71,9 @@ fun AddEditTransactionSheet(
         mutableStateOf(
             editingTransaction?.subcategory
                 ?.takeIf { it.startsWith("Person: ", ignoreCase = true) }
-                ?.substringAfter(": ")?.trim().orEmpty()
+                ?.substringAfter(": ")?.trim()
+                ?.takeIf { it.isNotBlank() }
+                ?: state.persons.firstOrNull { it.id == editingTransaction?.personId }?.name.orEmpty()
         )
     }
     var noteText by remember { mutableStateOf(editingTransaction?.note ?: "") }
