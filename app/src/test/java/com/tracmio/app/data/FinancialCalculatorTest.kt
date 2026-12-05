@@ -275,4 +275,29 @@ class FinancialCalculatorTest {
         assertTrue(summary.totalExpense > 0.0 && summary.totalIncome > 0.0)
     }
 
+
+    @Test
+    fun debtPayoffInterestCannotOverflowLoanBalanceOrInterestTotal() {
+        val loan = LoanEntity(
+            id = 991L,
+            name = "Extreme APR",
+            principal = 1.0,
+            principalPaise = Long.MAX_VALUE,
+            interestRate = 1200.0,
+            emiPaise = 10_000L
+        )
+
+        val result = NativeLedgerCalculator.simulateDebtPayoff(
+            loans = listOf(loan),
+            payments = emptyList(),
+            extraMonthlyPayment = 0.0,
+            isAvalanche = true
+        )
+
+        assertTrue("Overflowed interest must not create a negative balance or false payoff", result.nonAmortizing)
+        assertTrue("Interest total must remain non-negative", result.totalInterestPaid > 0.0)
+        assertTrue(result.totalInterestPaid.isFinite())
+        assertTrue("A loan with a capped maximum balance must not be reported as paid", result.orderOfPayoff.isEmpty())
+    }
+
 }
