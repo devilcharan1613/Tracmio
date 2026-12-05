@@ -32,7 +32,7 @@ object TracmioReminderScheduler {
         context: Context,
         hour: Int = 21,
         minute: Int = 0,
-        userName: String = "Charan"
+        userName: String = ""
     ) {
         ensureChannel(context)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
@@ -121,20 +121,34 @@ object TracmioReminderScheduler {
             alarmManager.cancel(pi)
             return
         }
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.DAY_OF_MONTH, dayOfMonth.coerceIn(1, 28))
+        val triggerAtMillis = nextMonthlyBackupTrigger(
+            nowMillis = System.currentTimeMillis(),
+            dayOfMonth = dayOfMonth,
+            hour = hour,
+            minute = minute
+        )
+        // A fixed 30-day repeat drifts across calendar months. Schedule one
+        // occurrence and let EventReminderReceiver schedule the next month.
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+    }
+    internal fun nextMonthlyBackupTrigger(
+        nowMillis: Long,
+        dayOfMonth: Int = 1,
+        hour: Int = 20,
+        minute: Int = 0,
+        timeZone: java.util.TimeZone = java.util.TimeZone.getDefault()
+    ): Long {
+        val calendar = Calendar.getInstance(timeZone).apply {
+            timeInMillis = nowMillis
+            set(Calendar.DAY_OF_MONTH, 1)
             set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
             set(Calendar.MINUTE, minute.coerceIn(0, 59))
             set(Calendar.SECOND, 0)
-            if (timeInMillis <= System.currentTimeMillis()) {
-                add(Calendar.MONTH, 1)
-            }
+            set(Calendar.MILLISECOND, 0)
+            set(Calendar.DAY_OF_MONTH, dayOfMonth.coerceIn(1, 28))
+            if (timeInMillis <= nowMillis) add(Calendar.MONTH, 1)
         }
-        alarmManager.setInexactRepeating(
-            AlarmManager.RTC_WAKEUP,
-            cal.timeInMillis,
-            AlarmManager.INTERVAL_DAY * 30L,
-            pi
-        )
+        return calendar.timeInMillis
     }
+
 }
