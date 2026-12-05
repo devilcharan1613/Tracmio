@@ -13,6 +13,31 @@ import java.util.Calendar
 
 class FinancialCalculatorTest {
     @Test
+    fun genericEditorRejectsEitherSideOfPairedAndLegacyTransfers() {
+        val pairedOut = TransactionEntity(
+            id = 1L, accountId = 1L, type = "TRANSFER_OUT", amount = 100.0,
+            category = "Transfer", transferId = "pair-1"
+        )
+        val pairedIn = TransactionEntity(
+            id = 2L, accountId = 2L, type = "TRANSFER_IN", amount = 100.0,
+            category = "Transfer", transferId = "pair-1"
+        )
+        val legacyTransfer = TransactionEntity(
+            id = 3L, accountId = 1L, type = "TRANSFER", amount = 100.0,
+            category = "Transfer"
+        )
+        val expense = TransactionEntity(
+            id = 4L, accountId = 1L, type = "EXPENSE", amount = 100.0,
+            category = "Food"
+        )
+
+        assertFalse(TransactionEditPolicy.canEditIndividually(pairedOut))
+        assertFalse(TransactionEditPolicy.canEditIndividually(pairedIn))
+        assertFalse(TransactionEditPolicy.canEditIndividually(legacyTransfer))
+        assertTrue(TransactionEditPolicy.canEditIndividually(expense))
+    }
+
+    @Test
     fun accountBalanceAndMathEvaluatorWork() {
         val acc = AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balance = 1000.0)
         val txs = listOf(
