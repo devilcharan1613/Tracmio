@@ -29,7 +29,7 @@ class IntegratedFinancialRegressionTest {
             id = 7L,
             name = "Primary",
             accountType = "Bank",
-            balance = 500.00,
+            balance = 999.99,
             balancePaise = 500_00L
         )
         val transaction = TransactionEntity(
