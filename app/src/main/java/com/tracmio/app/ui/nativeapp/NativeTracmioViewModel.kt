@@ -2200,8 +2200,9 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
     fun importCsvText(csvText: String) {
         val repo = requireRepo() ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val defaultAccId = repo.accounts.first().firstOrNull()?.id ?: 1L
-            val parsed = CsvParser.parseCsvTransactions(csvText, defaultAccId)
+            val knownAccountIds = repo.allAccountsIncludingArchived.first().map { it.id }.toSet()
+            val defaultAccId = knownAccountIds.firstOrNull() ?: return@launch
+            val parsed = CsvParser.parseCsvTransactions(csvText, defaultAccId, knownAccountIds)
             repo.runInTransaction {
                 parsed.forEach { repo.insertTransaction(it) }
             }
