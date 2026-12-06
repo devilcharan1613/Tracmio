@@ -28,6 +28,15 @@ class ToolsCatalogContractTest {
     }
 
     @Test
+    fun everyCatalogueRouteHasAnExplicitNativeDispatcherBranch() {
+        val catalogRoutes = ALL_TOOLS_CATALOG.map { it.route }.toSet()
+        val missing = catalogRoutes - TOOL_HUB_DISPATCHED_ROUTES
+        val stale = TOOL_HUB_DISPATCHED_ROUTES - catalogRoutes
+        assertTrue("Tools without a native dispatcher branch: $missing", missing.isEmpty())
+        assertTrue("Dispatcher branches not represented in the catalogue: $stale", stale.isEmpty())
+    }
+
+    @Test
     fun catalogueCoversTheFourEstablishedMoreScreenDestinations() {
         val expected = setOf("budgets", "people", "cash_counter", "guide")
         val actual = ALL_TOOLS_CATALOG.map { it.route }.toSet()
