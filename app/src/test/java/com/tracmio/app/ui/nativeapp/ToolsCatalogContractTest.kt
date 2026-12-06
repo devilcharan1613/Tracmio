@@ -13,7 +13,7 @@ import org.junit.Test
 class ToolsCatalogContractTest {
     @Test
     fun catalogueRetainsExactlyTheCurrentCoreToolCount() {
-        assertEquals("The current Tools Hub core catalogue contains 24 tools", 24, ALL_TOOLS_CATALOG.size)
+        assertEquals("The current Tools Hub core catalogue contains 28 tools", 28, ALL_TOOLS_CATALOG.size)
     }
 
     @Test
@@ -47,7 +47,8 @@ class ToolsCatalogContractTest {
             "warranty_vault", "reports", "subscriptions", "financial_xray",
             "money_story", "global_search", "spending_dna", "calendar",
             "reminders", "time_machine", "data_export", "app_lock",
-            "permissions", "custom_trackers", "themes"
+            "permissions", "custom_trackers", "themes",
+            "budgets", "people", "cash_counter", "guide"
         )
         val catalogRoutes = ALL_TOOLS_CATALOG.map { it.route }.toSet()
 
