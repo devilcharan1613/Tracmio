@@ -232,4 +232,13 @@ class FinancialCalculatorTest {
         val afterRevert = NativeLedgerCalculator.adjustAllocationsForTransaction(afterSpend, "a1", "INCOME", 450.0)
         assertEquals(2000.0, NativeLedgerCalculator.parseAllocations(afterRevert.allocationsJson).first().allocatedAmount, 0.01)
     }
+    @Test
+    fun signedPaiseAggregationSaturatesAtBothLongBounds() {
+        assertEquals(Long.MAX_VALUE, MoneyPaise.sumPaiseSaturated(listOf(Long.MAX_VALUE, 1L)))
+        assertEquals(Long.MIN_VALUE, MoneyPaise.sumPaiseSaturated(listOf(Long.MIN_VALUE, -1L)))
+        assertEquals(0L, MoneyPaise.sumPaiseSaturated(listOf(Long.MAX_VALUE, 1L, Long.MIN_VALUE, -1L)))
+        assertEquals(150L, MoneyPaise.sumPaiseSaturated(listOf(100L, 75L, -25L)))
+        assertEquals(-150L, MoneyPaise.sumPaiseSaturated(listOf(-100L, -75L, 25L)))
+    }
+
 }
