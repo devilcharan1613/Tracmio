@@ -1198,6 +1198,10 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
     fun repeatTransaction(tx: TransactionEntity) {
         val repo = requireRepo() ?: return
         viewModelScope.launch(Dispatchers.IO) {
+            if (!TransactionEditPolicy.canEditIndividually(tx)) {
+                statusMessageFlow.value = "Transfers must be repeated as a complete account-to-account transfer"
+                return@launch
+            }
             val repeated = tx.copy(
                 id = 0,
                 stableUid = UUID.randomUUID().toString(),
