@@ -73,7 +73,12 @@ val ALL_TOOLS_CATALOG: List<ToolCatalogItem> = listOf(
     ToolCatalogItem("app_lock", "app_lock", "🔐", "App Lock & Biometrics", "PIN, biometrics & key", Color(0xFFFB7185), ToolWorkflowGroup.VAULT_SYSTEM),
     ToolCatalogItem("permissions", "permissions", "🛡️", "Offline Security Audit", "Zero internet & DB check", Color(0xFF38BDF8), ToolWorkflowGroup.VAULT_SYSTEM),
     ToolCatalogItem("custom_trackers", "custom_trackers", "🎯", "Custom Trackers", "Challenges & folders", Color(0xFFA855F7), ToolWorkflowGroup.SUBS_KHATA),
-    ToolCatalogItem("themes", "themes", "🎨", "Liquid Glass UI Studio", "Themes, mesh & scale", Color(0xFF00F5D4), ToolWorkflowGroup.VAULT_SYSTEM)
+    ToolCatalogItem("themes", "themes", "🎨", "Liquid Glass UI Studio", "Themes, mesh & scale", Color(0xFF00F5D4), ToolWorkflowGroup.VAULT_SYSTEM),
+    // Core More-screen destinations are included here so the hub is a complete 28-route directory.
+    ToolCatalogItem("budgets", "budgets", "📊", "Planning & Budgets", "Budgets, runway & goals", Color(0xFF00F5D4), ToolWorkflowGroup.PLANNING_DEBT),
+    ToolCatalogItem("people", "people", "👥", "People & Khata", "Smart split & balances", Color(0xFFA855F7), ToolWorkflowGroup.SUBS_KHATA),
+    ToolCatalogItem("cash_counter", "cash_counter", "💵", "3-Step Cash Counter", "Notes & coins reconcile", Color(0xFF34D399), ToolWorkflowGroup.DAILY_SPEND),
+    ToolCatalogItem("guide", "guide", "📘", "App Guide & Manual", "Quick-jump help directory", Color(0xFF38BDF8), ToolWorkflowGroup.VAULT_SYSTEM)
 )
 
 @Composable
@@ -152,7 +157,7 @@ fun MoreScreen(
                                     color = palette.textPrimary
                                 )
                                 Text(
-                                    "All 24 offline calculators, security, trackers & studio tools",
+                                    "All 28 offline calculators, security, trackers & studio tools",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.textSecondary,
                                     maxLines = 2,
@@ -166,7 +171,7 @@ fun MoreScreen(
                             modifier = Modifier.border(1.dp, palette.primary, RoundedCornerShape(14.dp))
                         ) {
                             Text(
-                                "24 Tools →",
+                                "28 Tools →",
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.primary,
