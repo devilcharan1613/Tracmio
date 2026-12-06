@@ -9,6 +9,14 @@ import org.json.JSONObject
 import java.util.Calendar
 
 object NativeLedgerCalculator {
+    // Financial totals must never wrap negative when importing extreme legacy values.
+    private fun addPaiseSaturated(total: Long, amount: Long): Long {
+        if (amount <= 0L) return total
+        return if (total > Long.MAX_VALUE - amount) Long.MAX_VALUE else total + amount
+    }
+
+    private fun sumPaiseSaturated(values: Iterable<Long>): Long =
+        values.fold(0L, ::addPaiseSaturated)
     data class SafeToSpendResult(
         val remainingToday: Double,
         val dailyAllowance: Double,
@@ -96,9 +104,9 @@ object NativeLedgerCalculator {
         nowMillis: Long = System.currentTimeMillis()
     ): EmergencyRunwayResult {
         val safeLookback = lookbackMonths.coerceIn(1, 12)
-        val liquidSavingsPaise = accounts.filter {
+        val liquidSavingsPaise = sumPaiseSaturated(accounts.asSequence().filter {
             !it.isArchived && !it.accountType.equals("Credit Card", true)
-        }.sumOf { MoneyPaise.toPaise(FinancialCalculator.balance(it, transactions).coerceAtLeast(0.0)) }
+        }.map { MoneyPaise.toPaise(FinancialCalculator.balance(it, transactions).coerceAtLeast(0.0)) }.asIterable())
         val liquidSavings = MoneyPaise.toRupees(liquidSavingsPaise)
 
         val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
@@ -144,7 +152,10 @@ object NativeLedgerCalculator {
             val monthIndex = txCal.get(Calendar.YEAR) * 12 + txCal.get(Calendar.MONTH)
             if (monthIndex < earliestMonthIndex) earliestMonthIndex = monthIndex
             distinctMonthKeys.add(monthIndex)
-            totalWindowExpensePaise += if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+            totalWindowExpensePaise = addPaiseSaturated(
+                totalWindowExpensePaise,
+                if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+            )
         }
 
         val currentMonthIndex = nowYear * 12 + nowMonth
@@ -176,9 +187,9 @@ object NativeLedgerCalculator {
 
     fun loanRemainingPaise(loan: LoanEntity, payments: List<LoanPaymentEntity>): Long {
         val principalPaise = if (loan.principalPaise > 0L) loan.principalPaise else MoneyPaise.toPaise(loan.principal)
-        val paid = payments.filter { it.loanId == loan.id }.sumOf {
+        val paid = sumPaiseSaturated(payments.asSequence().filter { it.loanId == loan.id }.map {
             if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount)
-        }
+        }.asIterable())
         return (principalPaise - paid).coerceAtLeast(0L)
     }
 
@@ -220,7 +231,7 @@ object NativeLedgerCalculator {
             }
         }.forEach { tx ->
             val txPaise = if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
-            paiseMap[tx.category] = (paiseMap[tx.category] ?: 0L) + txPaise
+            paiseMap[tx.category] = addPaiseSaturated(paiseMap[tx.category] ?: 0L, txPaise)
         }
         return paiseMap.mapValues { (_, p) -> MoneyPaise.toRupees(p) }
     }
@@ -238,8 +249,8 @@ object NativeLedgerCalculator {
             val amtPaise = if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
             for (tag in tags) {
                 val cur = map[tag] ?: Triple(0L, 0L, 0)
-                val exp = if (tx.type.equals("EXPENSE", true)) cur.first + amtPaise else cur.first
-                val inc = if (tx.type.equals("INCOME", true)) cur.second + amtPaise else cur.second
+                val exp = if (tx.type.equals("EXPENSE", true)) addPaiseSaturated(cur.first, amtPaise) else cur.first
+                val inc = if (tx.type.equals("INCOME", true)) addPaiseSaturated(cur.second, amtPaise) else cur.second
                 map[tag] = Triple(exp, inc, cur.third + 1)
             }
         }
