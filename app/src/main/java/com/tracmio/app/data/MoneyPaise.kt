@@ -9,13 +9,7 @@ object MoneyPaise {
         val paise = BigDecimal.valueOf(rupees)
             .multiply(BigDecimal(100))
             .setScale(0, RoundingMode.HALF_UP)
-        val max = BigDecimal.valueOf(Long.MAX_VALUE)
-        val min = BigDecimal.valueOf(Long.MIN_VALUE)
-        return when {
-            paise > max -> Long.MAX_VALUE
-            paise < min -> Long.MIN_VALUE
-            else -> paise.toLong()
-        }
+        return clampPaise(paise)
     }
 
     fun toRupees(paise: Long): Double {
@@ -54,7 +48,23 @@ object MoneyPaise {
 
     fun parsePaise(raw: String): Long {
         val cleaned = raw.replace(Regex("[^0-9.-]"), "").trim()
-        val num = cleaned.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
-        return toPaise(num)
+        val rupees = cleaned.toBigDecimalOrNull() ?: return 0L
+        return decimalRupeesToPaise(rupees)
     }
+
+    private fun decimalRupeesToPaise(rupees: BigDecimal): Long {
+        val roundedPaise = rupees.multiply(BigDecimal(100)).setScale(0, RoundingMode.HALF_UP)
+        return clampPaise(roundedPaise)
+    }
+
+    private fun clampPaise(paise: BigDecimal): Long {
+        return when {
+            paise > LONG_MAX_DECIMAL -> Long.MAX_VALUE
+            paise < LONG_MIN_DECIMAL -> Long.MIN_VALUE
+            else -> paise.toLong()
+        }
+    }
+
+    private val LONG_MAX_DECIMAL = BigDecimal.valueOf(Long.MAX_VALUE)
+    private val LONG_MIN_DECIMAL = BigDecimal.valueOf(Long.MIN_VALUE)
 }
