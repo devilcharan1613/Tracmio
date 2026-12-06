@@ -724,6 +724,7 @@ private fun FlowMetricIcon(isIncome: Boolean) {
     }
 }
 
+@Composable
 private fun DashboardHeroBalanceCard(
     state: NativeTracmioUiState,
     palette: ThemePalette,
