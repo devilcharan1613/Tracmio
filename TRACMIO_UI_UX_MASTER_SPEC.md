@@ -1,3 +1,7 @@
+> **Design reference archive, not a literal current-build specification.** This document preserves earlier prototype comparisons and visual requirements. The live Kotlin/Compose implementation, current theme catalog, accessibility behavior, tests, and reviewed pull-request diffs are authoritative for the current app. Statements tagged `[MISSING]`, fixed theme counts, and prototype-only details may be outdated; verify them against the current source before changing or removing functionality.
+
+---
+
 # TRACMIO COMPLETE UI/UX RESTORATION & FEATURE ARCHITECTURE MASTER SPECIFICATION
 
 **Document Version:** Phase 1 Master Audit & Architecture Specification (`1.0`)  
