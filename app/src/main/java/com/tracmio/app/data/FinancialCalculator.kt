@@ -20,7 +20,7 @@ object FinancialCalculator {
     private fun transactionAmountPaise(transaction: TransactionEntity): Long =
         transaction.amountPaise.takeIf { it != 0L } ?: MoneyPaise.toPaise(transaction.amount)
 
-    fun balance(account: AccountEntity, transactions: List<TransactionEntity>): Double {
+    fun balancePaise(account: AccountEntity, transactions: List<TransactionEntity>): Long {
         var balancePaise = if (account.balance != 0.0) {
             MoneyPaise.toPaise(account.balance)
         } else {
@@ -34,8 +34,11 @@ object FinancialCalculator {
                 "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> balancePaise = subtractPaiseSaturated(balancePaise, amountPaise)
             }
         }
-        return MoneyPaise.toRupees(balancePaise)
+        return balancePaise
     }
+
+    fun balance(account: AccountEntity, transactions: List<TransactionEntity>): Double =
+        MoneyPaise.toRupees(balancePaise(account, transactions))
 
     fun netCashFlow(income: Double, expense: Double): Double =
         MoneyPaise.toRupees(subtractPaiseSaturated(MoneyPaise.toPaise(income), MoneyPaise.toPaise(expense)))
