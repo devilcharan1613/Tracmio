@@ -37,4 +37,21 @@ class ToolsCatalogContractTest {
             assertFalse("Missing category for ${tool.id}", tool.group.label.isBlank())
         }
     }
+
+    @Test
+    fun everyCatalogRouteIsCoveredByTheNativeNavigationDispatcher() {
+        // Keep aligned with the grouped route branches in NativeTracmioApp.
+        val handledRoutes = setOf(
+            "khata", "recharge", "refunds", "wishlist", "cashback",
+            "price_per_use", "round_up", "runway", "debt_planner",
+            "warranty_vault", "reports", "subscriptions", "financial_xray",
+            "money_story", "global_search", "spending_dna", "calendar",
+            "reminders", "time_machine", "data_export", "app_lock",
+            "permissions", "custom_trackers", "themes"
+        )
+        val catalogRoutes = ALL_TOOLS_CATALOG.map { it.route }.toSet()
+
+        assertEquals("Every catalog tile must have a dispatcher destination", handledRoutes, catalogRoutes)
+    }
+
 }
