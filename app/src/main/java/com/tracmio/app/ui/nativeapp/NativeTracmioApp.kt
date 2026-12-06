@@ -238,14 +238,22 @@ fun NativeTracmioApp(
                         scaleY = appOpenScale
                         translationY = appOpenOffsetY
                     }
+                    .shadow(
+                        elevation = 14.dp,
+                        shape = RoundedCornerShape(28.dp),
+                        ambientColor = palette.primary.copy(alpha = 0.22f),
+                        spotColor = palette.secondary.copy(alpha = 0.16f)
+                    )
                     .clip(RoundedCornerShape(28.dp))
                     .border(
-                        width = 1.4.dp,
-                        brush = Brush.verticalGradient(
+                        width = 1.8.dp,
+                        brush = Brush.linearGradient(
                             listOf(
-                                palette.primary.copy(alpha = 0.85f),
-                                Color(0xFF38BDF8).copy(alpha = 0.45f),
-                                palette.primary.copy(alpha = 0.80f)
+                                Color(0xFFB8FFF2).copy(alpha = 0.92f),
+                                palette.primary.copy(alpha = 0.88f),
+                                Color(0xFF38BDF8).copy(alpha = 0.62f),
+                                palette.secondary.copy(alpha = 0.58f),
+                                palette.primary.copy(alpha = 0.82f)
                             )
                         ),
                         shape = RoundedCornerShape(28.dp)
