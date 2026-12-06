@@ -1,12 +1,12 @@
 # Tracmio
 
-**Version 16.13 (`versionCode 30`)**
+**Version 16.13 (`versionCode 31`)**
 
 **Tracmio — Finance & Expenses Tracker** is a 100% offline-first native Kotlin + Jetpack Compose personal finance, ledger, and planning application.
 
 ## 16.13 Native Kotlin Release
 
-- **Pure Native Kotlin & Jetpack Compose** (zero `WebView` or browser engines) styled with the **Aurora Teal Liquid Glass (v2.5.0)** UI system, 11 theme presets, 10 mesh wallpapers, UI scaling, and `SensorManager` liquid tilt parallax.
+- **Pure Native Kotlin & Jetpack Compose** (zero `WebView` or browser engines) styled with the **Aurora Teal Liquid Glass (v2.5.0)** UI system, the current theme catalog, 10 mesh wallpapers, UI scaling, and `SensorManager` liquid tilt parallax.
 - **Encrypted Local Storage**: All accounts, allocations, transactions, budgets, goals, loans, persons, custom trackers, and reminders live inside **Room + SQLCipher (AES-256)** and **EncryptedSharedPreferences** backed by **Android Keystore**.
 - **App Lock & Mandatory Recovery**: 4 or 6-digit PIN + Biometric (`BiometricPrompt`) unlock backed by salted SHA-256 + Keystore, verified PIN confirmation on disable, and offline Security Question / Recovery Key reset.
 - **100% Feature Suite**:
@@ -27,7 +27,7 @@
 Use JDK 17 and Android SDK Platform 35:
 
 ```bash
-gradle :app:testDebugUnitTest assembleDebug
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:compileReleaseKotlin
 ```
 
 Single APK output: `app/build/outputs/apk/debug/Tracmio-16.13.apk`
@@ -38,6 +38,6 @@ Single APK output: `app/build/outputs/apk/debug/Tracmio-16.13.apk`
 - Tagline: Finance & Expenses Tracker
 - Application ID / Namespace: `com.tracmio.app`
 - Version name: `16.13`
-- Version code: `30`
+- Version code: `31`
 - Minimum Android SDK: `26`
 - Target Android SDK: `35`
