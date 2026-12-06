@@ -204,7 +204,13 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
 
         val activeAccounts = core.accounts.filter { !it.isArchived }
         val archivedAccounts = core.accounts.filter { it.isArchived }
-        val totalBal = MoneyPaise.roundRupees(activeAccounts.sumOf { FinancialCalculator.balance(it, core.transactions) })
+        val totalBalancePaise = activeAccounts.fold(0L) { total, account ->
+            MoneyPaise.addSignedPaiseSaturated(
+                total,
+                FinancialCalculator.balancePaise(account, core.transactions)
+            )
+        }
+        val totalBal = MoneyPaise.toRupees(totalBalancePaise)
         val totalInc = MoneyPaise.toRupees(
             core.transactions.filter { it.type.equals("INCOME", true) }
                 .fold(0L) { total, tx ->
