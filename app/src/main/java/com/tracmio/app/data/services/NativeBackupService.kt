@@ -1,6 +1,7 @@
 package com.tracmio.app.data.services
 
 import android.util.Base64
+import com.tracmio.app.BuildConfig
 import com.tracmio.app.data.MoneyPaise
 import com.tracmio.app.data.NativeLedgerCalculator
 import com.tracmio.app.data.NativeTracmioUiState
@@ -17,6 +18,16 @@ object NativeBackupService {
     private const val MAX_TOTAL_ATTACHMENT_BYTES = 12 * 1024 * 1024L
     private val ALLOWED_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
 
+
+    /**
+     * Keep exported provenance aligned with the APK that created the backup.
+     * These values must come from the variant BuildConfig, not duplicated literals.
+     */
+    internal fun putBuildVersionMetadata(root: JSONObject) {
+        root.put("versionName", BuildConfig.VERSION_NAME)
+        root.put("versionCode", BuildConfig.VERSION_CODE)
+    }
+
     fun buildFullBackupJson(
         state: NativeTracmioUiState,
         settings: LiquidGlassSettings,
@@ -26,8 +37,7 @@ object NativeBackupService {
         val root = JSONObject()
         root.put("app", "Tracmio")
         root.put("backupFormatVersion", BACKUP_FORMAT_VERSION)
-        root.put("versionName", "16.13")
-        root.put("versionCode", 31)
+        putBuildVersionMetadata(root)
         root.put("exportedAtMillis", System.currentTimeMillis())
 
         val dashArr = JSONArray()
