@@ -32,6 +32,7 @@ class ToolsCatalogContractTest {
         ALL_TOOLS_CATALOG.forEach { tool ->
             assertFalse("Missing title for ${tool.id}", tool.title.isBlank())
             assertFalse("Missing subtitle for ${tool.id}", tool.subtitle.isBlank())
+            assertFalse("Missing icon glyph for ${tool.id}", tool.emoji.isBlank())
             assertTrue("Missing accent for ${tool.id}", tool.accent != androidx.compose.ui.graphics.Color.Unspecified)
             assertFalse("Missing category for ${tool.id}", tool.group.label.isBlank())
         }
