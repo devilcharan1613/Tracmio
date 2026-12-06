@@ -1,6 +1,7 @@
 package com.tracmio.app.data
 
 import com.tracmio.app.data.local.TransactionEntity
+import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -29,7 +30,8 @@ object CsvParser {
         val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
         sb.append("id,accountId,type,category,subcategory,amount,paymentMethod,upiApp,timestamp,date,note,hashtags\n")
         for (tx in transactions) {
-            val formattedAmt = "%.2f".format(Locale.US, if (tx.amount.isFinite()) tx.amount else 0.0)
+            val amountPaise = if (tx.amountPaise != 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+            val formattedAmt = BigDecimal.valueOf(amountPaise, 2).toPlainString()
             val dateStr = dateFmt.format(Date(tx.timestamp))
             sb.append(
                 listOf(
@@ -44,7 +46,10 @@ object CsvParser {
                     tx.timestamp.toString(),
                     escapeCsvCell(dateStr),
                     escapeCsvCell(tx.note),
-                    escapeCsvCell(tx.hashtags)
+                    escapeCsvCell(tx.hashtags),
+                    amountPaise.toString(),
+                    escapeCsvCell(tx.transferId.orEmpty()),
+                    tx.transferAccountId?.toString().orEmpty()
                 ).joinToString(",")
             ).append('\n')
         }
@@ -64,9 +69,12 @@ object CsvParser {
             val type = (cols.getOrNull(2) ?: "EXPENSE").uppercase()
             val category = (cols.getOrNull(3) ?: "").ifBlank { "Other" }
             val subcategory = cols.getOrNull(4) ?: ""
-            val amount = cols.getOrNull(5)?.toDoubleOrNull()
-                ?: cols.getOrNull(1)?.toDoubleOrNull()
-                ?: 0.0
+            val amountPaise = cols.getOrNull(12)?.toLongOrNull()
+                ?: MoneyPaise.parsePaise(cols.getOrNull(5).orEmpty())
+            val amount = MoneyPaise.toRupees(amountPaise)
+            val accountId = cols.getOrNull(1)?.toLongOrNull()?.takeIf { it > 0L } ?: defaultAccountId
+            val transferId = cols.getOrNull(13)?.takeIf { it.isNotBlank() }
+            val transferAccountId = cols.getOrNull(14)?.toLongOrNull()?.takeIf { it > 0L }
             val paymentMethod = (cols.getOrNull(6) ?: "").ifBlank { "Cash" }
             val upiApp = cols.getOrNull(7) ?: ""
             val timestamp = cols.getOrNull(8)?.toLongOrNull() ?: System.currentTimeMillis()
@@ -79,10 +87,12 @@ object CsvParser {
             if (amount.isFinite() && amount > 0.0) {
                 results.add(
                     TransactionEntity(
-                        accountId = defaultAccountId,
+                        accountId = accountId,
+                        transferId = transferId,
+                        transferAccountId = transferAccountId,
                         type = if (type in setOf("INCOME", "EXPENSE", "TRANSFER", "TRANSFER_IN", "TRANSFER_OUT", "BORROW", "LEND")) type else "EXPENSE",
                         amount = MoneyPaise.roundRupees(amount),
-                        amountPaise = MoneyPaise.toPaise(amount),
+                        amountPaise = amountPaise,
                         category = category,
                         subcategory = subcategory,
                         paymentMethod = paymentMethod,
