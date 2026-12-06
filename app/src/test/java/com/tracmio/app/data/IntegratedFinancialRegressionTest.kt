@@ -192,4 +192,15 @@ class IntegratedFinancialRegressionTest {
         assertEquals(60_000L, total)
         assertEquals(600.0, MoneyPaise.toRupees(total), 0.001)
     }
+    @Test
+    fun categoryTotalUsesAuthoritativePaiseAndIgnoresOtherCategories() {
+        val transactions = listOf(
+            TransactionEntity(id = 1L, accountId = 1L, type = "EXPENSE", amount = 99.99, amountPaise = 125L, category = "Food"),
+            TransactionEntity(id = 2L, accountId = 1L, type = "EXPENSE", amount = 20.00, amountPaise = 275L, category = "Food"),
+            TransactionEntity(id = 3L, accountId = 1L, type = "EXPENSE", amount = 50.00, amountPaise = 9_999L, category = "Travel"),
+            TransactionEntity(id = 4L, accountId = 1L, type = "INCOME", amount = 10.00, amountPaise = 1_000L, category = "Food")
+        )
+        assertEquals(4.0, FinancialCalculator.categoryTotal(transactions, "Food"), 0.001)
+    }
+
 }
