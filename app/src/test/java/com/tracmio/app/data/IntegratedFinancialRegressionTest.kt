@@ -163,4 +163,22 @@ class IntegratedFinancialRegressionTest {
         assertTrue(result.totalInterestPaid.isFinite())
         assertTrue(result.orderOfPayoff.isEmpty())
     }
+
+    @Test
+    fun csvImportDoesNotCreateDetachedTransferWhenCounterpartAccountIsMissing() {
+        val tx = TransactionEntity(
+            id = 43L,
+            accountId = 12L,
+            transferAccountId = 18L,
+            transferId = "transfer-safe",
+            type = "TRANSFER_OUT",
+            amount = 25.0,
+            amountPaise = 2_500L,
+            category = "Transfer",
+            timestamp = 1_700_000_000_000L
+        )
+        val csv = CsvParser.exportTransactionsToCsv(listOf(tx))
+        assertEquals(1, CsvParser.parseCsvTransactions(csv, 99L, setOf(12L, 18L)).size)
+        assertTrue(CsvParser.parseCsvTransactions(csv, 99L, setOf(12L)).isEmpty())
+    }
 }
