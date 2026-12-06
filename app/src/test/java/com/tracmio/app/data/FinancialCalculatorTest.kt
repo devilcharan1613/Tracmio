@@ -74,6 +74,34 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun emergencyRunwayPaiseAggregatesSaturateInsteadOfWrappingNegative() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.DECEMBER, 5, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val accounts = listOf(
+            AccountEntity(id = 1L, name = "Bank A", accountType = "Bank", balancePaise = Long.MAX_VALUE),
+            AccountEntity(id = 2L, name = "Bank B", accountType = "Bank", balancePaise = Long.MAX_VALUE)
+        )
+        val transactions = listOf(
+            TransactionEntity(id = 1L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = Long.MAX_VALUE, category = "Food", timestamp = now),
+            TransactionEntity(id = 2L, accountId = 1L, type = "EXPENSE", amount = 1.0, amountPaise = 1L, category = "Food", timestamp = now)
+        )
+
+        val result = NativeLedgerCalculator.computeEmergencyRunway(
+            accounts = accounts,
+            transactions = transactions,
+            lookbackMonths = 1,
+            nowMillis = now
+        )
+
+        assertEquals(MoneyPaise.toRupees(Long.MAX_VALUE), result.liquidSavings, 0.0)
+        assertEquals(MoneyPaise.toRupees(Long.MAX_VALUE), result.averageMonthlyExpense, 0.0)
+        assertTrue(result.liquidSavings.isFinite() && result.liquidSavings > 0.0)
+        assertTrue(result.averageMonthlyExpense.isFinite() && result.averageMonthlyExpense > 0.0)
+    }
+
+    @Test
     fun safeToSpendAndRunwayReflectLiveBalances() {
         val accounts = listOf(AccountEntity(id = 1L, name = "Savings", accountType = "Bank", balancePaise = 1_000_000L))
         val txs = listOf(
