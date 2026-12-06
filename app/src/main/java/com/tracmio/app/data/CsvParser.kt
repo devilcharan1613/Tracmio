@@ -56,7 +56,11 @@ object CsvParser {
         return sb.toString()
     }
 
-    fun parseCsvTransactions(csvText: String, defaultAccountId: Long = 1L): List<TransactionEntity> {
+    fun parseCsvTransactions(
+        csvText: String,
+        defaultAccountId: Long = 1L,
+        validAccountIds: Set<Long>? = null
+    ): List<TransactionEntity> {
         val lines = csvText.lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (lines.size <= 1) return emptyList()
         val header = parseCsvRow(lines.first()).map { it.lowercase() }
@@ -72,9 +76,21 @@ object CsvParser {
             val amountPaise = cols.getOrNull(12)?.toLongOrNull()
                 ?: MoneyPaise.parsePaise(cols.getOrNull(5).orEmpty())
             val amount = MoneyPaise.toRupees(amountPaise)
-            val accountId = cols.getOrNull(1)?.toLongOrNull()?.takeIf { it > 0L } ?: defaultAccountId
+            val csvAccountId = cols.getOrNull(1)?.toLongOrNull()?.takeIf { it > 0L }
             val transferId = cols.getOrNull(13)?.takeIf { it.isNotBlank() }
-            val transferAccountId = cols.getOrNull(14)?.toLongOrNull()?.takeIf { it > 0L }
+            val csvTransferAccountId = cols.getOrNull(14)?.toLongOrNull()?.takeIf { it > 0L }
+            val accountId = csvAccountId?.takeIf { validAccountIds == null || it in validAccountIds }
+                ?: defaultAccountId
+            val transferAccountId = csvTransferAccountId?.takeIf {
+                validAccountIds == null || it in validAccountIds
+            }
+            val isPairedTransfer = !transferId.isNullOrBlank() ||
+                type.equals("TRANSFER_OUT", true) || type.equals("TRANSFER_IN", true)
+            // A transfer is a two-account operation. Never import a detached leg or
+            // point it at the fallback account when the original counterpart is absent.
+            if (validAccountIds != null && isPairedTransfer &&
+                (csvAccountId !in validAccountIds || transferAccountId == null)
+            ) continue
             val paymentMethod = (cols.getOrNull(6) ?: "").ifBlank { "Cash" }
             val upiApp = cols.getOrNull(7) ?: ""
             val timestamp = cols.getOrNull(8)?.toLongOrNull() ?: System.currentTimeMillis()
