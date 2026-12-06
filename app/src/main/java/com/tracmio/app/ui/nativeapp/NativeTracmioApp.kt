@@ -62,6 +62,35 @@ import com.tracmio.app.data.local.TransactionEntity
 import com.tracmio.app.data.security.TracmioSecurityEngine
 import java.util.Calendar
 
+/**
+ * Route groups below are shared by the native dispatcher and catalogue contract tests.
+ * Keeping these sets next to the dispatcher makes a newly advertised tool fail tests
+ * until its destination is explicitly assigned to a screen.
+ */
+internal val PLANNING_AND_PEOPLE_TOOL_ROUTES = setOf(
+    "people", "khata", "planning", "budgets", "runway", "goals",
+    "wishlist", "cashback", "price_per_use", "round_up", "loans", "debt_planner"
+)
+internal val REPORTS_AND_INTELLIGENCE_TOOL_ROUTES =
+    setOf("reports", "financial_xray", "money_story", "spending_dna", "calendar")
+internal val TRACKERS_TOOL_ROUTES = setOf("custom_trackers", "time_machine")
+internal val SUBSCRIPTIONS_TOOL_ROUTES = setOf("subscriptions", "recharge", "academic")
+internal val REMINDERS_TOOL_ROUTES = setOf("reminders", "warranty_vault")
+
+internal val TOOL_HUB_DIRECT_DESTINATION_ROUTES = setOf(
+    "guide", "cash_counter", "refunds", "global_search", "data_export",
+    "permissions", "app_lock", "themes"
+)
+
+internal val TOOL_HUB_DISPATCHED_ROUTES: Set<String> =
+    PLANNING_AND_PEOPLE_TOOL_ROUTES +
+        REPORTS_AND_INTELLIGENCE_TOOL_ROUTES +
+        TRACKERS_TOOL_ROUTES +
+        SUBSCRIPTIONS_TOOL_ROUTES +
+        REMINDERS_TOOL_ROUTES +
+        TOOL_HUB_DIRECT_DESTINATION_ROUTES
+
+
 @Composable
 fun NativeTracmioApp(
     viewModel: NativeTracmioViewModel,
@@ -399,10 +428,7 @@ fun NativeTracmioApp(
                                 onBack = { navigateBack() }
                             )
                             // Planning, People, Khata, Wishlist, Cashback, PPU, Round-Up, Runway, Debt Planner
-                            "people", "khata",
-                            "planning", "budgets", "runway",
-                            "goals", "wishlist", "cashback", "price_per_use", "round_up",
-                            "loans", "debt_planner" -> PlanningAndPeopleScreens(
+                            in PLANNING_AND_PEOPLE_TOOL_ROUTES -> PlanningAndPeopleScreens(
                                 subRoute = route,
                                 state = state,
                                 settings = settings,
@@ -413,7 +439,7 @@ fun NativeTracmioApp(
                                 onSelectSubRoute = { replaceSubRoute(it) }
                             )
                             // Reports & Intelligence
-                            "reports", "financial_xray", "money_story", "spending_dna", "calendar" -> ReportsAndIntelligenceScreens(
+                            in REPORTS_AND_INTELLIGENCE_TOOL_ROUTES -> ReportsAndIntelligenceScreens(
                                 subRoute = route,
                                 state = state,
                                 settings = settings,
@@ -428,7 +454,7 @@ fun NativeTracmioApp(
                                 }
                             )
                             // Trackers & Time Machine
-                            "custom_trackers", "time_machine" -> TrackersAndTimeMachineScreens(
+                            in TRACKERS_TOOL_ROUTES -> TrackersAndTimeMachineScreens(
                                 subRoute = route,
                                 state = state,
                                 settings = settings,
