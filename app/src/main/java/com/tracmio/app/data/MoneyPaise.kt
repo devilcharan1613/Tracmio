@@ -6,10 +6,16 @@ import java.math.RoundingMode
 object MoneyPaise {
     fun toPaise(rupees: Double): Long {
         if (!rupees.isFinite()) return 0L
-        return BigDecimal.valueOf(rupees)
+        val paise = BigDecimal.valueOf(rupees)
             .multiply(BigDecimal(100))
             .setScale(0, RoundingMode.HALF_UP)
-            .toLong()
+        val max = BigDecimal.valueOf(Long.MAX_VALUE)
+        val min = BigDecimal.valueOf(Long.MIN_VALUE)
+        return when {
+            paise > max -> Long.MAX_VALUE
+            paise < min -> Long.MIN_VALUE
+            else -> paise.toLong()
+        }
     }
 
     fun toRupees(paise: Long): Double {
