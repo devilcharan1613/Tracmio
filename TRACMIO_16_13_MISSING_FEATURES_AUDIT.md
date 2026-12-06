@@ -1,5 +1,10 @@
 # TRACMIO 16.13 – MISSING FEATURES AUDIT & UI RESTORATION REPORT
 
+
+> **Historical audit snapshot (not the current implementation checklist).** This report contains findings from an earlier source revision. Some items have since been implemented or superseded. Verify every item against the current Kotlin source, tests, and open pull requests before treating it as a defect or implementation request. Current integration candidate: `chatgpt/integrated-release-candidate` (commit `9be213b5fbfbef02fa1c6c4865d3686f7e5ea26c`); the final-polish branch is based on that candidate. Do not use this document as authority to delete, recreate, or migrate user data.
+
+---
+
 **Audit Scope:** Full repository inspection (`app/src/main/java/com/tracmio/app/`, `app/src/test/`, `AndroidManifest.xml`, `app/build.gradle.kts`) compared against Tracmio 2.5 (`public/assets/aistudio/Tracmio___Personal_Finance___Budget_Tracker___v1.00__6__2d08f923.html`, `Tracmio_Complete_App_v16.13.html`, `TRACMIO_UI_UX_MASTER_SPEC.md`, `TRACMIO_EMD_PRD_v16.13.md`).  
 **Target Build:** `com.tracmio.app` · `versionCode = 31` · `versionName = "16.13"` · Room v10 (SQLCipher + Android Keystore) · Zero network permissions.
 
