@@ -102,13 +102,13 @@ object NativeIntelligenceCalculators {
                 else MoneyPaise.toPaise(budget.monthlyLimit)
             }
         val totalBudget = MoneyPaise.toRupees(totalBudgetPaise)
-            .let { if (it <= 0.0) 15000.0 else it }
         val txCal = Calendar.getInstance()
         val spentSoFar = transactions.filter { tx ->
             if (!tx.type.equals("EXPENSE", true)) return@filter false
             txCal.timeInMillis = tx.timestamp
             txCal.get(Calendar.YEAR) == curYear && txCal.get(Calendar.MONTH) == curMonth
-        }.sumOf { it.amount }
+        }.sumOf { if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount) }
+            .let(MoneyPaise::toRupees)
 
         val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
         val currentDay = cal.get(Calendar.DAY_OF_MONTH)
