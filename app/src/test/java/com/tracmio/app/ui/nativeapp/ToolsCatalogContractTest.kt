@@ -12,11 +12,8 @@ import org.junit.Test
  */
 class ToolsCatalogContractTest {
     @Test
-    fun catalogueHasAtLeastTheExpectedCoreToolCount() {
-        assertTrue(
-            "The Tools Hub should retain its 24-tool core catalogue",
-            ALL_TOOLS_CATALOG.size >= 24
-        )
+    fun catalogueRetainsExactlyTheCurrentCoreToolCount() {
+        assertEquals("The current Tools Hub core catalogue contains 24 tools", 24, ALL_TOOLS_CATALOG.size)
     }
 
     @Test
