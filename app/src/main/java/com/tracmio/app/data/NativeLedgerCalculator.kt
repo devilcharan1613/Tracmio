@@ -62,7 +62,7 @@ object NativeLedgerCalculator {
         var unallocatedTotalPaise = 0L
         for (acc in accounts) {
             if (acc.isArchived || acc.accountType.equals("Credit Card", true)) continue
-            val balPaise = MoneyPaise.toPaise(FinancialCalculator.balance(acc, transactions).coerceAtLeast(0.0))
+            val balPaise = FinancialCalculator.balancePaise(acc, transactions).coerceAtLeast(0L)
             val allocatedPaise = sumPaiseSaturated(
                 parseAllocations(acc.allocationsJson).map { MoneyPaise.toPaise(it.allocatedAmount) }
             )
@@ -122,7 +122,7 @@ object NativeLedgerCalculator {
         val safeLookback = lookbackMonths.coerceIn(1, 12)
         val liquidSavingsPaise = sumPaiseSaturated(accounts.asSequence().filter {
             !it.isArchived && !it.accountType.equals("Credit Card", true)
-        }.map { MoneyPaise.toPaise(FinancialCalculator.balance(it, transactions).coerceAtLeast(0.0)) }.asIterable())
+        }.map { FinancialCalculator.balancePaise(it, transactions).coerceAtLeast(0L) }.asIterable())
         val liquidSavings = MoneyPaise.toRupees(liquidSavingsPaise)
 
         val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
