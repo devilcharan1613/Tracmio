@@ -65,7 +65,9 @@ object FinancialCalculator {
             it.type.equals("EXPENSE", ignoreCase = true) &&
                 it.category.equals(category, ignoreCase = true) &&
                 it.timestamp in startMillis..endMillis
-        }.fold(0L) { total, amount -> addPaiseSaturated(total, amount) }
+        }.fold(0L) { total, transaction ->
+            addPaiseSaturated(total, transactionAmountPaise(transaction))
+        }
         return MoneyPaise.toRupees(totalPaise)
     }
 
