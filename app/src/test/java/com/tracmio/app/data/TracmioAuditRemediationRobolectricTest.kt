@@ -45,7 +45,6 @@ class TracmioAuditRemediationRobolectricTest {
         assertTrue(keystoreFail is VaultOpenResult.Failure)
         assertTrue((keystoreFail as VaultOpenResult.Failure).title.contains("Android Keystore"))
 
-        // Legacy passphrase non-destructive copy: legacy key stays until DB open succeeds
         val legacyPrefs = context.getSharedPreferences("tracmio_db_key_store", Context.MODE_PRIVATE)
         val securePrefs = context.getSharedPreferences("test_secure_db_key", Context.MODE_PRIVATE)
         legacyPrefs.edit().clear().commit()
@@ -67,7 +66,6 @@ class TracmioAuditRemediationRobolectricTest {
         val dbFile = File(context.cacheDir, "migration_v1_v10_test_${System.currentTimeMillis()}.db")
         if (dbFile.exists()) dbFile.delete()
 
-        // Create minimal v1 schema with existing user data
         SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { sqlite ->
             sqlite.execSQL("CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, balance REAL NOT NULL DEFAULT 0.0)")
             sqlite.execSQL("INSERT INTO accounts (name, balance) VALUES ('Legacy Salary Bank', 25000.0)")
@@ -141,7 +139,6 @@ class TracmioAuditRemediationRobolectricTest {
                 TransactionEntity(stableUid = "uid-dup-1", accountId = accId, type = "EXPENSE", amount = 100.0, amountPaise = 10_000L, category = "Food & Chai")
             )
 
-            // Inject real corruption: orphan tx + duplicate stableUid + negative amount
             val sqlite = db.openHelper.writableDatabase
             sqlite.execSQL(
                 "INSERT INTO transactions (stableUid, accountId, type, amount, amountPaise, category, note, hashtags, timestamp, subcategory, paymentMethod, upiApp, warrantyDate, attachmentUri, allocationId) " +
@@ -189,25 +186,21 @@ class TracmioAuditRemediationRobolectricTest {
         assertEquals("", mgr.getState().recoveryKey)
         assertEquals("", mgr.getState().securityAnswerHash)
 
-        // 5 failed attempts trigger 30s lockout
         repeat(5) { assertFalse(mgr.verifyPin("0000")) }
         assertTrue(mgr.getRemainingLockoutSeconds() > 0)
-        assertFalse(mgr.verifyPin("2580")) // locked out even for correct PIN!
+        assertFalse(mgr.verifyPin("2580"))
 
-        // After 31s cooldown passes, correct PIN unlocks and resets counter
         nowMs += 31_000L
         assertEquals(0, mgr.getRemainingLockoutSeconds())
         assertTrue(mgr.verifyPin("2580"))
         assertEquals(0, mgr.getFailedAttempts())
 
-        // Lockout resets cleanly on biometric success
         repeat(5) { assertFalse(mgr.verifyPin("1111")) }
         assertTrue(mgr.getRemainingLockoutSeconds() > 0)
         mgr.resetLockoutOnBiometricSuccess()
         assertEquals(0, mgr.getRemainingLockoutSeconds())
         assertTrue(mgr.verifyPin("2580"))
 
-        // Legacy SHA-256 hash is accepted once and transparently upgraded to PBKDF2
         val legacySha = MessageDigest.getInstance("SHA-256")
             .digest("tracmio_pin_salt:4321".toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
@@ -216,7 +209,6 @@ class TracmioAuditRemediationRobolectricTest {
         val upgradedHash = prefs.getString("pin_hash", "") ?: ""
         assertTrue(upgradedHash.startsWith("pbkdf2_sha256$"))
 
-        // Fail-closed when Keystore cannot open
         val brokenMgr = AppLockManager(
             context = context,
             securePrefsProvider = { throw SecurityException("Keystore unavailable") }
@@ -346,10 +338,11 @@ class TracmioAuditRemediationRobolectricTest {
     }
 
     @Test
-    fun all24ToolsCatalogAndThemeSafeBorderStylesAreComplete() {
+    fun all28ToolsCatalogAndThemeSafeBorderStylesAreComplete() {
         val catalog = com.tracmio.app.ui.nativeapp.ALL_TOOLS_CATALOG
-        assertEquals(24, catalog.size)
-        assertEquals(24, catalog.map { it.id }.distinct().size)
+        assertEquals(28, catalog.size)
+        assertEquals(28, catalog.map { it.id }.distinct().size)
+        assertEquals(28, catalog.map { it.route }.distinct().size)
         assertTrue(catalog.all { it.route.isNotBlank() && it.title.isNotBlank() && it.subtitle.isNotBlank() })
 
         val themes = com.tracmio.app.ui.nativeapp.ThemePresets.ALL_THEMES
