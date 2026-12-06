@@ -28,7 +28,7 @@ object CsvParser {
     fun exportTransactionsToCsv(transactions: List<TransactionEntity>): String {
         val sb = StringBuilder()
         val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
-        sb.append("id,accountId,type,category,subcategory,amount,paymentMethod,upiApp,timestamp,date,note,hashtags\n")
+        sb.append("id,accountId,type,category,subcategory,amount,paymentMethod,upiApp,timestamp,date,note,hashtags,amountPaise,transferId,transferAccountId\n")
         for (tx in transactions) {
             val amountPaise = if (tx.amountPaise != 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
             val formattedAmt = BigDecimal.valueOf(amountPaise, 2).toPlainString()
