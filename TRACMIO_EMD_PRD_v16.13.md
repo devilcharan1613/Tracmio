@@ -10,10 +10,10 @@
 - **App Name**: `Tracmio`
 - **Tagline**: Finance & Expenses Tracker
 - **Application ID & Namespace**: `com.tracmio.app`
-- **Version**: `versionName = "16.13"`, `versionCode = 30`
+- **Version**: `versionName = "16.13"`, `versionCode = 31`
 - **SDK Targets**: `minSdk = 26` (Android 8.0), `targetSdk = 35` (Android 15), `compileSdk = 35`, Java/Kotlin JVM Target `17`
 - **Core Architecture**: 100% Offline-First, Pure Native Kotlin + Jetpack Compose (`Zero WebView`, `Zero Network Permissions`).
-- **Visual Design Identity**: **Aurora Teal Liquid Glass (v2.5.0)** — Apple-inspired translucent frosted cards, specular glass borders, 3D glass icon badges, 11 theme presets, 10 procedural 3D mesh wallpapers, custom image wallpaper support, `+1 / -1` UI scaling (`0.85x` to `1.15x`), and real-time `SensorManager` phone-tilt parallax.
+- **Visual Design Identity**: **Aurora Teal Liquid Glass (v2.5.0)** — Apple-inspired translucent frosted cards, specular glass borders, 3D glass icon badges, current theme catalog, 10 procedural 3D mesh wallpapers, custom image wallpaper support, `+1 / -1` UI scaling (`0.85x` to `1.15x`), and real-time `SensorManager` phone-tilt parallax.
 
 ### 1.1 Non-Negotiable Privacy & Security Guarantees
 1. **Zero Network Access**: `AndroidManifest.xml` MUST NOT declare `android.permission.INTERNET` or `android.permission.ACCESS_NETWORK_STATE`.
