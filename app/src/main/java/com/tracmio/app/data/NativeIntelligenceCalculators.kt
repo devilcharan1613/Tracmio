@@ -11,7 +11,8 @@ object NativeIntelligenceCalculators {
         val remainingDays: Int,
         val dailySafeLimit: Double,
         val safePerDay: Double = dailySafeLimit,
-        val isOnTrack: Boolean
+        val isOnTrack: Boolean,
+        val hasBudget: Boolean = false
     )
 
     data class Breakdown503020(
@@ -130,7 +131,8 @@ object NativeIntelligenceCalculators {
             remainingDays = remainingDays,
             dailySafeLimit = dailySafeLimit,
             safePerDay = dailySafeLimit,
-            isOnTrack = spentSoFar <= (totalBudget * (currentDay.toDouble() / daysInMonth.toDouble()))
+            isOnTrack = totalBudget > 0.0 && spentSoFar <= (totalBudget * (currentDay.toDouble() / daysInMonth.toDouble())),
+            hasBudget = totalBudget > 0.0
         )
     }
 
