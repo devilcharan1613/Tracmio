@@ -17,6 +17,12 @@ object MoneyPaise {
         return if (total > Long.MAX_VALUE - amount) Long.MAX_VALUE else total + amount
     }
 
+    fun addSignedPaiseSaturated(total: Long, delta: Long): Long {
+        if (delta > 0L && total > Long.MAX_VALUE - delta) return Long.MAX_VALUE
+        if (delta < 0L && total < Long.MIN_VALUE - delta) return Long.MIN_VALUE
+        return total + delta
+    }
+
     fun toRupees(paise: Long): Double {
         return BigDecimal.valueOf(paise)
             .divide(BigDecimal(100), 2, RoundingMode.HALF_UP)
