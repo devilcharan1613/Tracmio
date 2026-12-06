@@ -11,6 +11,12 @@ object FinancialCalculator {
         return total + delta
     }
 
+    private fun subtractPaiseSaturated(total: Long, amount: Long): Long {
+        if (amount > 0L && total < Long.MIN_VALUE + amount) return Long.MIN_VALUE
+        if (amount < 0L && total > Long.MAX_VALUE + amount) return Long.MAX_VALUE
+        return total - amount
+    }
+
     private fun transactionAmountPaise(transaction: TransactionEntity): Long =
         transaction.amountPaise.takeIf { it != 0L } ?: MoneyPaise.toPaise(transaction.amount)
 
@@ -25,14 +31,14 @@ object FinancialCalculator {
             val amountPaise = transactionAmountPaise(tx)
             when (tx.type.uppercase()) {
                 "INCOME", "TRANSFER_IN", "BORROW" -> balancePaise = addPaiseSaturated(balancePaise, amountPaise)
-                "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> balancePaise = addPaiseSaturated(balancePaise, -amountPaise)
+                "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> balancePaise = subtractPaiseSaturated(balancePaise, amountPaise)
             }
         }
         return MoneyPaise.toRupees(balancePaise)
     }
 
     fun netCashFlow(income: Double, expense: Double): Double =
-        MoneyPaise.toRupees(MoneyPaise.toPaise(income) - MoneyPaise.toPaise(expense))
+        MoneyPaise.toRupees(subtractPaiseSaturated(MoneyPaise.toPaise(income), MoneyPaise.toPaise(expense)))
 
     fun netCashFlow(transactions: List<TransactionEntity>): Double {
         var netPaise = 0L
@@ -40,7 +46,7 @@ object FinancialCalculator {
             val amountPaise = transactionAmountPaise(tx)
             when (tx.type.uppercase()) {
                 "INCOME", "TRANSFER_IN", "BORROW" -> netPaise = addPaiseSaturated(netPaise, amountPaise)
-                "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> netPaise = addPaiseSaturated(netPaise, -amountPaise)
+                "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> netPaise = subtractPaiseSaturated(netPaise, amountPaise)
             }
         }
         return MoneyPaise.toRupees(netPaise)
