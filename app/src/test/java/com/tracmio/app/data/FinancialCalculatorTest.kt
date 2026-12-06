@@ -232,4 +232,15 @@ class FinancialCalculatorTest {
         val afterRevert = NativeLedgerCalculator.adjustAllocationsForTransaction(afterSpend, "a1", "INCOME", 450.0)
         assertEquals(2000.0, NativeLedgerCalculator.parseAllocations(afterRevert.allocationsJson).first().allocatedAmount, 0.01)
     }
+    @Test
+    fun rupeeToPaiseConversionSaturatesAtLongBoundsInsteadOfWrapping() {
+        assertEquals(Long.MAX_VALUE, MoneyPaise.toPaise(Double.MAX_VALUE))
+        assertEquals(Long.MIN_VALUE, MoneyPaise.toPaise(-Double.MAX_VALUE))
+        assertEquals(Long.MAX_VALUE, MoneyPaise.toPaise(Long.MAX_VALUE.toDouble() / 100.0))
+        assertEquals(Long.MIN_VALUE, MoneyPaise.toPaise(Long.MIN_VALUE.toDouble() / 100.0))
+        assertEquals(12_345L, MoneyPaise.toPaise(123.45))
+        assertEquals(0L, MoneyPaise.toPaise(Double.NaN))
+        assertEquals(0L, MoneyPaise.toPaise(Double.POSITIVE_INFINITY))
+    }
+
 }
