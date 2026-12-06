@@ -684,6 +684,47 @@ fun DashboardScreen(
 }
 
 @Composable
+private fun FlowMetricIcon(isIncome: Boolean) {
+    val accent = if (isIncome) Color(0xFF10D89A) else Color(0xFFFF786F)
+    val deep = if (isIncome) Color(0xFF047857) else Color(0xFFB91C1C)
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .shadow(8.dp, RoundedCornerShape(13.dp), ambientColor = accent.copy(alpha = 0.35f))
+            .clip(RoundedCornerShape(13.dp))
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.95f), deep)))
+            .border(1.3.dp, Color.White.copy(alpha = 0.72f), RoundedCornerShape(13.dp))
+            .testTag(if (isIncome) "dashboard_income_icon" else "dashboard_expense_icon"),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = if (isIncome) Icons.Default.AccountBalanceWallet else Icons.Default.Payments,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.96f),
+            modifier = Modifier.size(24.dp)
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = 4.dp, y = 4.dp)
+                .size(20.dp)
+                .shadow(3.dp, CircleShape)
+                .clip(CircleShape)
+                .background(Brush.verticalGradient(listOf(Color(0xFFF0FDFA), Color(0xFFD1FAE5))))
+                .border(1.dp, accent, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (isIncome) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
+                contentDescription = if (isIncome) "Income" else "Expense",
+                tint = deep,
+                modifier = Modifier.size(13.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun DashboardHeroBalanceCard(
     state: NativeTracmioUiState,
     palette: ThemePalette,
@@ -784,21 +825,7 @@ private fun DashboardHeroBalanceCard(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(Brush.verticalGradient(listOf(Color(0xFF34D399), Color(0xFF059669))))
-                                .border(1.6.dp, Color(0xFFA7F3D0), CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ArrowDownward,
-                                contentDescription = "Income",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        FlowMetricIcon(isIncome = true)
                         AnimatedCurrencyText(
                             targetValue = state.totalIncome,
                             currencySymbol = curr,
@@ -846,21 +873,7 @@ private fun DashboardHeroBalanceCard(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(Brush.verticalGradient(listOf(Color(0xFFF87171), Color(0xFFDC2626))))
-                                .border(1.6.dp, Color(0xFFFECDD3), CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ArrowUpward,
-                                contentDescription = "Expense",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        FlowMetricIcon(isIncome = false)
                         AnimatedCurrencyText(
                             targetValue = state.totalExpense,
                             currencySymbol = curr,
