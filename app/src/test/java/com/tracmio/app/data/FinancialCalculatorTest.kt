@@ -233,6 +233,15 @@ class FinancialCalculatorTest {
         assertEquals(2000.0, NativeLedgerCalculator.parseAllocations(afterRevert.allocationsJson).first().allocatedAmount, 0.01)
     }
     @Test
+    fun parsePaisePreservesExactDecimalPrecisionBeyondDoubleIntegerRange() {
+        assertEquals(9_007_199_254_740_993L, MoneyPaise.parsePaise("₹90,071,992,547,409.93"))
+        assertEquals(Long.MAX_VALUE, MoneyPaise.parsePaise("92233720368547758.08"))
+        assertEquals(Long.MIN_VALUE, MoneyPaise.parsePaise("-92233720368547758.08"))
+        assertEquals(12_346L, MoneyPaise.parsePaise("₹123.455"))
+        assertEquals(0L, MoneyPaise.parsePaise("not a number"))
+    }
+
+    @Test
     fun rupeeToPaiseConversionSaturatesAtLongBoundsInsteadOfWrapping() {
         assertEquals(Long.MAX_VALUE, MoneyPaise.toPaise(Double.MAX_VALUE))
         assertEquals(Long.MIN_VALUE, MoneyPaise.toPaise(-Double.MAX_VALUE))

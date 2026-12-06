@@ -6,14 +6,7 @@ import java.math.RoundingMode
 object MoneyPaise {
     fun toPaise(rupees: Double): Long {
         if (!rupees.isFinite()) return 0L
-        val roundedPaise = BigDecimal.valueOf(rupees)
-            .multiply(BigDecimal(100))
-            .setScale(0, RoundingMode.HALF_UP)
-        return when {
-            roundedPaise > LONG_MAX_DECIMAL -> Long.MAX_VALUE
-            roundedPaise < LONG_MIN_DECIMAL -> Long.MIN_VALUE
-            else -> roundedPaise.toLong()
-        }
+        return decimalRupeesToPaise(BigDecimal.valueOf(rupees))
     }
 
     fun toRupees(paise: Long): Double {
@@ -52,8 +45,17 @@ object MoneyPaise {
 
     fun parsePaise(raw: String): Long {
         val cleaned = raw.replace(Regex("[^0-9.-]"), "").trim()
-        val num = cleaned.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
-        return toPaise(num)
+        val rupees = cleaned.toBigDecimalOrNull() ?: return 0L
+        return decimalRupeesToPaise(rupees)
+    }
+
+    private fun decimalRupeesToPaise(rupees: BigDecimal): Long {
+        val roundedPaise = rupees.multiply(BigDecimal(100)).setScale(0, RoundingMode.HALF_UP)
+        return when {
+            roundedPaise > LONG_MAX_DECIMAL -> Long.MAX_VALUE
+            roundedPaise < LONG_MIN_DECIMAL -> Long.MIN_VALUE
+            else -> roundedPaise.toLong()
+        }
     }
 
     private val LONG_MAX_DECIMAL = BigDecimal.valueOf(Long.MAX_VALUE)
