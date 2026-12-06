@@ -95,11 +95,17 @@ object NativeIntelligenceCalculators {
         val currentMonthKey = "%04d-%02d".format(curYear, curMonth + 1)
         // Budgets are month-scoped. Blank legacy keys and other months must not
         // inflate the current month's allowance.
+        fun addPaiseSaturated(total: Long, amount: Long): Long {
+            if (amount <= 0L) return total
+            return if (total > Long.MAX_VALUE - amount) Long.MAX_VALUE else total + amount
+        }
         val totalBudgetPaise = budgets.asSequence()
             .filter { it.month == currentMonthKey }
-            .sumOf { budget ->
-                if (budget.limitPaise > 0L) budget.limitPaise
-                else MoneyPaise.toPaise(budget.monthlyLimit)
+            .fold(0L) { total, budget ->
+                addPaiseSaturated(
+                    total,
+                    if (budget.limitPaise > 0L) budget.limitPaise else MoneyPaise.toPaise(budget.monthlyLimit)
+                )
             }
         val totalBudget = MoneyPaise.toRupees(totalBudgetPaise)
         val txCal = Calendar.getInstance()
@@ -107,8 +113,9 @@ object NativeIntelligenceCalculators {
             if (!tx.type.equals("EXPENSE", true)) return@filter false
             txCal.timeInMillis = tx.timestamp
             txCal.get(Calendar.YEAR) == curYear && txCal.get(Calendar.MONTH) == curMonth
-        }.sumOf { if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount) }
-            .let(MoneyPaise::toRupees)
+        }.fold(0L) { total, tx ->
+            addPaiseSaturated(total, if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount))
+        }.let(MoneyPaise::toRupees)
 
         val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
         val currentDay = cal.get(Calendar.DAY_OF_MONTH)
