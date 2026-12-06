@@ -364,6 +364,19 @@ class FinanceRepository(private val db: TracmioDatabase) {
         }
     }
 
+    private fun hasBackupDataSection(obj: JSONObject): Boolean {
+        // Presence of a recognised data array is required. Metadata-only and attachments-only
+        // payloads are not restorable backups. Empty arrays remain valid for intentionally empty ledgers.
+        val dataSections = listOf(
+            "accounts", "transactions", "budgets", "goals", "goalContributions",
+            "loans", "loanPayments", "persons", "categories", "customTrackers",
+            "trackerFolders", "trackerEntries", "subscriptions", "academicEvents",
+            "reminders", "khataEntries", "wishlistCooldowns", "cashbackRewards",
+            "pricePerUseItems"
+        )
+        return dataSections.any { obj.optJSONArray(it) != null }
+    }
+
     suspend fun inspectBackupPayload(jsonText: String): BackupPreviewReport {
         val obj = JSONObject(jsonText)
         val formatVersion = obj.optInt("backupFormatVersion", 1)
@@ -377,14 +390,8 @@ class FinanceRepository(private val db: TracmioDatabase) {
         val trackersArr = obj.optJSONArray("customTrackers")
         val attachmentsArr = obj.optJSONArray("attachments")
 
-        val hasAnyKnownSection = appName.isNotBlank() ||
-            accountsArr != null ||
-            txArr != null ||
-            budgetsArr != null ||
-            goalsArr != null ||
-            loansArr != null ||
-            trackersArr != null
-        require(hasAnyKnownSection) { "File is not a valid Tracmio JSON backup." }
+        val hasAnyKnownSection = hasBackupDataSection(obj)
+        require(hasAnyKnownSection) { "File is not a valid Tracmio JSON backup: no ledger data sections found." }
 
         val existingUids = financeDao.getAllTransactionStableUids().toSet()
         var duplicateTx = 0
@@ -426,14 +433,11 @@ class FinanceRepository(private val db: TracmioDatabase) {
         appFilesDir: File? = null
     ): RestoreReport {
         val obj = JSONObject(jsonText)
-        val hasAnySection = obj.optString("app", "").isNotBlank() ||
-            obj.optJSONArray("accounts") != null ||
-            obj.optJSONArray("transactions") != null ||
-            obj.optJSONArray("budgets") != null ||
-            obj.optJSONArray("goals") != null ||
-            obj.optJSONArray("loans") != null ||
-            obj.optJSONArray("customTrackers") != null
-        require(hasAnySection) { "Invalid backup structure: missing Tracmio ledger arrays." }
+        // Validate actual ledger sections before opening the destructive CLEAN_REPLACE transaction.
+        // App metadata alone is not a backup and must never be allowed to clear a user's database.
+        require(hasBackupDataSection(obj)) {
+            "Invalid backup structure: no ledger data sections found."
+        }
 
         return db.withTransaction {
             if (mode == BackupRestoreMode.CLEAN_REPLACE) {
