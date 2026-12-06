@@ -5,30 +5,45 @@ import com.tracmio.app.data.local.TransactionEntity
 import kotlin.math.pow
 
 object FinancialCalculator {
-    fun balance(account: AccountEntity, transactions: List<TransactionEntity>): Double {
-        var bal = if (account.balance != 0.0) account.balance else MoneyPaise.toRupees(account.balancePaise)
-        for (tx in transactions) {
-            if (tx.accountId == account.id) {
-                when (tx.type.uppercase()) {
-                    "INCOME", "TRANSFER_IN", "BORROW" -> bal += tx.amount
-                    "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> bal -= tx.amount
-                }
-            }
-        }
-        return bal
+    private fun addPaiseSaturated(total: Long, delta: Long): Long {
+        if (delta > 0L && total > Long.MAX_VALUE - delta) return Long.MAX_VALUE
+        if (delta < 0L && total < Long.MIN_VALUE - delta) return Long.MIN_VALUE
+        return total + delta
     }
 
-    fun netCashFlow(income: Double, expense: Double): Double = income - expense
+    private fun transactionAmountPaise(transaction: TransactionEntity): Long =
+        transaction.amountPaise.takeIf { it != 0L } ?: MoneyPaise.toPaise(transaction.amount)
 
-    fun netCashFlow(transactions: List<TransactionEntity>): Double {
-        var net = 0.0
+    fun balance(account: AccountEntity, transactions: List<TransactionEntity>): Double {
+        var balancePaise = if (account.balance != 0.0) {
+            MoneyPaise.toPaise(account.balance)
+        } else {
+            account.balancePaise
+        }
         for (tx in transactions) {
+            if (tx.accountId != account.id) continue
+            val amountPaise = transactionAmountPaise(tx)
             when (tx.type.uppercase()) {
-                "INCOME", "TRANSFER_IN", "BORROW" -> net += tx.amount
-                "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> net -= tx.amount
+                "INCOME", "TRANSFER_IN", "BORROW" -> balancePaise = addPaiseSaturated(balancePaise, amountPaise)
+                "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> balancePaise = addPaiseSaturated(balancePaise, -amountPaise)
             }
         }
-        return net
+        return MoneyPaise.toRupees(balancePaise)
+    }
+
+    fun netCashFlow(income: Double, expense: Double): Double =
+        MoneyPaise.toRupees(MoneyPaise.toPaise(income) - MoneyPaise.toPaise(expense))
+
+    fun netCashFlow(transactions: List<TransactionEntity>): Double {
+        var netPaise = 0L
+        for (tx in transactions) {
+            val amountPaise = transactionAmountPaise(tx)
+            when (tx.type.uppercase()) {
+                "INCOME", "TRANSFER_IN", "BORROW" -> netPaise = addPaiseSaturated(netPaise, amountPaise)
+                "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> netPaise = addPaiseSaturated(netPaise, -amountPaise)
+            }
+        }
+        return MoneyPaise.toRupees(netPaise)
     }
 
     fun categoryTotal(
@@ -37,11 +52,12 @@ object FinancialCalculator {
         startMillis: Long = Long.MIN_VALUE,
         endMillis: Long = Long.MAX_VALUE
     ): Double {
-        return transactions.filter {
+        val totalPaise = transactions.asSequence().filter {
             it.type.equals("EXPENSE", ignoreCase = true) &&
                 it.category.equals(category, ignoreCase = true) &&
                 it.timestamp in startMillis..endMillis
-        }.sumOf { it.amount }
+        }.fold(0L) { total, amount -> addPaiseSaturated(total, amount) }
+        return MoneyPaise.toRupees(totalPaise)
     }
 
     fun monthlyEmi(principal: Double, annualInterestRate: Double, months: Int): Double {
