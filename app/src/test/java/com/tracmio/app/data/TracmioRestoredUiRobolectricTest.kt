@@ -146,6 +146,8 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.onNodeWithText("₹15,000").assertIsDisplayed()
         composeRule.onNodeWithText("Expense").assertIsDisplayed()
         composeRule.onNodeWithText("₹5,000").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_income_icon").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_expense_icon").assertIsDisplayed()
 
         composeRule.onNodeWithTag("dashboard_monthly_pace_card").assertIsDisplayed()
         composeRule.onNodeWithText("MONTHLY PACE").assertIsDisplayed()
