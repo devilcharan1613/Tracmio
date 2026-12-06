@@ -207,4 +207,57 @@ class TracmioVaultRobolectricTest {
         val liveTotal = accounts.sumOf { FinancialCalculator.balance(it, txs) }
         assertEquals(4750.0, liveTotal, 0.01)
     }
+
+    @Test
+    fun metadataOnlyBackupCannotEraseExistingLedgerInCleanReplaceMode() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, TracmioDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = FinanceRepository(db)
+            val accountId = repo.insertAccount(
+                AccountEntity(name = "Keep Me", accountType = "Bank", balance = 1234.56, balancePaise = 123456L)
+            )
+            repo.insertTransaction(
+                TransactionEntity(
+                    accountId = accountId,
+                    type = "EXPENSE",
+                    amount = 12.34,
+                    amountPaise = 1234L,
+                    category = "Food & Chai"
+                )
+            )
+
+            val metadataOnly = JSONObject().put("app", "Tracmio").put("backupFormatVersion", 1).toString()
+            assertTrue(
+                "Metadata-only payload must be rejected before CLEAN_REPLACE",
+                runCatching {
+                    repo.restoreBackupJson(metadataOnly, FinanceRepository.BackupRestoreMode.CLEAN_REPLACE)
+                }.isFailure
+            )
+            assertTrue(
+                "Preview must reject metadata-only payloads too",
+                runCatching { repo.inspectBackupPayload(metadataOnly) }.isFailure
+            )
+            assertEquals(1, repo.accounts.first().size)
+            assertEquals("Keep Me", repo.accounts.first().single().name)
+            assertEquals(1, repo.transactions.first().size)
+
+            val attachmentsOnly = JSONObject()
+                .put("attachments", org.json.JSONArray())
+                .put("app", "Tracmio")
+                .toString()
+            assertTrue(
+                "Attachments and metadata without ledger arrays are not restorable",
+                runCatching {
+                    repo.restoreBackupJson(attachmentsOnly, FinanceRepository.BackupRestoreMode.CLEAN_REPLACE)
+                }.isFailure
+            )
+            assertEquals(1, repo.accounts.first().size)
+            assertEquals(1, repo.transactions.first().size)
+        } finally {
+            db.close()
+        }
+    }
 }
