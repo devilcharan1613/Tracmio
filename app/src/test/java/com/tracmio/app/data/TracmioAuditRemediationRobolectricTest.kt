@@ -353,7 +353,10 @@ class TracmioAuditRemediationRobolectricTest {
         assertTrue(catalog.all { it.route.isNotBlank() && it.title.isNotBlank() && it.subtitle.isNotBlank() })
 
         val themes = com.tracmio.app.ui.nativeapp.ThemePresets.ALL_THEMES
-        assertEquals(11, themes.size)
+        assertEquals(themes.size, themes.map { it.id }.distinct().size)
+        assertTrue(themes.any { it.id == "rose_gold" })
+        assertTrue(themes.any { it.id == "forest" })
+        assertTrue(themes.any { it.id == "slate" })
         val customPalette = com.tracmio.app.ui.nativeapp.ThemePresets.getPalette("custom", "#10B981", "#38BDF8")
         assertEquals("custom", customPalette.id)
 

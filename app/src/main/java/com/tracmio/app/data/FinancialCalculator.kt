@@ -5,30 +5,54 @@ import com.tracmio.app.data.local.TransactionEntity
 import kotlin.math.pow
 
 object FinancialCalculator {
-    fun balance(account: AccountEntity, transactions: List<TransactionEntity>): Double {
-        var bal = if (account.balance != 0.0) account.balance else MoneyPaise.toRupees(account.balancePaise)
-        for (tx in transactions) {
-            if (tx.accountId == account.id) {
-                when (tx.type.uppercase()) {
-                    "INCOME", "TRANSFER_IN", "BORROW" -> bal += tx.amount
-                    "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> bal -= tx.amount
-                }
-            }
-        }
-        return bal
+    private fun addPaiseSaturated(total: Long, delta: Long): Long {
+        if (delta > 0L && total > Long.MAX_VALUE - delta) return Long.MAX_VALUE
+        if (delta < 0L && total < Long.MIN_VALUE - delta) return Long.MIN_VALUE
+        return total + delta
     }
 
-    fun netCashFlow(income: Double, expense: Double): Double = income - expense
+    private fun subtractPaiseSaturated(total: Long, amount: Long): Long {
+        if (amount > 0L && total < Long.MIN_VALUE + amount) return Long.MIN_VALUE
+        if (amount < 0L && total > Long.MAX_VALUE + amount) return Long.MAX_VALUE
+        return total - amount
+    }
 
-    fun netCashFlow(transactions: List<TransactionEntity>): Double {
-        var net = 0.0
+    private fun transactionAmountPaise(transaction: TransactionEntity): Long =
+        transaction.amountPaise.takeIf { it != 0L } ?: MoneyPaise.toPaise(transaction.amount)
+
+    fun balancePaise(account: AccountEntity, transactions: List<TransactionEntity>): Long {
+        var balancePaise = if (account.balancePaise != 0L) {
+            account.balancePaise
+        } else {
+            MoneyPaise.toPaise(account.balance)
+        }
         for (tx in transactions) {
+            if (tx.accountId != account.id) continue
+            val amountPaise = transactionAmountPaise(tx)
             when (tx.type.uppercase()) {
-                "INCOME", "TRANSFER_IN", "BORROW" -> net += tx.amount
-                "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> net -= tx.amount
+                "INCOME", "TRANSFER_IN", "BORROW" -> balancePaise = addPaiseSaturated(balancePaise, amountPaise)
+                "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> balancePaise = subtractPaiseSaturated(balancePaise, amountPaise)
             }
         }
-        return net
+        return balancePaise
+    }
+
+    fun balance(account: AccountEntity, transactions: List<TransactionEntity>): Double =
+        MoneyPaise.toRupees(balancePaise(account, transactions))
+
+    fun netCashFlow(income: Double, expense: Double): Double =
+        MoneyPaise.toRupees(subtractPaiseSaturated(MoneyPaise.toPaise(income), MoneyPaise.toPaise(expense)))
+
+    fun netCashFlow(transactions: List<TransactionEntity>): Double {
+        var netPaise = 0L
+        for (tx in transactions) {
+            val amountPaise = transactionAmountPaise(tx)
+            when (tx.type.uppercase()) {
+                "INCOME", "TRANSFER_IN", "BORROW" -> netPaise = addPaiseSaturated(netPaise, amountPaise)
+                "EXPENSE", "TRANSFER_OUT", "LEND", "TRANSFER" -> netPaise = subtractPaiseSaturated(netPaise, amountPaise)
+            }
+        }
+        return MoneyPaise.toRupees(netPaise)
     }
 
     fun categoryTotal(
@@ -37,11 +61,14 @@ object FinancialCalculator {
         startMillis: Long = Long.MIN_VALUE,
         endMillis: Long = Long.MAX_VALUE
     ): Double {
-        return transactions.filter {
+        val totalPaise = transactions.asSequence().filter {
             it.type.equals("EXPENSE", ignoreCase = true) &&
                 it.category.equals(category, ignoreCase = true) &&
                 it.timestamp in startMillis..endMillis
-        }.sumOf { it.amount }
+        }.fold(0L) { total, transaction ->
+            addPaiseSaturated(total, transactionAmountPaise(transaction))
+        }
+        return MoneyPaise.toRupees(totalPaise)
     }
 
     fun monthlyEmi(principal: Double, annualInterestRate: Double, months: Int): Double {

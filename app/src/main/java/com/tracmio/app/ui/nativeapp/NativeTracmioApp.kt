@@ -571,8 +571,8 @@ fun NativeTracmioApp(
                     palette = palette,
                     isReplayMode = replayWelcome,
                     onDismiss = { viewModel.dismissReplayWelcome() },
-                    onComplete = { name, curr ->
-                        viewModel.completeOnboarding(name, curr)
+                    onComplete = { name, curr, layout ->
+                        viewModel.completeOnboarding(name, curr, layout)
                     }
                 )
             }

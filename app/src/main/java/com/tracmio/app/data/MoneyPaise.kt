@@ -6,10 +6,21 @@ import java.math.RoundingMode
 object MoneyPaise {
     fun toPaise(rupees: Double): Long {
         if (!rupees.isFinite()) return 0L
-        return BigDecimal.valueOf(rupees)
+        val paise = BigDecimal.valueOf(rupees)
             .multiply(BigDecimal(100))
             .setScale(0, RoundingMode.HALF_UP)
-            .toLong()
+        return clampPaise(paise)
+    }
+
+    fun addPaiseSaturated(total: Long, amount: Long): Long {
+        if (amount <= 0L) return total
+        return if (total > Long.MAX_VALUE - amount) Long.MAX_VALUE else total + amount
+    }
+
+    fun addSignedPaiseSaturated(total: Long, delta: Long): Long {
+        if (delta > 0L && total > Long.MAX_VALUE - delta) return Long.MAX_VALUE
+        if (delta < 0L && total < Long.MIN_VALUE - delta) return Long.MIN_VALUE
+        return total + delta
     }
 
     fun toRupees(paise: Long): Double {
@@ -48,7 +59,23 @@ object MoneyPaise {
 
     fun parsePaise(raw: String): Long {
         val cleaned = raw.replace(Regex("[^0-9.-]"), "").trim()
-        val num = cleaned.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
-        return toPaise(num)
+        val rupees = cleaned.toBigDecimalOrNull() ?: return 0L
+        return decimalRupeesToPaise(rupees)
     }
+
+    private fun decimalRupeesToPaise(rupees: BigDecimal): Long {
+        val roundedPaise = rupees.multiply(BigDecimal(100)).setScale(0, RoundingMode.HALF_UP)
+        return clampPaise(roundedPaise)
+    }
+
+    private fun clampPaise(paise: BigDecimal): Long {
+        return when {
+            paise > LONG_MAX_DECIMAL -> Long.MAX_VALUE
+            paise < LONG_MIN_DECIMAL -> Long.MIN_VALUE
+            else -> paise.toLong()
+        }
+    }
+
+    private val LONG_MAX_DECIMAL = BigDecimal.valueOf(Long.MAX_VALUE)
+    private val LONG_MIN_DECIMAL = BigDecimal.valueOf(Long.MIN_VALUE)
 }

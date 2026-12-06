@@ -35,12 +35,13 @@ fun OnboardingDialog(
     palette: ThemePalette,
     isReplayMode: Boolean = false,
     onDismiss: () -> Unit = {},
-    onComplete: (userName: String, currencySymbol: String) -> Unit
+    onComplete: (userName: String, currencySymbol: String, dashboardLayout: String) -> Unit
 ) {
     val context = LocalContext.current
     val reducedMotion = remember(context) { isSystemReducedMotionEnabled(context) }
-    var name by remember(settings.userName) { mutableStateOf(settings.userName.ifBlank { "Charan" }) }
+    var name by remember(settings.userName) { mutableStateOf(settings.userName) }
     var selectedCurrency by remember(settings.currencySymbol) { mutableStateOf(settings.currencySymbol.ifBlank { "₹" }) }
+    var dashboardLayout by remember(settings.dashboardLayout) { mutableStateOf(settings.dashboardLayout) }
     var customCurrency by remember { mutableStateOf("") }
     var showCustomCurrency by remember {
         mutableStateOf(settings.currencySymbol !in LiquidGlassSettings.ALLOWED_CURRENCIES)
@@ -313,6 +314,43 @@ fun OnboardingDialog(
                     }
                 }
 
+                Text(
+                    "Choose your Home layout",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.textSecondary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().testTag("welcome_dashboard_layout_options"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        "balanced" to "Balanced",
+                        "compact" to "Compact",
+                        "focus" to "Focus"
+                    ).forEach { (layoutId, label) ->
+                        val selected = dashboardLayout == layoutId
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) palette.primary.copy(alpha = 0.22f) else palette.surface)
+                                .border(1.dp, if (selected) palette.primary else palette.surfaceBorder, RoundedCornerShape(12.dp))
+                                .clickable { dashboardLayout = layoutId }
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                label,
+                                color = if (selected) palette.primary else palette.textPrimary,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                }
+
                 val resolvedCurrency = if (showCustomCurrency && customCurrency.isNotBlank()) {
                     customCurrency.trim()
                 } else {
@@ -320,8 +358,9 @@ fun OnboardingDialog(
                 }
 
                 Button(
+                    enabled = name.isNotBlank(),
                     onClick = {
-                        onComplete(name.trim().ifBlank { "Charan" }, resolvedCurrency)
+                        onComplete(name.trim(), resolvedCurrency, dashboardLayout)
                         if (isReplayMode) onDismiss()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
