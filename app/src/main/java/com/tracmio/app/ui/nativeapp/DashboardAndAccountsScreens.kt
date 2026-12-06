@@ -684,8 +684,6 @@ fun DashboardScreen(
 }
 
 @Composable
-
-@Composable
 private fun FlowMetricIcon(isIncome: Boolean) {
     val accent = if (isIncome) Color(0xFF10D89A) else Color(0xFFFF786F)
     val deep = if (isIncome) Color(0xFF047857) else Color(0xFFB91C1C)
