@@ -181,4 +181,15 @@ class IntegratedFinancialRegressionTest {
         assertEquals(1, CsvParser.parseCsvTransactions(csv, 99L, setOf(12L, 18L)).size)
         assertTrue(CsvParser.parseCsvTransactions(csv, 99L, setOf(12L)).isEmpty())
     }
+
+    @Test
+    fun signedAccountPaiseBalancesPreserveCreditLiabilities() {
+        val bank = AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balance = 1000.0, balancePaise = 100_000L)
+        val card = AccountEntity(id = 2L, name = "Card", accountType = "Credit Card", balance = -400.0, balancePaise = -40_000L)
+        val total = listOf(bank, card).fold(0L) { sum, account ->
+            MoneyPaise.addSignedPaiseSaturated(sum, FinancialCalculator.balancePaise(account, emptyList()))
+        }
+        assertEquals(60_000L, total)
+        assertEquals(600.0, MoneyPaise.toRupees(total), 0.001)
+    }
 }
