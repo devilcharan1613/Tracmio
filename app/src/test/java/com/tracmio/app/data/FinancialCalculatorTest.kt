@@ -243,4 +243,13 @@ class FinancialCalculatorTest {
         assertEquals(0L, MoneyPaise.toPaise(Double.POSITIVE_INFINITY))
     }
 
+    @Test
+    fun rupeeToPaiseConversionUsesHalfUpRoundingForPositiveAndNegativeTies() {
+        assertEquals(101L, MoneyPaise.toPaise(1.005))
+        assertEquals(100L, MoneyPaise.toPaise(1.0049))
+        assertEquals(101L, MoneyPaise.toPaise(1.0051))
+        assertEquals(-101L, MoneyPaise.toPaise(-1.005))
+        assertEquals(-100L, MoneyPaise.toPaise(-1.0049))
+    }
+
 }
