@@ -18,7 +18,6 @@ object NativeBackupService {
     private const val MAX_TOTAL_ATTACHMENT_BYTES = 12 * 1024 * 1024L
     private val ALLOWED_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
 
-
     /**
      * Keep exported provenance aligned with the APK that created the backup.
      * These values must come from the variant BuildConfig, not duplicated literals.
