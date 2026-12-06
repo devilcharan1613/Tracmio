@@ -21,10 +21,10 @@ object FinancialCalculator {
         transaction.amountPaise.takeIf { it != 0L } ?: MoneyPaise.toPaise(transaction.amount)
 
     fun balancePaise(account: AccountEntity, transactions: List<TransactionEntity>): Long {
-        var balancePaise = if (account.balance != 0.0) {
-            MoneyPaise.toPaise(account.balance)
-        } else {
+        var balancePaise = if (account.balancePaise != 0L) {
             account.balancePaise
+        } else {
+            MoneyPaise.toPaise(account.balance)
         }
         for (tx in transactions) {
             if (tx.accountId != account.id) continue
