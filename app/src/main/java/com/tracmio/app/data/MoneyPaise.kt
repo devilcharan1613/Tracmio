@@ -12,6 +12,11 @@ object MoneyPaise {
         return clampPaise(paise)
     }
 
+    fun addPaiseSaturated(total: Long, amount: Long): Long {
+        if (amount <= 0L) return total
+        return if (total > Long.MAX_VALUE - amount) Long.MAX_VALUE else total + amount
+    }
+
     fun toRupees(paise: Long): Double {
         return BigDecimal.valueOf(paise)
             .divide(BigDecimal(100), 2, RoundingMode.HALF_UP)
