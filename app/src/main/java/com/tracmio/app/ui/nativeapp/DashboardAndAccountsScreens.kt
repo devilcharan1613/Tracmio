@@ -87,14 +87,29 @@ fun DashboardScreen(
     val dashboardCards = remember(state.dashboardCards) {
         state.dashboardCards.ifEmpty { DEFAULT_DASHBOARD_CARDS }
     }
-    val visibleCards = remember(dashboardCards) {
-        dashboardCards.filter { it.visible }
+    val visibleCards = remember(dashboardCards, settings.dashboardLayout) {
+        val visible = dashboardCards.filter { it.visible }
+        if (settings.dashboardLayout == "focus") {
+            val focusOrder = listOf(
+                DashboardCardId.TOTAL_BALANCE,
+                DashboardCardId.SAFE_TO_SPEND,
+                DashboardCardId.MONTHLY_PACE,
+                DashboardCardId.QUICK_STATS,
+                DashboardCardId.RECENT_TRANSACTIONS
+            )
+            visible.sortedBy { card ->
+                val index = focusOrder.indexOf(card.id)
+                if (index >= 0) index else focusOrder.size + dashboardCards.indexOf(card)
+            }
+        } else {
+            visible
+        }
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("dashboard_list"),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 108.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(if (settings.dashboardLayout == "compact") 8.dp else 12.dp)
     ) {
         // Compact Customize Row
         item(key = "dashboard_customize_bar") {
@@ -201,27 +216,49 @@ fun DashboardScreen(
                         palette = palette,
                         modifier = Modifier.testTag("dashboard_safe_to_spend_card")
                     ) {
+                        Text(
+                            "SAFE-TO-SPEND",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.textSecondary,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.sp
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("🛡️", fontSize = 15.sp)
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(palette.primary.copy(alpha = 0.10f))
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text("Unallocated capacity", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                                 Text(
-                                    "SAFE-TO-SPEND TODAY",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = palette.textSecondary,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 1.sp
+                                    MoneyPaise.formatCurrency(safeToSpend.unallocatedBalance, curr, stealth, mask),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.textPrimary,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
-                            Text(
-                                "${MoneyPaise.formatCurrency(safeToSpend.dailyAllowance, curr, stealth, mask)} / day",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = palette.primary,
-                                fontWeight = FontWeight.ExtraBold
-                            )
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(palette.secondary.copy(alpha = 0.10f))
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text("Daily allowance", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                Text(
+                                    MoneyPaise.formatCurrency(safeToSpend.dailyAllowance, curr, stealth, mask),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.primary,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(
@@ -230,11 +267,16 @@ fun DashboardScreen(
                                 color = palette.textPrimary
                             )
                             Text(
-                                "${safeToSpend.remainingDaysInMonth}d left · Unallocated ${MoneyPaise.formatCurrency(safeToSpend.unallocatedBalance, curr, stealth, mask)}",
+                                "Remaining today: ${MoneyPaise.formatCurrency(safeToSpend.remainingToday, curr, stealth, mask)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.textSecondary
                             )
                         }
+                        Text(
+                            "${safeToSpend.remainingDaysInMonth} days left this month · Capacity is unallocated account balance before scheduled obligations.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textSecondary
+                        )
                     }
                 }
 
@@ -939,30 +981,42 @@ private fun DashboardMonthlyPaceCard(
                 }
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = if (pace.isOnTrack) Color(0xCC064E3B) else Color(0xCC78350F),
+                    color = if (!pace.hasBudget) palette.surfaceElevated else if (pace.isOnTrack) Color(0xCC064E3B) else Color(0xCC78350F),
                     modifier = Modifier.border(
                         1.1.dp,
-                        if (pace.isOnTrack) Color(0xFF10B981) else Color(0xFFF59E0B),
+                        if (!pace.hasBudget) palette.surfaceBorder else if (pace.isOnTrack) Color(0xFF10B981) else Color(0xFFF59E0B),
                         RoundedCornerShape(999.dp)
                     )
                 ) {
                     Text(
-                        text = if (pace.isOnTrack) "● On Track" else "● Overpace",
+                        text = when {
+                            !pace.hasBudget -> "Set a Budget"
+                            pace.isOnTrack -> "● On Track"
+                            else -> "● Overpace"
+                        },
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (pace.isOnTrack) Color(0xFF34D399) else Color(0xFFFBBF24),
+                        color = if (!pace.hasBudget) palette.textSecondary else if (pace.isOnTrack) Color(0xFF34D399) else Color(0xFFFBBF24),
                         fontWeight = FontWeight.Bold
                     )
                 }
             }
 
-            val spentFraction = (pace.spentSoFar / pace.totalBudget.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
-            MonthlyPaceNeedleTrack(
-                spentFraction = spentFraction,
-                expectedFraction = monthDateFraction,
-                isOnTrack = pace.isOnTrack,
-                primary = palette.primary
-            )
+            if (pace.hasBudget) {
+                val spentFraction = (pace.spentSoFar / pace.totalBudget.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
+                MonthlyPaceNeedleTrack(
+                    spentFraction = spentFraction,
+                    expectedFraction = monthDateFraction,
+                    isOnTrack = pace.isOnTrack,
+                    primary = palette.primary
+                )
+            } else {
+                Text(
+                    "Add a monthly budget to see your spending pace and daily safe limit.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -975,7 +1029,7 @@ private fun DashboardMonthlyPaceCard(
                     color = palette.textSecondary
                 )
                 Text(
-                    text = "${MoneyPaise.formatCurrency(pace.dailySafeLimit, curr, stealth, mask)}/day safe limit",
+                    text = if (pace.hasBudget) "${MoneyPaise.formatCurrency(pace.dailySafeLimit, curr, stealth, mask)}/day safe limit" else "No budget target",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textPrimary,
                     fontWeight = FontWeight.Bold
