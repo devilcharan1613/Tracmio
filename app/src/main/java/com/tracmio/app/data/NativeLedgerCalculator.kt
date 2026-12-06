@@ -120,14 +120,9 @@ object NativeLedgerCalculator {
         nowMillis: Long = System.currentTimeMillis()
     ): EmergencyRunwayResult {
         val safeLookback = lookbackMonths.coerceIn(1, 12)
-        val liquidSavingsPaise = accounts.asSequence()
-            .filter { !it.isArchived && !it.accountType.equals("Credit Card", true) }
-            .fold(0L) { total, account ->
-                addPaiseSaturated(
-                    total,
-                    MoneyPaise.toPaise(FinancialCalculator.balance(account, transactions).coerceAtLeast(0.0))
-                )
-            }
+        val liquidSavingsPaise = accounts.filter {
+            !it.isArchived && !it.accountType.equals("Credit Card", true)
+        }.sumOf { MoneyPaise.toPaise(FinancialCalculator.balance(it, transactions).coerceAtLeast(0.0)) }
         val liquidSavings = MoneyPaise.toRupees(liquidSavingsPaise)
 
         val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
@@ -173,8 +168,7 @@ object NativeLedgerCalculator {
             val monthIndex = txCal.get(Calendar.YEAR) * 12 + txCal.get(Calendar.MONTH)
             if (monthIndex < earliestMonthIndex) earliestMonthIndex = monthIndex
             distinctMonthKeys.add(monthIndex)
-            val amountPaise = if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
-            totalWindowExpensePaise = addPaiseSaturated(totalWindowExpensePaise, amountPaise)
+            totalWindowExpensePaise += if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
         }
 
         val currentMonthIndex = nowYear * 12 + nowMonth
