@@ -48,6 +48,8 @@ object NativeBackupService {
             put("wallpaperBlurDp", settings.wallpaperBlurDp.toDouble())
             put("glowIntensity", settings.glowIntensity.toDouble())
             put("uiScale", settings.uiScale.toDouble())
+            put("textScale", settings.textScale.toDouble())
+            put("dashboardLayout", settings.dashboardLayout)
             put("deviceMotionEnabled", settings.deviceMotionEnabled)
             put("animationStyle", settings.animationStyle)
             put("customPrimaryHex", settings.customPrimaryHex)
