@@ -89,7 +89,7 @@ object CsvParser {
             // A transfer is a two-account operation. Never import a detached leg or
             // point it at the fallback account when the original counterpart is absent.
             if (validAccountIds != null && isPairedTransfer &&
-                (csvAccountId !in validAccountIds || transferAccountId == null)
+                (csvAccountId == null || csvAccountId !in validAccountIds || transferAccountId == null)
             ) continue
             val paymentMethod = (cols.getOrNull(6) ?: "").ifBlank { "Cash" }
             val upiApp = cols.getOrNull(7) ?: ""
