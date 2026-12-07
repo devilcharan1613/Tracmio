@@ -1470,6 +1470,9 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             } catch (_: ArithmeticException) {
                 statusMessageFlow.value = "Smart Split was not saved because a person's balance exceeds the supported range"
                 return@launch
+            } catch (error: IllegalStateException) {
+                statusMessageFlow.value = error.message ?: "Smart Split could not resolve a recipient"
+                return@launch
             }
             statusMessageFlow.value = "Saved Smart Split (${settingsFlow.value.currencySymbol}${"%,.0f".format(perRecipient * resolvedNames.size)} lent)"
         }
