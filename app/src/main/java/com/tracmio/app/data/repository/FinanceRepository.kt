@@ -12,8 +12,13 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-internal fun cleanupRestoredAttachmentFiles(files: Iterable<File>) {
-    files.forEach { file -> runCatching { file.delete() } }
+internal fun cleanupRestoredAttachmentFiles(files: Iterable<File>): List<File> {
+    val failures = mutableListOf<File>()
+    files.forEach { file ->
+        val removed = runCatching { file.delete() }.getOrDefault(false)
+        if (!removed && file.exists()) failures += file
+    }
+    return failures
 }
 
 class FinanceRepository(private val db: TracmioDatabase) {
@@ -1253,7 +1258,11 @@ class FinanceRepository(private val db: TracmioDatabase) {
             )
             }
         } catch (error: Throwable) {
-            cleanupRestoredAttachmentFiles(createdAttachmentFiles)
+            cleanupRestoredAttachmentFiles(createdAttachmentFiles).forEach {
+                error.addSuppressed(
+                    IllegalStateException("A restored attachment could not be removed after rollback.")
+                )
+            }
             throw error
         }
         return report
