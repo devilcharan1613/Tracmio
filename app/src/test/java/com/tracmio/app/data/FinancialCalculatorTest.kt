@@ -59,6 +59,15 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun personSettlementMapsSignedBalancesAndRejectsUnrepresentableMagnitude() {
+        assertEquals("INCOME", PersonLedgerCalculator.settlementTransactionType(25_000L))
+        assertEquals("EXPENSE", PersonLedgerCalculator.settlementTransactionType(-25_000L))
+        assertEquals(null, PersonLedgerCalculator.settlementTransactionType(0L))
+        assertEquals(25_000L, PersonLedgerCalculator.settlementAmountPaise(-25_000L))
+        assertEquals(null, PersonLedgerCalculator.settlementAmountPaise(Long.MIN_VALUE))
+    }
+
+    @Test
     fun accountBalanceAndMathEvaluatorWork() {
         val acc = AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balance = 1000.0)
         val txs = listOf(
