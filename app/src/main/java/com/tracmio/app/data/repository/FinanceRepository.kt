@@ -12,6 +12,22 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
+internal fun ensureRestoredAttachmentRoot(appFilesDir: File): File {
+    val appRoot = appFilesDir.canonicalFile
+    check(appRoot.isDirectory) { "Application files directory is unavailable." }
+
+    val requestedRoot = File(appRoot, "restored_attachments")
+    if (!requestedRoot.exists() && !requestedRoot.mkdirs() && !requestedRoot.isDirectory) {
+        throw IllegalStateException("Unable to create the backup attachment directory.")
+    }
+
+    val canonicalRoot = requestedRoot.canonicalFile
+    check(canonicalRoot.parentFile == appRoot && canonicalRoot.isDirectory) {
+        "Backup attachment directory must remain inside application files."
+    }
+    return canonicalRoot
+}
+
 internal fun createUniqueRestoredAttachmentFile(
     targetRoot: File,
     safeName: String,
@@ -472,7 +488,7 @@ class FinanceRepository(private val db: TracmioDatabase) {
             val restoredAttachmentPaths = mutableMapOf<String, String>()
             val attachmentsArr = obj.optJSONArray("attachments")
             if (attachmentsArr != null && appFilesDir != null) {
-                val targetRoot = File(appFilesDir, "restored_attachments").apply { mkdirs() }
+                val targetRoot = ensureRestoredAttachmentRoot(appFilesDir)
                 val rootCanon = targetRoot.canonicalPath
                 var totalBytesRestored = 0L
                 for (i in 0 until attachmentsArr.length()) {

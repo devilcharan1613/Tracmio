@@ -242,6 +242,27 @@ class TracmioVaultRobolectricTest {
     }
 
     @Test
+    fun restoredAttachmentRootRejectsSymlinkOutsideApplicationFiles() {
+        val appFiles = createTempDir(prefix = "tracmio-restore-root-")
+        val outside = createTempDir(prefix = "tracmio-restore-outside-")
+        val link = File(appFiles, "restored_attachments")
+
+        try {
+            java.nio.file.Files.createSymbolicLink(link.toPath(), outside.toPath())
+            val failure = runCatching {
+                com.tracmio.app.data.repository.ensureRestoredAttachmentRoot(appFiles)
+            }.exceptionOrNull()
+
+            assertTrue(failure is IllegalStateException)
+            assertTrue(outside.listFiles().isNullOrEmpty())
+        } finally {
+            link.delete()
+            appFiles.deleteRecursively()
+            outside.deleteRecursively()
+        }
+    }
+
+    @Test
     fun restoredAttachmentAllocationNeverOverwritesAnExistingFile() {
         val root = createTempDir(prefix = "tracmio-restore-unique-")
         val existing = File(root, "collision_receipt.jpg").apply {
