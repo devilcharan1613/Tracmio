@@ -254,6 +254,14 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun personLedgerCheckedMutationRejectsOverflowWithoutChangingBalance() {
+        assertEquals(null, PersonLedgerCalculator.tryApplyDelta(Long.MAX_VALUE, "LEND", 1L))
+        assertEquals(null, PersonLedgerCalculator.tryApplyDelta(Long.MIN_VALUE, "BORROW", 1L))
+        assertEquals(Long.MAX_VALUE, PersonLedgerCalculator.tryApplyDelta(Long.MAX_VALUE - 1L, "LEND", 1L))
+        assertEquals(Long.MIN_VALUE, PersonLedgerCalculator.tryApplyDelta(Long.MIN_VALUE + 1L, "BORROW", 1L))
+    }
+
+    @Test
     fun personLedgerSaturatesAtBothLongBoundsAndCanReverseSafely() {
         assertEquals(Long.MAX_VALUE, PersonLedgerCalculator.applyDelta(Long.MAX_VALUE, "LEND", 1L))
         assertEquals(Long.MIN_VALUE, PersonLedgerCalculator.applyDelta(Long.MIN_VALUE, "BORROW", 1L))
