@@ -223,6 +223,24 @@ class TracmioVaultRobolectricTest {
     }
 
     @Test
+    fun backupAttachmentCleanupReportsFilesWhenDeletionThrows() {
+        val root = createTempDir(prefix = "tracmio-restore-cleanup-exception-")
+        val path = File(root, "protected.jpg").apply { writeBytes(byteArrayOf(2, 4, 6)) }
+        val protectedFile = object : File(root, "protected.jpg") {
+            override fun delete(): Boolean = throw SecurityException("simulated delete denial")
+        }
+
+        try {
+            val failures = cleanupRestoredAttachmentFiles(listOf(protectedFile))
+            assertEquals(listOf(protectedFile), failures)
+            assertTrue(path.exists())
+        } finally {
+            path.delete()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun monthlyBackupPrefsAndReminderChannelWork() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = PreferencesAndThemeStore(context)
