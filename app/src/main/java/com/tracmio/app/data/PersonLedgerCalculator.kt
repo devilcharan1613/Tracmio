@@ -14,6 +14,10 @@ object PersonLedgerCalculator {
         }
     }
 
+    /** Prefer persisted paise, falling back to the legacy rupee field for pre-paise rows. */
+    fun effectiveAmountPaise(amountPaise: Long, legacyRupees: Double): Long =
+        if (amountPaise > 0L) amountPaise else MoneyPaise.toPaise(legacyRupees)
+
     /**
      * Applies a ledger mutation without allowing imported or legacy extreme
      * balances to wrap or crash the transaction flow.
