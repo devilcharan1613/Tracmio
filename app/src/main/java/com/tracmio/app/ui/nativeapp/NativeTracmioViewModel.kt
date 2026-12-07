@@ -863,7 +863,8 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             val cleanSub = TracmioSecurityEngine.sanitizeInput(subcategory, 60)
             val cleanWarranty = TracmioSecurityEngine.sanitizeInput(warrantyDate, 30)
 
-            if (paymentMethod == "Half-Cash + Half-UPI Split" && editingId == null && (cashPortion > 0.0 || upiPortion > 0.0)) {
+            try {
+                if (paymentMethod == "Half-Cash + Half-UPI Split" && editingId == null && (cashPortion > 0.0 || upiPortion > 0.0)) {
                 val cashAmt = MoneyPaise.roundRupees(if (cashPortion > 0) cashPortion else cleanAmt / 2.0)
                 val upiAmt = MoneyPaise.roundRupees(if (upiPortion > 0) upiPortion else (cleanAmt - cashAmt).coerceAtLeast(0.0))
                 val accounts = repo.accounts.first()
@@ -1020,6 +1021,11 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                     }
                 }
                 statusMessageFlow.value = "Saved ${type.lowercase()} (${settingsFlow.value.currencySymbol}${"%,.0f".format(cleanAmt)})"
+                }
+            } catch (error: ArithmeticException) {
+                statusMessageFlow.value = error.message ?: "The person balance exceeds the supported limit. Nothing was saved."
+            } catch (error: IllegalStateException) {
+                statusMessageFlow.value = error.message ?: "The transaction could not be saved. Nothing was changed."
             }
         }
     }
