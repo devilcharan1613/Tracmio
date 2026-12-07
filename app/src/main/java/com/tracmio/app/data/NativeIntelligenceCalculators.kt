@@ -245,9 +245,21 @@ object NativeIntelligenceCalculators {
             ((1.25 - ratio).coerceIn(0.2, 1.0) * 100.0).toInt()
         }
 
-        val creditCards = accounts.filter { it.accountType.equals("Credit Card", true) && it.creditLimit > 0.0 }
-        val creditScore = if (creditCards.isEmpty()) 95 else {
-            val maxUtil = creditCards.maxOf { (FinancialCalculator.balance(it, transactions).coerceAtLeast(0.0) / it.creditLimit) * 100.0 }
+        val creditCards = accounts.filter { !it.isArchived && it.accountType.equals("Credit Card", true) }
+        val creditScore = if (creditCards.none {
+                (if (it.creditLimitPaise > 0L) it.creditLimitPaise else MoneyPaise.toPaise(it.creditLimit)) > 0L
+            }) 95 else {
+            val maxUtil = creditCards.mapNotNull { card ->
+                val limitPaise = if (card.creditLimitPaise > 0L) card.creditLimitPaise else MoneyPaise.toPaise(card.creditLimit)
+                if (limitPaise <= 0L) null else {
+                    // Card purchases reduce the account ledger balance; the resulting
+                    // negative balance is the outstanding liability, not available cash.
+                    val outstandingPaise = MoneyPaise.toPaise(
+                        (-FinancialCalculator.balance(card, transactions)).coerceAtLeast(0.0)
+                    )
+                    outstandingPaise.toDouble() / limitPaise.toDouble() * 100.0
+                }
+            }.maxOrNull() ?: 0.0
             when {
                 maxUtil <= 15.0 -> 96
                 maxUtil <= 30.0 -> 88
