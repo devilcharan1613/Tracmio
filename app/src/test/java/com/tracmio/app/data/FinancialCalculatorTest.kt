@@ -232,4 +232,63 @@ class FinancialCalculatorTest {
         val afterRevert = NativeLedgerCalculator.adjustAllocationsForTransaction(afterSpend, "a1", "INCOME", 450.0)
         assertEquals(2000.0, NativeLedgerCalculator.parseAllocations(afterRevert.allocationsJson).first().allocatedAmount, 0.01)
     }
+
+    @Test
+    fun creditUtilizationCountsOutstandingCardPurchasesAndRespectsRepayments() {
+        val card = AccountEntity(
+            id = 71L,
+            name = "Credit Card",
+            accountType = "Credit Card",
+            balancePaise = 0L,
+            creditLimit = 1000.0,
+            creditLimitPaise = 100_000L
+        )
+        val purchase = TransactionEntity(
+            id = 701L, accountId = 71L, type = "EXPENSE",
+            amount = 300.0, amountPaise = 30_000L, category = "Shopping"
+        )
+
+        val atThirtyPercent = NativeIntelligenceCalculators.computeFinancialXRay(
+            accounts = listOf(card),
+            transactions = listOf(purchase)
+        )
+        assertEquals(88, atThirtyPercent.metrics.single { it.name == "Credit Utilization" }.score)
+
+        val repayment = TransactionEntity(
+            id = 702L, accountId = 71L, type = "INCOME",
+            amount = 100.0, amountPaise = 10_000L, category = "Card Payment"
+        )
+        val atTwentyPercent = NativeIntelligenceCalculators.computeFinancialXRay(
+            accounts = listOf(card),
+            transactions = listOf(purchase, repayment)
+        )
+        assertEquals(88, atTwentyPercent.metrics.single { it.name == "Credit Utilization" }.score)
+    }
+
+    @Test
+    fun creditUtilizationUsesPaiseLimitAndIgnoresArchivedCards() {
+        val activeCard = AccountEntity(
+            id = 72L, name = "Active Card", accountType = "Credit Card",
+            creditLimitPaise = 100_000L
+        )
+        val archivedCard = AccountEntity(
+            id = 73L, name = "Archived Card", accountType = "Credit Card",
+            creditLimitPaise = 100_000L, isArchived = true
+        )
+        val activePurchase = TransactionEntity(
+            id = 703L, accountId = 72L, type = "EXPENSE",
+            amount = 700.0, amountPaise = 70_000L, category = "Travel"
+        )
+        val archivedPurchase = TransactionEntity(
+            id = 704L, accountId = 73L, type = "EXPENSE",
+            amount = 990.0, amountPaise = 99_000L, category = "Travel"
+        )
+
+        val report = NativeIntelligenceCalculators.computeFinancialXRay(
+            accounts = listOf(activeCard, archivedCard),
+            transactions = listOf(activePurchase, archivedPurchase)
+        )
+        assertEquals(38, report.metrics.single { it.name == "Credit Utilization" }.score)
+    }
+
 }
