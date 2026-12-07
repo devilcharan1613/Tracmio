@@ -14,6 +14,15 @@ import java.util.Calendar
 
 class FinancialCalculatorTest {
     @Test
+    fun smartSplitRequiresAnActiveAccountAndSkipsArchivedAccounts() {
+        val archived = AccountEntity(id = 1L, name = "Old", accountType = "Bank", isArchived = true)
+        val active = AccountEntity(id = 2L, name = "Current", accountType = "Bank", isArchived = false)
+        assertEquals(2L, PersonLedgerCalculator.firstActiveAccountId(listOf(archived, active)))
+        assertEquals(null, PersonLedgerCalculator.firstActiveAccountId(listOf(archived)))
+        assertEquals(null, PersonLedgerCalculator.firstActiveAccountId(emptyList()))
+    }
+
+    @Test
     fun personLedgerUsesSignedPaiseAndReversesBorrowAndLend() {
         val afterLend = PersonLedgerCalculator.applyDelta(0L, "LEND", 12_345L)
         assertEquals(12_345L, afterLend)
