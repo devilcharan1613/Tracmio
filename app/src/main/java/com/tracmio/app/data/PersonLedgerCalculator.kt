@@ -19,6 +19,21 @@ object PersonLedgerCalculator {
         if (amountPaise > 0L) amountPaise else MoneyPaise.toPaise(legacyRupees)
 
     /**
+     * Returns null when a ledger mutation cannot be represented exactly.
+     * Transaction callers should use this before persisting a person-balance
+     * change so an overflow can abort the whole transaction atomically.
+     */
+    fun tryApplyDelta(currentBalancePaise: Long, type: String, amountPaise: Long, direction: Int = 1): Long? {
+        require(direction == 1 || direction == -1) { "Direction must be 1 or -1" }
+        val delta = Math.multiplyExact(deltaPaise(type, amountPaise), direction.toLong())
+        return try {
+            Math.addExact(currentBalancePaise, delta)
+        } catch (_: ArithmeticException) {
+            null
+        }
+    }
+
+    /**
      * Applies a ledger mutation without allowing imported or legacy extreme
      * balances to wrap or crash the transaction flow.
      */
