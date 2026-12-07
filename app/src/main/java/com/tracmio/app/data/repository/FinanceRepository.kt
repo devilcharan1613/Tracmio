@@ -12,6 +12,10 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
+internal fun cleanupRestoredAttachmentFiles(files: Iterable<File>) {
+    files.forEach { file -> runCatching { file.delete() } }
+}
+
 class FinanceRepository(private val db: TracmioDatabase) {
     private val accountDao = db.accountDao()
     private val financeDao = db.financeDao()
@@ -1249,7 +1253,7 @@ class FinanceRepository(private val db: TracmioDatabase) {
             )
             }
         } catch (error: Throwable) {
-            createdAttachmentFiles.forEach { file -> runCatching { file.delete() } }
+            cleanupRestoredAttachmentFiles(createdAttachmentFiles)
             throw error
         }
         return report
