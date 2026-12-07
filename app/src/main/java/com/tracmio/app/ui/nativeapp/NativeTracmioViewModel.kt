@@ -917,7 +917,10 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                                 repo.persons.first().firstOrNull { it.name.equals(name, ignoreCase = true) }
                             }
                     }
-                    if (existing != null) adjustPersonLedger(repo, oldPerson, existing.type, -MoneyPaise.toPaise(existing.amount))
+                    if (existing != null) adjustPersonLedger(
+                        repo, oldPerson, existing.type,
+                        -PersonLedgerCalculator.effectiveAmountPaise(existing.amountPaise, existing.amount)
+                    )
                     val newPerson = if (type.equals("BORROW", true) || type.equals("LEND", true)) {
                         resolveTransactionPerson(repo, personName.ifBlank { oldPerson?.name ?: oldPersonName })
                     } else null
@@ -1271,7 +1274,10 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                 val legacyPersonName = tx.subcategory.takeIf { it.startsWith("Person: ", true) }?.substringAfter(": ")?.trim().orEmpty()
                 val linkedPerson = tx.personId?.let { id -> repo.persons.first().firstOrNull { it.id == id } }
                     ?: legacyPersonName.takeIf { it.isNotBlank() }?.let { name -> repo.persons.first().firstOrNull { it.name.equals(name, true) } }
-                adjustPersonLedger(repo, linkedPerson, tx.type, -MoneyPaise.toPaise(tx.amount))
+                adjustPersonLedger(
+                    repo, linkedPerson, tx.type,
+                    -PersonLedgerCalculator.effectiveAmountPaise(tx.amountPaise, tx.amount)
+                )
                 if (tx.allocationId.isNotBlank() && !tx.type.equals("TRANSFER", true)) {
                     repo.getAccountById(tx.accountId)?.let { acc ->
                         val reverseType = if (tx.type.equals("INCOME", true)) "EXPENSE" else "INCOME"
