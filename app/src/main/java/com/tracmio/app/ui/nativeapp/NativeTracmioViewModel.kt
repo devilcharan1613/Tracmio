@@ -1219,7 +1219,10 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                 val personName = repeated.subcategory.takeIf { it.startsWith("Person: ", true) }?.substringAfter(": ")?.trim().orEmpty()
                 val linkedPerson = repeated.personId?.let { id -> repo.persons.first().firstOrNull { it.id == id } }
                     ?: personName.takeIf { it.isNotBlank() }?.let { name -> repo.persons.first().firstOrNull { it.name.equals(name, true) } }
-                if (linkedPerson != null) adjustPersonLedger(repo, linkedPerson, repeated.type, repeated.amountPaise)
+                if (linkedPerson != null) adjustPersonLedger(
+                    repo, linkedPerson, repeated.type,
+                    PersonLedgerCalculator.effectiveAmountPaise(repeated.amountPaise, repeated.amount)
+                )
                 repo.insertTransaction(repeated.copy(personId = linkedPerson?.id))
                 val acc = repo.getAccountById(repeated.accountId)
                 if (acc != null) {
