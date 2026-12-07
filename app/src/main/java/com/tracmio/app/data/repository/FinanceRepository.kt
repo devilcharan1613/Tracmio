@@ -45,7 +45,11 @@ internal fun cleanupRestoredAttachmentFiles(files: Iterable<File>): List<File> {
     val failures = mutableListOf<File>()
     files.forEach { file ->
         val removed = runCatching { file.delete() }.getOrDefault(false)
-        if (!removed && file.exists()) failures += file
+        // A security manager or filesystem provider can deny the follow-up
+        // existence check too. Treat an unverifiable destination as a cleanup
+        // failure so this diagnostic path never masks the original restore error.
+        val remains = runCatching { file.exists() }.getOrDefault(true)
+        if (!removed && remains) failures += file
     }
     return failures
 }
