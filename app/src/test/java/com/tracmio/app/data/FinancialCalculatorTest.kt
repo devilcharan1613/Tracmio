@@ -36,6 +36,29 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun smartSplitLedgerDeltasAccumulatePerPersonAndRejectOverflow() {
+        // Two Smart Split shares for the same person must be accumulated, not
+        // independently calculated from a stale pre-loop balance.
+        assertEquals(
+            20_000L,
+            PersonLedgerCalculator.tryApplyDeltas(
+                0L,
+                listOf(
+                    Triple("LEND", 10_000L, 1),
+                    Triple("LEND", 10_000L, 1)
+                )
+            )
+        )
+        assertEquals(
+            null,
+            PersonLedgerCalculator.tryApplyDeltas(
+                Long.MAX_VALUE - 5L,
+                listOf(Triple("LEND", 6L, 1))
+            )
+        )
+    }
+
+    @Test
     fun accountBalanceAndMathEvaluatorWork() {
         val acc = AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balance = 1000.0)
         val txs = listOf(
