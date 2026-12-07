@@ -245,24 +245,24 @@ class FinancialCalculatorTest {
         )
         val purchase = TransactionEntity(
             id = 701L, accountId = 71L, type = "EXPENSE",
-            amount = 300.0, amountPaise = 30_000L, category = "Shopping"
+            amount = 700.0, amountPaise = 70_000L, category = "Shopping"
         )
 
         val atThirtyPercent = NativeIntelligenceCalculators.computeFinancialXRay(
             accounts = listOf(card),
             transactions = listOf(purchase)
         )
-        assertEquals(88, atThirtyPercent.metrics.single { it.name == "Credit Utilization" }.score)
+        assertEquals(38, atThirtyPercent.metrics.single { it.name == "Credit Utilization" }.score)
 
         val repayment = TransactionEntity(
             id = 702L, accountId = 71L, type = "INCOME",
-            amount = 100.0, amountPaise = 10_000L, category = "Card Payment"
+            amount = 300.0, amountPaise = 30_000L, category = "Card Payment"
         )
         val atTwentyPercent = NativeIntelligenceCalculators.computeFinancialXRay(
             accounts = listOf(card),
             transactions = listOf(purchase, repayment)
         )
-        assertEquals(88, atTwentyPercent.metrics.single { it.name == "Credit Utilization" }.score)
+        assertEquals(62, atTwentyPercent.metrics.single { it.name == "Credit Utilization" }.score)
     }
 
     @Test
@@ -277,18 +277,18 @@ class FinancialCalculatorTest {
         )
         val activePurchase = TransactionEntity(
             id = 703L, accountId = 72L, type = "EXPENSE",
-            amount = 700.0, amountPaise = 70_000L, category = "Travel"
+            amount = 200.0, amountPaise = 20_000L, category = "Travel"
         )
         val archivedPurchase = TransactionEntity(
             id = 704L, accountId = 73L, type = "EXPENSE",
-            amount = 990.0, amountPaise = 99_000L, category = "Travel"
+            amount = 900.0, amountPaise = 90_000L, category = "Travel"
         )
 
         val report = NativeIntelligenceCalculators.computeFinancialXRay(
             accounts = listOf(activeCard, archivedCard),
             transactions = listOf(activePurchase, archivedPurchase)
         )
-        assertEquals(38, report.metrics.single { it.name == "Credit Utilization" }.score)
+        assertEquals(88, report.metrics.single { it.name == "Credit Utilization" }.score)
     }
 
 }
