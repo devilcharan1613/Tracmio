@@ -5,6 +5,10 @@ package com.tracmio.app.data
  * (LEND); negative means the user owes the contact (BORROW).
  */
 object PersonLedgerCalculator {
+    /** Returns the first non-archived account, or null when settlement/split cannot be recorded. */
+    fun firstActiveAccountId(accounts: List<com.tracmio.app.data.local.AccountEntity>): Long? =
+        accounts.firstOrNull { !it.isArchived }?.id
+
     /** A positive balance means money is received back; a negative balance means money is paid out. */
     fun settlementTransactionType(netBalancePaise: Long): String? = when {
         netBalancePaise > 0L -> "INCOME"
