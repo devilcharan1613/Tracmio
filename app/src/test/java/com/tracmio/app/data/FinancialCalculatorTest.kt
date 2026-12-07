@@ -247,4 +247,12 @@ class FinancialCalculatorTest {
         val afterRevert = NativeLedgerCalculator.adjustAllocationsForTransaction(afterSpend, "a1", "INCOME", 450.0)
         assertEquals(2000.0, NativeLedgerCalculator.parseAllocations(afterRevert.allocationsJson).first().allocatedAmount, 0.01)
     }
+    @Test
+    fun personLedgerSaturatesAtBothLongBoundsAndCanReverseSafely() {
+        assertEquals(Long.MAX_VALUE, PersonLedgerCalculator.applyDelta(Long.MAX_VALUE, "LEND", 1L))
+        assertEquals(Long.MIN_VALUE, PersonLedgerCalculator.applyDelta(Long.MIN_VALUE, "BORROW", 1L))
+        assertEquals(Long.MAX_VALUE - 1L, PersonLedgerCalculator.applyDelta(Long.MAX_VALUE, "LEND", 1L, -1))
+        assertEquals(Long.MIN_VALUE + 1L, PersonLedgerCalculator.applyDelta(Long.MIN_VALUE, "BORROW", 1L, -1))
+    }
+
 }
