@@ -7,6 +7,7 @@ import com.tracmio.app.DailyReminderReceiver
 import com.tracmio.app.data.local.*
 import com.tracmio.app.data.repository.FinanceRepository
 import com.tracmio.app.data.repository.cleanupRestoredAttachmentFiles
+import com.tracmio.app.data.repository.createUniqueRestoredAttachmentFile
 import com.tracmio.app.data.security.AppLockManager
 import com.tracmio.app.data.services.NativeBackupService
 import com.tracmio.app.ui.nativeapp.LiquidGlassSettings
@@ -254,7 +255,7 @@ class TracmioVaultRobolectricTest {
             }
             assertEquals("fresh_receipt.jpg", created.name)
             assertTrue(existing.exists())
-            assertContentEquals(byteArrayOf(9, 8, 7), existing.readBytes())
+            assertTrue(existing.readBytes().contentEquals(byteArrayOf(9, 8, 7)))
             assertTrue(created.exists())
         } finally {
             root.deleteRecursively()
