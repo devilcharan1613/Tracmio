@@ -96,4 +96,28 @@ class FinancialPaiseOverflowTest {
         )
         assertEquals(0L, NativeLedgerCalculator.loanRemainingPaise(loan, payments))
     }
+
+    @Test
+    fun debtPayoffInterestAndMonthlyBalancesSaturateInsteadOfWrapping() {
+        val loan = LoanEntity(
+            id = 99L,
+            name = "Extreme APR loan",
+            principal = 1.0,
+            principalPaise = Long.MAX_VALUE,
+            interestRate = Double.MAX_VALUE,
+            monthlyPayment = 100.0,
+            emiPaise = 10_000L
+        )
+
+        val result = NativeLedgerCalculator.simulateDebtPayoff(
+            loans = listOf(loan),
+            payments = emptyList(),
+            extraMonthlyPayment = 0.0,
+            isAvalanche = true
+        )
+
+        assertEquals(MoneyPaise.toRupees(Long.MAX_VALUE), result.totalInterestPaid, 0.0)
+        assertTrue(result.nonAmortizing)
+        assertTrue(result.totalMonths in 12..600)
+    }
 }
