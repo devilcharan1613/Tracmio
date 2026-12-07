@@ -188,12 +188,16 @@ class TracmioVaultRobolectricTest {
     @Test
     fun rolledBackBackupAttachmentCleanupDeletesOnlyCreatedFiles() {
         val root = createTempDir(prefix = "tracmio-restore-cleanup-")
-        val created = File(root, "created.jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        // Simulate a partially written attachment and a destination that was
+        // already removed. Cleanup must be best-effort and continue through both.
+        val partiallyWritten = File(root, "partial.jpg").apply { writeBytes(byteArrayOf(1, 2)) }
+        val alreadyMissing = File(root, "missing.jpg")
         val unrelated = File(root, "existing.jpg").apply { writeBytes(byteArrayOf(4, 5, 6)) }
 
         try {
-            cleanupRestoredAttachmentFiles(listOf(created))
-            assertFalse(created.exists())
+            cleanupRestoredAttachmentFiles(listOf(alreadyMissing, partiallyWritten))
+            assertFalse(partiallyWritten.exists())
+            assertFalse(alreadyMissing.exists())
             assertTrue(unrelated.exists())
         } finally {
             root.deleteRecursively()
