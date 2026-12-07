@@ -487,8 +487,8 @@ class FinanceRepository(private val db: TracmioDatabase) {
                         rejectedCount++
                         continue
                     }
-                    destFile.writeBytes(bytes)
                     createdAttachmentFiles += destFile
+                    destFile.writeBytes(bytes)
                     totalBytesRestored += bytes.size
                     if (origPath.isNotBlank()) {
                         restoredAttachmentPaths[origPath] = destFile.absolutePath
