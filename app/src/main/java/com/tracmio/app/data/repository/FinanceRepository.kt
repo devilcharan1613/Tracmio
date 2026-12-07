@@ -44,12 +44,14 @@ internal fun createUniqueRestoredAttachmentFile(
 internal fun cleanupRestoredAttachmentFiles(files: Iterable<File>): List<File> {
     val failures = mutableListOf<File>()
     files.forEach { file ->
-        val removed = runCatching { file.delete() }.getOrDefault(false)
-        // A security manager or filesystem provider can deny the follow-up
-        // existence check too. Treat an unverifiable destination as a cleanup
-        // failure so this diagnostic path never masks the original restore error.
+        // The delete result alone is not sufficient: another writer can recreate
+        // the path immediately, and unusual filesystem providers may report a
+        // successful delete while the destination remains. Verify the postcondition.
+        runCatching { file.delete() }
+        // If metadata access is denied, conservatively report the destination as
+        // unresolved rather than hiding a possible orphaned attachment.
         val remains = runCatching { file.exists() }.getOrDefault(true)
-        if (!removed && remains) failures += file
+        if (remains) failures += file
     }
     return failures
 }
