@@ -12,6 +12,19 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
+internal fun createUniqueRestoredAttachmentFile(
+    targetRoot: File,
+    safeName: String,
+    nextId: () -> String = { UUID.randomUUID().toString() }
+): File {
+    repeat(10) {
+        val candidate = File(targetRoot, "${nextId()}_$safeName")
+        // createNewFile is atomic and refuses to replace an existing user's file.
+        if (candidate.createNewFile()) return candidate
+    }
+    throw IllegalStateException("Unable to allocate a unique backup attachment destination.")
+}
+
 internal fun cleanupRestoredAttachmentFiles(files: Iterable<File>): List<File> {
     val failures = mutableListOf<File>()
     files.forEach { file ->
@@ -486,9 +499,11 @@ class FinanceRepository(private val db: TracmioDatabase) {
                         rejectedCount++
                         continue
                     }
-                    val safeName = "${UUID.randomUUID().toString().take(8)}_${relName.replace(Regex("[^A-Za-z0-9._-]"), "_")}"
-                    val destFile = File(targetRoot, safeName)
+                    val safeName = relName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    val destFile = createUniqueRestoredAttachmentFile(targetRoot, safeName)
                     if (!destFile.canonicalPath.startsWith(rootCanon + File.separator)) {
+                        // The generated child should always remain under targetRoot.
+                        destFile.delete()
                         rejectedCount++
                         continue
                     }
