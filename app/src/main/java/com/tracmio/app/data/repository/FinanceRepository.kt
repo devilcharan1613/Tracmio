@@ -435,7 +435,9 @@ class FinanceRepository(private val db: TracmioDatabase) {
             obj.optJSONArray("customTrackers") != null
         require(hasAnySection) { "Invalid backup structure: missing Tracmio ledger arrays." }
 
-        return db.withTransaction {
+        val createdAttachmentFiles = mutableListOf<File>()
+        val report = try {
+            db.withTransaction {
             if (mode == BackupRestoreMode.CLEAN_REPLACE) {
                 db.clearAllTables()
             }
@@ -482,6 +484,7 @@ class FinanceRepository(private val db: TracmioDatabase) {
                         continue
                     }
                     destFile.writeBytes(bytes)
+                    createdAttachmentFiles += destFile
                     totalBytesRestored += bytes.size
                     if (origPath.isNotBlank()) {
                         restoredAttachmentPaths[origPath] = destFile.absolutePath
@@ -1244,7 +1247,12 @@ class FinanceRepository(private val db: TracmioDatabase) {
                 details = summary,
                 restoredAttachmentMap = restoredAttachmentPaths.toMap()
             )
+            }
+        } catch (error: Throwable) {
+            createdAttachmentFiles.forEach { file -> runCatching { file.delete() } }
+            throw error
         }
+        return report
     }
 
     suspend fun importBackupJson(jsonText: String): Int {
