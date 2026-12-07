@@ -279,7 +279,6 @@ class FinancialCalculatorTest {
             listOf(Triple("LEND", 1L, 1), Triple("BORROW", 1L, 1))
         )
         assertEquals(null, overflowed)
-        assertEquals(Long.MAX_VALUE, Long.MAX_VALUE)
     }
 
     @Test
