@@ -291,4 +291,33 @@ class FinancialCalculatorTest {
         assertEquals(88, report.metrics.single { it.name == "Credit Utilization" }.score)
     }
 
+
+    @Test
+    fun creditUtilizationPrefersPaiseLimitOverStaleLegacyRupeeLimit() {
+        val card = AccountEntity(
+            id = 74L,
+            name = "Migrated Card",
+            accountType = "Credit Card",
+            creditLimit = 5000.0,
+            creditLimitPaise = 100_000L
+        )
+        val purchase = TransactionEntity(
+            id = 705L,
+            accountId = 74L,
+            type = "EXPENSE",
+            amount = 700.0,
+            amountPaise = 70_000L,
+            category = "Shopping"
+        )
+
+        val report = NativeIntelligenceCalculators.computeFinancialXRay(
+            accounts = listOf(card),
+            transactions = listOf(purchase)
+        )
+
+        // The paise limit (₹1,000) is authoritative; the stale ₹5,000
+        // legacy field must not understate 70% utilization as 14%.
+        assertEquals(38, report.metrics.single { it.name == "Credit Utilization" }.score)
+    }
+
 }
