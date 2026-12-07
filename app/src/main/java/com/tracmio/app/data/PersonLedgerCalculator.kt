@@ -5,6 +5,17 @@ package com.tracmio.app.data
  * (LEND); negative means the user owes the contact (BORROW).
  */
 object PersonLedgerCalculator {
+    /** A positive balance means money is received back; a negative balance means money is paid out. */
+    fun settlementTransactionType(netBalancePaise: Long): String? = when {
+        netBalancePaise > 0L -> "INCOME"
+        netBalancePaise < 0L -> "EXPENSE"
+        else -> null
+    }
+
+    /** Long.MIN_VALUE has no positive Long representation and must not be settled silently. */
+    fun settlementAmountPaise(netBalancePaise: Long): Long? =
+        if (netBalancePaise == Long.MIN_VALUE) null else kotlin.math.abs(netBalancePaise)
+
     fun deltaPaise(type: String, amountPaise: Long): Long {
         require(amountPaise >= 0L) { "Person ledger amount cannot be negative" }
         return when (type.trim().uppercase()) {
