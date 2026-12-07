@@ -242,6 +242,28 @@ class TracmioVaultRobolectricTest {
     }
 
     @Test
+    fun backupAttachmentCleanupReportsFilesThatRemainAfterDeleteReturnsTrue() {
+        val root = createTempDir(prefix = "tracmio-restore-cleanup-recreated-")
+        val path = File(root, "recreated.jpg").apply { writeBytes(byteArrayOf(6, 4, 2)) }
+        val recreated = object : File(root, "recreated.jpg") {
+            // Simulate a concurrent writer recreating the same destination after
+            // the delete call reports success.
+            override fun delete(): Boolean = true
+            override fun exists(): Boolean = true
+        }
+
+        try {
+            val failures = cleanupRestoredAttachmentFiles(listOf(recreated))
+            assertEquals(listOf(recreated), failures)
+            assertTrue(path.exists())
+            assertTrue(path.readBytes().contentEquals(byteArrayOf(6, 4, 2)))
+        } finally {
+            path.delete()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun backupAttachmentCleanupReportsFilesWhenExistenceCheckThrows() {
         val root = createTempDir(prefix = "tracmio-restore-cleanup-exists-")
         val path = File(root, "unverifiable.jpg").apply { writeBytes(byteArrayOf(3, 5, 7)) }
