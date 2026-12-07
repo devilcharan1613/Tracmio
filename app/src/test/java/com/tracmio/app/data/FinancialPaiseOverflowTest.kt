@@ -68,6 +68,26 @@ class FinancialPaiseOverflowTest {
     }
 
     @Test
+    fun safeToSpendAndTodayExpenseTotalsSaturateInsteadOfWrapping() {
+        val now = today()
+        val accounts = listOf(
+            AccountEntity(id = 10L, name = "Bank A", accountType = "Bank", balancePaise = Long.MAX_VALUE),
+            AccountEntity(id = 11L, name = "Bank B", accountType = "Bank", balancePaise = 1L)
+        )
+        val transactions = listOf(
+            TransactionEntity(id = 10L, accountId = 10L, type = "EXPENSE", amount = 1.0, amountPaise = Long.MAX_VALUE, category = "Food", timestamp = now),
+            TransactionEntity(id = 11L, accountId = 10L, type = "EXPENSE", amount = 1.0, amountPaise = 1L, category = "Food", timestamp = now)
+        )
+
+        val todaySummary = NativeLedgerCalculator.computeTodayExpenseSummary(accounts, transactions, now)
+        assertEquals(MoneyPaise.toRupees(Long.MAX_VALUE), todaySummary.todayExpense, 0.0)
+
+        val safeToSpend = NativeLedgerCalculator.computeSafeToSpend(accounts, emptyList(), now)
+        assertEquals(MoneyPaise.toRupees(Long.MAX_VALUE), safeToSpend.unallocatedBalance, 0.0)
+        assertTrue(safeToSpend.unallocatedBalance > 0.0)
+    }
+
+    @Test
     fun loanPaymentsSaturateBeforeRemainingPrincipalIsCalculated() {
         val loan = LoanEntity(id = 9L, name = "Test loan", principal = 1000.0, principalPaise = 100_000L)
         val payments = listOf(

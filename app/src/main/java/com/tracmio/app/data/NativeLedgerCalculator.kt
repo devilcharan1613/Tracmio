@@ -59,13 +59,15 @@ object NativeLedgerCalculator {
         val currentDay = cal.get(Calendar.DAY_OF_MONTH)
         val remainingDays = (daysInMonth - currentDay + 1).coerceAtLeast(1)
 
-        var unallocatedTotalPaise = 0L
-        for (acc in accounts) {
-            if (acc.isArchived || acc.accountType.equals("Credit Card", true)) continue
-            val balPaise = MoneyPaise.toPaise(FinancialCalculator.balance(acc, transactions).coerceAtLeast(0.0))
-            val allocatedPaise = parseAllocations(acc.allocationsJson).sumOf { MoneyPaise.toPaise(it.allocatedAmount) }
-            unallocatedTotalPaise += (balPaise - allocatedPaise).coerceAtLeast(0L)
-        }
+        val unallocatedTotalPaise = sumPaiseSaturated(accounts.asSequence().filter { acc ->
+            !acc.isArchived && !acc.accountType.equals("Credit Card", true)
+        }.map { acc ->
+            val balancePaise = MoneyPaise.toPaise(FinancialCalculator.balance(acc, transactions).coerceAtLeast(0.0))
+            val allocatedPaise = sumPaiseSaturated(parseAllocations(acc.allocationsJson).map {
+                MoneyPaise.toPaise(it.allocatedAmount)
+            })
+            (balancePaise - allocatedPaise).coerceAtLeast(0L)
+        }.asIterable())
         val unallocatedTotal = MoneyPaise.toRupees(unallocatedTotalPaise)
 
         val todaySummary = computeTodayExpenseSummary(accounts, transactions, nowMillis)
@@ -90,7 +92,9 @@ object NativeLedgerCalculator {
         val todayExpenses = transactions.filter {
             it.type.equals("EXPENSE", true) && dayKey(it.timestamp) == todayKey && it.amount.isFinite() && it.amount > 0.0
         }
-        val sumPaise = todayExpenses.sumOf { if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount) }
+        val sumPaise = sumPaiseSaturated(todayExpenses.map {
+            if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount)
+        })
         return TodaySummary(
             todayTxCount = todayExpenses.size,
             todayExpense = MoneyPaise.toRupees(sumPaise)
