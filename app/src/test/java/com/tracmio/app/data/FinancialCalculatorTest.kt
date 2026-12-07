@@ -248,6 +248,12 @@ class FinancialCalculatorTest {
         assertEquals(2000.0, NativeLedgerCalculator.parseAllocations(afterRevert.allocationsJson).first().allocatedAmount, 0.01)
     }
     @Test
+    fun personLedgerRepeatUsesLegacyRupeesWhenPaiseFieldIsMissing() {
+        assertEquals(12_345L, PersonLedgerCalculator.effectiveAmountPaise(12_345L, 999.99))
+        assertEquals(12_345L, PersonLedgerCalculator.effectiveAmountPaise(0L, 123.45))
+    }
+
+    @Test
     fun personLedgerSaturatesAtBothLongBoundsAndCanReverseSafely() {
         assertEquals(Long.MAX_VALUE, PersonLedgerCalculator.applyDelta(Long.MAX_VALUE, "LEND", 1L))
         assertEquals(Long.MIN_VALUE, PersonLedgerCalculator.applyDelta(Long.MIN_VALUE, "BORROW", 1L))
