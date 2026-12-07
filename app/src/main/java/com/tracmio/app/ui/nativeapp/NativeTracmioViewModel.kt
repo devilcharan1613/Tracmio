@@ -1367,8 +1367,50 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
     fun settlePerson(person: PersonEntity) {
         val repo = requireRepo() ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            repo.updatePerson(person.copy(netBalance = 0.0, netBalancePaise = 0L))
-            statusMessageFlow.value = "Settled balance with ${person.name}"
+            try {
+                repo.runInTransaction {
+                    val current = repo.persons.first().firstOrNull { it.id == person.id }
+                        ?: throw IllegalStateException("Person no longer exists")
+                    val balancePaise = if (current.netBalancePaise != 0L) {
+                        current.netBalancePaise
+                    } else {
+                        MoneyPaise.toPaise(current.netBalance)
+                    }
+                    val settlementType = PersonLedgerCalculator.settlementTransactionType(balancePaise)
+                    if (settlementType == null) {
+                        repo.updatePerson(current.copy(netBalance = 0.0, netBalancePaise = 0L))
+                        return@runInTransaction
+                    }
+                    val amountPaise = PersonLedgerCalculator.settlementAmountPaise(balancePaise)
+                        ?: throw ArithmeticException("Person balance exceeds the supported paise range")
+                    val account = repo.accounts.first().firstOrNull { !it.isArchived }
+                        ?: throw IllegalStateException("Create an active account before settling a person")
+                    val amount = MoneyPaise.toRupees(amountPaise)
+                    repo.insertTransaction(
+                        TransactionEntity(
+                            accountId = account.id,
+                            type = settlementType,
+                            amount = amount,
+                            amountPaise = amountPaise,
+                            category = "Borrow/Lend Settlement",
+                            subcategory = "Person: ${current.name}",
+                            personId = current.id,
+                            paymentMethod = "Cash",
+                            note = if (settlementType == "INCOME") {
+                                "Received settlement from ${current.name}"
+                            } else {
+                                "Paid settlement to ${current.name}"
+                            }
+                        )
+                    )
+                    repo.updatePerson(current.copy(netBalance = 0.0, netBalancePaise = 0L))
+                }
+                statusMessageFlow.value = "Settled balance with ${person.name}"
+            } catch (error: ArithmeticException) {
+                statusMessageFlow.value = "Settlement was not saved because the balance exceeds the supported range"
+            } catch (error: IllegalStateException) {
+                statusMessageFlow.value = error.message ?: "Could not settle this person"
+            }
         }
     }
 
