@@ -1449,6 +1449,7 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                 repo.runInTransaction {
                     resolvedNames.forEach { personName ->
                         val person = resolveTransactionPerson(repo, personName)
+                            ?: throw IllegalStateException("Could not resolve split recipient")
                         val amountPaise = MoneyPaise.toPaise(perRecipient)
                         adjustPersonLedger(repo, person, "LEND", amountPaise)
                         repo.insertTransaction(
