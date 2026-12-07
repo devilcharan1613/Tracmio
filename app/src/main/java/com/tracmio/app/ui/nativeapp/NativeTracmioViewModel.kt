@@ -1398,7 +1398,6 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
 
         viewModelScope.launch(Dispatchers.IO) {
             val accId = repo.accounts.first().firstOrNull()?.id ?: 1L
-            val existingPeople = repo.persons.first()
             val perRecipient = if (cleanNames.isNotEmpty()) {
                 perPerson
             } else {
