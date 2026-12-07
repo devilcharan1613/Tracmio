@@ -1439,7 +1439,6 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         val cleanTitle = TracmioSecurityEngine.sanitizeInput(splitNote, 80).ifBlank { "Smart Split" }
 
         viewModelScope.launch(Dispatchers.IO) {
-            val accId = repo.accounts.first().firstOrNull()?.id ?: 1L
             val perRecipient = if (cleanNames.isNotEmpty()) {
                 perPerson
             } else {
@@ -1447,6 +1446,8 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             }
             try {
                 repo.runInTransaction {
+                    val activeAccountId = PersonLedgerCalculator.firstActiveAccountId(repo.accounts.first())
+                        ?: throw IllegalStateException("Create an active account before saving Smart Split")
                     resolvedNames.forEach { personName ->
                         val person = resolveTransactionPerson(repo, personName)
                             ?: throw IllegalStateException("Could not resolve split recipient")
@@ -1454,7 +1455,7 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                         adjustPersonLedger(repo, person, "LEND", amountPaise)
                         repo.insertTransaction(
                             TransactionEntity(
-                                accountId = accId,
+                                accountId = activeAccountId,
                                 type = "LEND",
                                 amount = perRecipient,
                                 amountPaise = amountPaise,
