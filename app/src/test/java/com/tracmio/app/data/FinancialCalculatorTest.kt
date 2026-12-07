@@ -232,4 +232,92 @@ class FinancialCalculatorTest {
         val afterRevert = NativeLedgerCalculator.adjustAllocationsForTransaction(afterSpend, "a1", "INCOME", 450.0)
         assertEquals(2000.0, NativeLedgerCalculator.parseAllocations(afterRevert.allocationsJson).first().allocatedAmount, 0.01)
     }
+
+    @Test
+    fun creditUtilizationCountsOutstandingCardPurchasesAndRespectsRepayments() {
+        val card = AccountEntity(
+            id = 71L,
+            name = "Credit Card",
+            accountType = "Credit Card",
+            balancePaise = 0L,
+            creditLimit = 1000.0,
+            creditLimitPaise = 100_000L
+        )
+        val purchase = TransactionEntity(
+            id = 701L, accountId = 71L, type = "EXPENSE",
+            amount = 700.0, amountPaise = 70_000L, category = "Shopping"
+        )
+
+        val atThirtyPercent = NativeIntelligenceCalculators.computeFinancialXRay(
+            accounts = listOf(card),
+            transactions = listOf(purchase)
+        )
+        assertEquals(38, atThirtyPercent.metrics.single { it.name == "Credit Utilization" }.score)
+
+        val repayment = TransactionEntity(
+            id = 702L, accountId = 71L, type = "INCOME",
+            amount = 300.0, amountPaise = 30_000L, category = "Card Payment"
+        )
+        val atTwentyPercent = NativeIntelligenceCalculators.computeFinancialXRay(
+            accounts = listOf(card),
+            transactions = listOf(purchase, repayment)
+        )
+        assertEquals(62, atTwentyPercent.metrics.single { it.name == "Credit Utilization" }.score)
+    }
+
+    @Test
+    fun creditUtilizationUsesPaiseLimitAndIgnoresArchivedCards() {
+        val activeCard = AccountEntity(
+            id = 72L, name = "Active Card", accountType = "Credit Card",
+            creditLimitPaise = 100_000L
+        )
+        val archivedCard = AccountEntity(
+            id = 73L, name = "Archived Card", accountType = "Credit Card",
+            creditLimitPaise = 100_000L, isArchived = true
+        )
+        val activePurchase = TransactionEntity(
+            id = 703L, accountId = 72L, type = "EXPENSE",
+            amount = 200.0, amountPaise = 20_000L, category = "Travel"
+        )
+        val archivedPurchase = TransactionEntity(
+            id = 704L, accountId = 73L, type = "EXPENSE",
+            amount = 900.0, amountPaise = 90_000L, category = "Travel"
+        )
+
+        val report = NativeIntelligenceCalculators.computeFinancialXRay(
+            accounts = listOf(activeCard, archivedCard),
+            transactions = listOf(activePurchase, archivedPurchase)
+        )
+        assertEquals(88, report.metrics.single { it.name == "Credit Utilization" }.score)
+    }
+
+
+    @Test
+    fun creditUtilizationPrefersPaiseLimitOverStaleLegacyRupeeLimit() {
+        val card = AccountEntity(
+            id = 74L,
+            name = "Migrated Card",
+            accountType = "Credit Card",
+            creditLimit = 5000.0,
+            creditLimitPaise = 100_000L
+        )
+        val purchase = TransactionEntity(
+            id = 705L,
+            accountId = 74L,
+            type = "EXPENSE",
+            amount = 700.0,
+            amountPaise = 70_000L,
+            category = "Shopping"
+        )
+
+        val report = NativeIntelligenceCalculators.computeFinancialXRay(
+            accounts = listOf(card),
+            transactions = listOf(purchase)
+        )
+
+        // The paise limit (₹1,000) is authoritative; the stale ₹5,000
+        // legacy field must not understate 70% utilization as 14%.
+        assertEquals(38, report.metrics.single { it.name == "Credit Utilization" }.score)
+    }
+
 }
