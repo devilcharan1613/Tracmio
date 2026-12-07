@@ -207,11 +207,11 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         val totalBal = MoneyPaise.roundRupees(activeAccounts.sumOf { FinancialCalculator.balance(it, core.transactions) })
         val totalInc = MoneyPaise.toRupees(
             core.transactions.filter { it.type.equals("INCOME", true) }
-                .sumOf { if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount) }
+                .let { matchingTransactions -> MoneyPaise.sumPaiseSaturated(matchingTransactions.map { if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount) }) }
         )
         val totalExp = MoneyPaise.toRupees(
             core.transactions.filter { it.type.equals("EXPENSE", true) }
-                .sumOf { if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount) }
+                .let { matchingTransactions -> MoneyPaise.sumPaiseSaturated(matchingTransactions.map { if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount) }) }
         )
 
         val mergedCategories = buildList {

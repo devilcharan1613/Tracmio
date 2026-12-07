@@ -4,6 +4,15 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 object MoneyPaise {
+    /** Adds signed paise values without allowing overflow to wrap a financial total. */
+    fun sumPaiseSaturated(values: Iterable<Long>): Long = values.fold(0L) { total, value ->
+        when {
+            value > 0L && total > Long.MAX_VALUE - value -> Long.MAX_VALUE
+            value < 0L && total < Long.MIN_VALUE - value -> Long.MIN_VALUE
+            else -> total + value
+        }
+    }
+
     fun toPaise(rupees: Double): Long {
         if (!rupees.isFinite()) return 0L
         return BigDecimal.valueOf(rupees)
