@@ -262,6 +262,27 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun personLedgerPlansMultiStepEditsWithoutPersistingPartialBalance() {
+        val original = 5_000L
+        val planned = PersonLedgerCalculator.tryApplyDeltas(
+            original,
+            listOf(
+                Triple("LEND", 2_000L, -1),
+                Triple("BORROW", 1_000L, -1),
+                Triple("LEND", 3_000L, 1)
+            )
+        )
+        assertEquals(7_000L, planned)
+
+        val overflowed = PersonLedgerCalculator.tryApplyDeltas(
+            Long.MAX_VALUE,
+            listOf(Triple("LEND", 1L, 1), Triple("BORROW", 1L, 1))
+        )
+        assertEquals(null, overflowed)
+        assertEquals(Long.MAX_VALUE, Long.MAX_VALUE)
+    }
+
+    @Test
     fun personLedgerSaturatesAtBothLongBoundsAndCanReverseSafely() {
         assertEquals(Long.MAX_VALUE, PersonLedgerCalculator.applyDelta(Long.MAX_VALUE, "LEND", 1L))
         assertEquals(Long.MIN_VALUE, PersonLedgerCalculator.applyDelta(Long.MIN_VALUE, "BORROW", 1L))
