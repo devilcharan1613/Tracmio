@@ -822,7 +822,13 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
     private suspend fun adjustPersonLedger(repo: FinanceRepository, person: PersonEntity?, type: String, amountPaise: Long) {
         if (person == null || amountPaise == 0L) return
         val direction = if (amountPaise < 0L) -1 else 1
-        val next = PersonLedgerCalculator.applyDelta(person.netBalancePaise, type, kotlin.math.abs(amountPaise), direction)
+        val magnitude = kotlin.math.abs(amountPaise)
+        val next = PersonLedgerCalculator.tryApplyDelta(
+            person.netBalancePaise,
+            type,
+            magnitude,
+            direction
+        ) ?: throw ArithmeticException("Person balance exceeds the supported paise range")
         repo.updatePerson(person.copy(netBalance = MoneyPaise.toRupees(next), netBalancePaise = next))
     }
 
