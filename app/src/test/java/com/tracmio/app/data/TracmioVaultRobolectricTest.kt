@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.tracmio.app.DailyReminderReceiver
 import com.tracmio.app.data.local.*
 import com.tracmio.app.data.repository.FinanceRepository
+import com.tracmio.app.data.repository.cleanupRestoredAttachmentFiles
 import com.tracmio.app.data.security.AppLockManager
 import com.tracmio.app.data.services.NativeBackupService
 import com.tracmio.app.ui.nativeapp.LiquidGlassSettings
@@ -181,6 +182,21 @@ class TracmioVaultRobolectricTest {
             db.close()
             freshDb.close()
             receiptFile.delete()
+        }
+    }
+
+    @Test
+    fun rolledBackBackupAttachmentCleanupDeletesOnlyCreatedFiles() {
+        val root = createTempDir(prefix = "tracmio-restore-cleanup-")
+        val created = File(root, "created.jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val unrelated = File(root, "existing.jpg").apply { writeBytes(byteArrayOf(4, 5, 6)) }
+
+        try {
+            cleanupRestoredAttachmentFiles(listOf(created))
+            assertFalse(created.exists())
+            assertTrue(unrelated.exists())
+        } finally {
+            root.deleteRecursively()
         }
     }
 
