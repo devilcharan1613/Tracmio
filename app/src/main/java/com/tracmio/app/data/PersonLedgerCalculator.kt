@@ -14,8 +14,17 @@ object PersonLedgerCalculator {
         }
     }
 
+    /**
+     * Applies a ledger mutation without allowing imported or legacy extreme
+     * balances to wrap or crash the transaction flow.
+     */
     fun applyDelta(currentBalancePaise: Long, type: String, amountPaise: Long, direction: Int = 1): Long {
         require(direction == 1 || direction == -1) { "Direction must be 1 or -1" }
-        return Math.addExact(currentBalancePaise, Math.multiplyExact(deltaPaise(type, amountPaise), direction.toLong()))
+        val delta = Math.multiplyExact(deltaPaise(type, amountPaise), direction.toLong())
+        return when {
+            delta > 0L && currentBalancePaise > Long.MAX_VALUE - delta -> Long.MAX_VALUE
+            delta < 0L && currentBalancePaise < Long.MIN_VALUE - delta -> Long.MIN_VALUE
+            else -> currentBalancePaise + delta
+        }
     }
 }
