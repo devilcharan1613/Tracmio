@@ -242,6 +242,25 @@ class TracmioVaultRobolectricTest {
     }
 
     @Test
+    fun backupAttachmentCleanupReportsFilesWhenExistenceCheckThrows() {
+        val root = createTempDir(prefix = "tracmio-restore-cleanup-exists-")
+        val path = File(root, "unverifiable.jpg").apply { writeBytes(byteArrayOf(3, 5, 7)) }
+        val unverifiable = object : File(root, "unverifiable.jpg") {
+            override fun delete(): Boolean = false
+            override fun exists(): Boolean = throw SecurityException("simulated metadata denial")
+        }
+
+        try {
+            val failures = cleanupRestoredAttachmentFiles(listOf(unverifiable))
+            assertEquals(listOf(unverifiable), failures)
+            assertTrue(path.exists())
+        } finally {
+            path.delete()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun restoredAttachmentRootRejectsSymlinkOutsideApplicationFiles() {
         val appFiles = createTempDir(prefix = "tracmio-restore-root-")
         val outside = createTempDir(prefix = "tracmio-restore-outside-")
