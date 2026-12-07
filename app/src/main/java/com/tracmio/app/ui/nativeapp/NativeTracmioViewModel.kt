@@ -1404,39 +1404,30 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             } else {
                 MoneyPaise.roundRupees(perPerson * shareCount)
             }
-            repo.runInTransaction {
-                resolvedNames.forEach { personName ->
-                    repo.insertTransaction(
-                        TransactionEntity(
-                            accountId = accId,
-                            type = "LEND",
-                            amount = perRecipient,
-                            amountPaise = MoneyPaise.toPaise(perRecipient),
-                            category = "Smart Split",
-                            subcategory = "Person: $personName",
-                            paymentMethod = "UPI",
-                            note = "⚡ $cleanTitle · Split with $personName"
-                        )
-                    )
-                    val matched = existingPeople.firstOrNull { it.name.equals(personName, ignoreCase = true) }
-                    if (matched != null) {
-                        val updatedBal = MoneyPaise.roundRupees(matched.netBalance + perRecipient)
-                        repo.updatePerson(
-                            matched.copy(
-                                netBalance = updatedBal,
-                                netBalancePaise = MoneyPaise.toPaise(updatedBal)
-                            )
-                        )
-                    } else {
-                        repo.insertPerson(
-                            PersonEntity(
-                                name = personName,
-                                netBalance = perRecipient,
-                                netBalancePaise = MoneyPaise.toPaise(perRecipient)
+            try {
+                repo.runInTransaction {
+                    resolvedNames.forEach { personName ->
+                        val person = resolveTransactionPerson(repo, personName)
+                        val amountPaise = MoneyPaise.toPaise(perRecipient)
+                        adjustPersonLedger(repo, person, "LEND", amountPaise)
+                        repo.insertTransaction(
+                            TransactionEntity(
+                                accountId = accId,
+                                type = "LEND",
+                                amount = perRecipient,
+                                amountPaise = amountPaise,
+                                category = "Smart Split",
+                                subcategory = "Person: $personName",
+                                personId = person.id,
+                                paymentMethod = "UPI",
+                                note = "⚡ $cleanTitle · Split with $personName"
                             )
                         )
                     }
                 }
+            } catch (_: ArithmeticException) {
+                statusMessageFlow.value = "Smart Split was not saved because a person's balance exceeds the supported range"
+                return@launch
             }
             statusMessageFlow.value = "Saved Smart Split (${settingsFlow.value.currencySymbol}${"%,.0f".format(perRecipient * resolvedNames.size)} lent)"
         }
