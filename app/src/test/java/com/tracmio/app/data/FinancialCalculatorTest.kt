@@ -28,6 +28,14 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun personLedgerUsesPaiseAuthorityWhenReversingAndLegacyFallbackWhenMissing() {
+        // A migrated row may retain a stale rupee mirror; reversal must use paise.
+        assertEquals(7_000L, PersonLedgerCalculator.effectiveAmountPaise(7_000L, 500.0))
+        // Pre-paise rows still need a deterministic fallback for edit/delete.
+        assertEquals(12_345L, PersonLedgerCalculator.effectiveAmountPaise(0L, 123.45))
+    }
+
+    @Test
     fun accountBalanceAndMathEvaluatorWork() {
         val acc = AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balance = 1000.0)
         val txs = listOf(
