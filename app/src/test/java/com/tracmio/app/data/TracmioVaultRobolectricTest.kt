@@ -241,6 +241,27 @@ class TracmioVaultRobolectricTest {
     }
 
     @Test
+    fun restoredAttachmentAllocationNeverOverwritesAnExistingFile() {
+        val root = createTempDir(prefix = "tracmio-restore-unique-")
+        val existing = File(root, "collision_receipt.jpg").apply {
+            writeBytes(byteArrayOf(9, 8, 7))
+        }
+        val ids = ArrayDeque(listOf("collision", "fresh"))
+
+        try {
+            val created = createUniqueRestoredAttachmentFile(root, "receipt.jpg") {
+                ids.removeFirst()
+            }
+            assertEquals("fresh_receipt.jpg", created.name)
+            assertTrue(existing.exists())
+            assertContentEquals(byteArrayOf(9, 8, 7), existing.readBytes())
+            assertTrue(created.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun monthlyBackupPrefsAndReminderChannelWork() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = PreferencesAndThemeStore(context)
