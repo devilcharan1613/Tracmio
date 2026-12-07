@@ -34,6 +34,23 @@ object PersonLedgerCalculator {
     }
 
     /**
+     * Applies a sequence of ledger deltas in memory and returns a result only
+     * when every intermediate balance is exactly representable. Callers can
+     * calculate edit/reversal sequences before writing any person or transaction
+     * rows, then persist the returned balance in the same database transaction.
+     */
+    fun tryApplyDeltas(
+        currentBalancePaise: Long,
+        deltas: List<Triple<String, Long, Int>>
+    ): Long? {
+        var balance = currentBalancePaise
+        for ((type, amountPaise, direction) in deltas) {
+            balance = tryApplyDelta(balance, type, amountPaise, direction) ?: return null
+        }
+        return balance
+    }
+
+    /**
      * Applies a ledger mutation without allowing imported or legacy extreme
      * balances to wrap or crash the transaction flow.
      */
