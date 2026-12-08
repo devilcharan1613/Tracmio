@@ -395,6 +395,42 @@ class TracmioVaultRobolectricTest {
     }
 
     @Test
+    fun cleanReplaceRejectsMalformedEntityArrayWithoutClearingExistingData() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, TracmioDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = FinanceRepository(db)
+            repo.insertAccount(
+                AccountEntity(name = "Preserve Existing", accountType = "Bank", balance = 875.50, balancePaise = 87_550L)
+            )
+
+            val malformedBackups = listOf(
+                """{"accounts":[null]}""",
+                """{"accounts":"not-an-array"}""",
+                """{"accounts":[{"name":"partial"},false]}"""
+            )
+            malformedBackups.forEach { payload ->
+                val failure = runCatching {
+                    repo.restoreBackupJson(
+                        payload,
+                        FinanceRepository.BackupRestoreMode.CLEAN_REPLACE,
+                        context.filesDir
+                    )
+                }.exceptionOrNull()
+
+                assertTrue("Malformed backup must be rejected: $payload", failure is IllegalArgumentException)
+                val preserved = repo.accounts.first().single()
+                assertEquals("Preserve Existing", preserved.name)
+                assertEquals(87_550L, preserved.balancePaise)
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun monthlyBackupPrefsAndReminderChannelWork() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = PreferencesAndThemeStore(context)
