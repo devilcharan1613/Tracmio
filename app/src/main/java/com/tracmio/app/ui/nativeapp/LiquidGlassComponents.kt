@@ -93,9 +93,21 @@ fun TracmioWordmark(fontSize: androidx.compose.ui.unit.TextUnit = 24.sp) {
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .offset(x = 1.dp, y = (-2).dp)
-                    .size(width = 9.dp, height = 5.dp)
+                    .size(width = 10.dp, height = 7.dp)
             ) {
-                drawOval(color = leafColor, topLeft = Offset.Zero, size = Size(size.width, size.height))
+                val leaf = Path().apply {
+                    moveTo(size.width * 0.08f, size.height * 0.88f)
+                    cubicTo(size.width * 0.12f, size.height * 0.30f, size.width * 0.52f, size.height * 0.02f, size.width * 0.96f, size.height * 0.08f)
+                    cubicTo(size.width * 0.90f, size.height * 0.62f, size.width * 0.52f, size.height * 0.98f, size.width * 0.08f, size.height * 0.88f)
+                    close()
+                }
+                drawPath(path = leaf, color = leafColor)
+                drawLine(
+                    color = Color(0xFFBBF7D0),
+                    start = Offset(size.width * 0.18f, size.height * 0.82f),
+                    end = Offset(size.width * 0.78f, size.height * 0.24f),
+                    strokeWidth = 0.8.dp.toPx()
+                )
             }
         }
         Text("o", color = leafColor, fontSize = fontSize, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, letterSpacing = (-0.8).sp)
