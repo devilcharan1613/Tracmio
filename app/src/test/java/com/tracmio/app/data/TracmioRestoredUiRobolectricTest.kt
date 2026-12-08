@@ -171,8 +171,12 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.onNodeWithTag("dashboard_hero_income_value").assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard_hero_expense_value").assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard_hero_savings_value").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Income").assertExists()
+        composeRule.onNodeWithContentDescription("Expenses").assertExists()
+        composeRule.onNodeWithContentDescription("Savings").assertExists()
 
         composeRule.onNodeWithTag("dashboard_monthly_pace_card").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Monthly Pace").assertExists()
         composeRule.onNodeWithText("MONTHLY PACE").assertIsDisplayed()
 
         // Net Worth now lives in the single hero card, not a duplicate Quick Stats tile.
@@ -196,6 +200,9 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_quick_actions"))
         composeRule.onNodeWithTag("dashboard_quick_actions").assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard_action_add").assertIsDisplayed()
+        listOf("Add", "Transfer", "Accounts", "Budgets", "Goals", "Reports").forEach { label ->
+            composeRule.onNodeWithContentDescription(label).assertExists()
+        }
         composeRule.onNodeWithTag("dashboard_savings_goals").assertDoesNotExist()
         composeRule.onNodeWithTag("dashboard_upcoming_bills").assertDoesNotExist()
 
