@@ -6,11 +6,23 @@ import org.junit.Test
 
 class MoneyPaiseValidationTest {
     @Test
-    fun parsesPlainAndGroupedRupeeAmountsExactly() {
-        assertEquals(12345L, MoneyPaise.parsePaiseOrNull("123.45"))
-        assertEquals(123456789L, MoneyPaise.parsePaiseOrNull("₹12,34,567.89"))
-        assertEquals(50000L, MoneyPaise.parsePaiseOrNull("Rs. 500"))
-        assertEquals(-125L, MoneyPaise.parsePaiseOrNull("-1.25"))
+    fun parsesPlainRupeeAmountExactly() {
+        assertEquals("plain decimal", 12345L, MoneyPaise.parsePaiseOrNull("123.45"))
+    }
+
+    @Test
+    fun parsesIndianGroupedRupeeAmountExactly() {
+        assertEquals("Indian grouping with rupee prefix", 123456789L, MoneyPaise.parsePaiseOrNull("₹12,34,567.89"))
+    }
+
+    @Test
+    fun parsesRsPrefixedAmountExactly() {
+        assertEquals("Rs prefix", 50000L, MoneyPaise.parsePaiseOrNull("Rs. 500"))
+    }
+
+    @Test
+    fun parsesNegativeRupeeAmountExactly() {
+        assertEquals("negative amount", -125L, MoneyPaise.parsePaiseOrNull("-1.25"))
     }
 
     @Test
