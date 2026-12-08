@@ -64,6 +64,7 @@ class TracmioRestoredUiRobolectricTest {
     fun topBarShowsBrandSearchNotificationsAndPrivacyWithoutProfileOrAdd() {
         val settings = LiquidGlassSettings(userName = "Charan")
         val palette = ThemePresets.getPalette(settings.themePreset)
+        val navigatedRoutes = mutableListOf<String>()
 
         composeRule.setContent {
             TracmioNativeTheme(settings = settings) {
@@ -73,7 +74,7 @@ class TracmioRestoredUiRobolectricTest {
                     onSingleTapPrivacy = {},
                     onTripleTapStealth = {},
                     onQuickAdd = {},
-                    onNavigate = {}
+                    onNavigate = { navigatedRoutes += it }
                 )
             }
         }
@@ -87,6 +88,9 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.onNodeWithTag("privacy_eye_button").assertIsDisplayed()
         composeRule.onNodeWithTag("topbar_quick_add_button").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Profile").assertDoesNotExist()
+        composeRule.onNodeWithTag("topbar_search_button").performClick()
+        composeRule.onNodeWithTag("topbar_notifications_button").performClick()
+        assertEquals(listOf("global_search", "reminders"), navigatedRoutes)
     }
 
     @Test
@@ -118,6 +122,24 @@ class TracmioRestoredUiRobolectricTest {
                     category = "Other",
                     note = "Friend lend",
                     timestamp = now
+                ),
+                TransactionEntity(
+                    id = 3L,
+                    accountId = 1L,
+                    type = "INCOME",
+                    amount = 15000.0,
+                    amountPaise = 1_500_000L,
+                    category = "Salary",
+                    timestamp = now
+                ),
+                TransactionEntity(
+                    id = 4L,
+                    accountId = 1L,
+                    type = "EXPENSE",
+                    amount = 5000.0,
+                    amountPaise = 500_000L,
+                    category = "Bills",
+                    timestamp = now
                 )
             ),
             totalBalance = 10000.0,
@@ -147,6 +169,9 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.onNodeWithText("Income").assertIsDisplayed()
         composeRule.onNodeWithText("Expenses").assertIsDisplayed()
         composeRule.onNodeWithText("Savings").assertIsDisplayed()
+        composeRule.onNodeWithText("₹15,000").assertIsDisplayed()
+        composeRule.onNodeWithText("₹5,000").assertIsDisplayed()
+        composeRule.onNodeWithText("₹10,000").assertIsDisplayed()
 
         composeRule.onNodeWithTag("dashboard_monthly_pace_card").assertIsDisplayed()
         composeRule.onNodeWithText("MONTHLY PACE").assertIsDisplayed()
