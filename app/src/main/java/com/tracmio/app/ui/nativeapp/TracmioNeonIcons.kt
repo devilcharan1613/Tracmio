@@ -71,24 +71,24 @@ internal fun tracmioIconFor(moduleId: String): ImageVector = when (tracmioIconKe
     "income" -> Icons.Filled.ArrowDownward
     "expense" -> Icons.Filled.ArrowUpward
     "transfer" -> Icons.Filled.SwapHoriz
-    "borrow" -> Icons.Filled.South
-    "lend" -> Icons.Filled.North
+    "borrow" -> Icons.Filled.ArrowDownward
+    "lend" -> Icons.Filled.ArrowUpward
     "categories" -> Icons.Filled.Category
     "layers" -> Icons.Filled.Layers
     "budgets" -> Icons.Filled.PieChart
     "goals" -> Icons.Filled.TrackChanges
     "debt" -> Icons.Filled.Calculate
     "credit_card" -> Icons.Filled.CreditCard
-    "subscriptions" -> Icons.Filled.EventRepeat
+    "subscriptions" -> Icons.Filled.CalendarToday
     "trackers" -> Icons.Filled.ShowChart
     "reports" -> Icons.Filled.BarChart
-    "charts" -> Icons.Filled.DonutLarge
+    "charts" -> Icons.Filled.PieChart
     "reminders" -> Icons.Filled.Notifications
-    "streak" -> Icons.Filled.LocalFireDepartment
+    "streak" -> Icons.Filled.TrendingUp
     "people" -> Icons.Filled.Groups
     "insights" -> Icons.Filled.AutoAwesome
     "tools" -> Icons.Filled.AutoAwesomeMosaic
-    "dashboard_custom" -> Icons.Filled.DashboardCustomize
+    "dashboard_custom" -> Icons.Filled.Dashboard
     "theme" -> Icons.Filled.Palette
     "animation" -> Icons.Filled.PlayArrow
     "backup" -> Icons.Filled.CloudUpload
@@ -100,12 +100,12 @@ internal fun tracmioIconFor(moduleId: String): ImageVector = when (tracmioIconKe
     "help" -> Icons.AutoMirrored.Filled.MenuBook
     "about" -> Icons.Filled.Info
     "search" -> Icons.Filled.Search
-    "receipt" -> Icons.Filled.ReceiptLong
+    "receipt" -> Icons.AutoMirrored.Filled.ReceiptLong
     "wishlist" -> Icons.Filled.Favorite
-    "rewards" -> Icons.Filled.CardGiftcard
+    "rewards" -> Icons.Filled.Star
     "calculator" -> Icons.Filled.Calculate
     "savings" -> Icons.Filled.Savings
-    "calendar" -> Icons.Filled.CalendarMonth
+    "calendar" -> Icons.Filled.CalendarToday
     "sync" -> Icons.Filled.Sync
     "data" -> Icons.Filled.Storage
     "more" -> Icons.Filled.MoreHoriz
