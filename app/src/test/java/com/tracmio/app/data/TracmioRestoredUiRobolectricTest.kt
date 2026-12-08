@@ -73,7 +73,6 @@ class TracmioRestoredUiRobolectricTest {
                     palette = palette,
                     onSingleTapPrivacy = {},
                     onTripleTapStealth = {},
-                    onQuickAdd = {},
                     onNavigate = { navigatedRoutes += it }
                 )
             }
