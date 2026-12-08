@@ -12,6 +12,56 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
+private val RESTORABLE_BACKUP_ARRAY_KEYS = listOf(
+    "accounts", "transactions", "budgets", "goals", "loans", "persons", "categories",
+    "customTrackers", "goalContributions", "loanPayments", "trackerFolders", "trackerEntries",
+    "subscriptions", "academicEvents", "reminders", "khataEntries", "wishlistCooldowns",
+    "cashbackRewards", "pricePerUseItems"
+)
+
+private val RESTORABLE_ENTITY_IDENTITY_KEYS = mapOf(
+    "accounts" to setOf("name"), "transactions" to setOf("amount", "amountPaise", "stableUid"),
+    "budgets" to setOf("category", "monthlyLimit", "limitPaise"), "goals" to setOf("title", "name", "targetAmount", "targetPaise"),
+    "loans" to setOf("name", "lender", "principal", "principalPaise"), "persons" to setOf("name"),
+    "categories" to setOf("name"), "customTrackers" to setOf("title"),
+    "goalContributions" to setOf("amount", "amountPaise", "goalId"), "loanPayments" to setOf("amount", "amountPaise", "loanId"),
+    "trackerFolders" to setOf("folderName"), "trackerEntries" to setOf("trackerId", "deltaValue"),
+    "subscriptions" to setOf("name"), "academicEvents" to setOf("title"), "reminders" to setOf("title"),
+    "khataEntries" to setOf("shopOrFriend"), "wishlistCooldowns" to setOf("itemName"),
+    "cashbackRewards" to setOf("sourceApp"), "pricePerUseItems" to setOf("itemName")
+)
+
+internal fun hasValidRestorableBackupEntities(obj: JSONObject): Boolean {
+    var entityCount = 0
+    for (key in RESTORABLE_BACKUP_ARRAY_KEYS) {
+        if (!obj.has(key)) continue
+        val rows = obj.optJSONArray(key) ?: return false
+        val identityKeys = RESTORABLE_ENTITY_IDENTITY_KEYS.getValue(key)
+        for (index in 0 until rows.length()) {
+            val row = rows.optJSONObject(index) ?: return false
+            if (row.length() == 0 || identityKeys.none { field ->
+                    if (!row.has(field) || row.isNull(field)) false else {
+                        val value = row.opt(field)
+                        value !is String || value.isNotBlank()
+                    }
+                }) return false
+            if (key == "transactions") {
+                val paiseOk = row.has("amountPaise") && row.opt("amountPaise") is Number && row.optLong("amountPaise", 0L) > 0L
+                val amountOk = row.has("amount") && row.opt("amount") is Number && row.optDouble("amount", 0.0).let { it.isFinite() && it > 0.0 }
+                if (!paiseOk && !amountOk) return false
+            }
+            if (key == "accounts") {
+                for (field in listOf("balance", "balancePaise", "creditLimit", "creditLimitPaise")) {
+                    if (row.has(field) && !row.isNull(field) && row.opt(field) !is Number) return false
+                    if ((field == "balance" || field == "creditLimit") && row.has(field) && !row.isNull(field) && !row.optDouble(field).isFinite()) return false
+                }
+            }
+            entityCount++
+        }
+    }
+    return entityCount > 0
+}
+
 class FinanceRepository(private val db: TracmioDatabase) {
     private val accountDao = db.accountDao()
     private val financeDao = db.financeDao()
@@ -107,7 +157,9 @@ class FinanceRepository(private val db: TracmioDatabase) {
         require(monthlyLimit.isFinite() && monthlyLimit > 0.0) { "Budget limit must be positive" }
         val limitPaise = MoneyPaise.toPaise(monthlyLimit)
         val roundedLimit = MoneyPaise.toRupees(limitPaise)
-        return db.withTransaction {
+        val createdAttachmentFiles = mutableListOf<File>()
+        val report = try {
+            db.withTransaction {
             val existing = financeDao.findBudgetByCategoryAndMonth(cleanCategory, cleanMonth)
             if (existing != null) {
                 financeDao.updateBudget(
@@ -435,8 +487,8 @@ class FinanceRepository(private val db: TracmioDatabase) {
         val obj = JSONObject(jsonText)
         // Validate actual ledger sections before opening the destructive CLEAN_REPLACE transaction.
         // App metadata alone is not a backup and must never be allowed to clear a user's database.
-        require(hasBackupDataSection(obj)) {
-            "Invalid backup structure: no ledger data sections found."
+        require(hasValidRestorableBackupEntities(obj)) {
+            "Invalid backup structure: expected valid typed ledger entities."
         }
 
         return db.withTransaction {
@@ -480,11 +532,12 @@ class FinanceRepository(private val db: TracmioDatabase) {
                         continue
                     }
                     val safeName = "${UUID.randomUUID().toString().take(8)}_${relName.replace(Regex("[^A-Za-z0-9._-]"), "_")}"
-                    val destFile = File(targetRoot, safeName)
+                    val destFile = File(targetRoot, "${UUID.randomUUID().toString().take(8)}_$safeName")
                     if (!destFile.canonicalPath.startsWith(rootCanon + File.separator)) {
                         rejectedCount++
                         continue
                     }
+                    createdAttachmentFiles.add(destFile)
                     destFile.writeBytes(bytes)
                     totalBytesRestored += bytes.size
                     if (origPath.isNotBlank()) {
@@ -651,7 +704,13 @@ class FinanceRepository(private val db: TracmioDatabase) {
                         rejectedCount++
                         continue
                     }
-                    val amt = t.optDouble("amount", 0.0)
+                    val rawPaise = t.optLong("amountPaise", 0L)
+                    val rawAmount = if (t.has("amount") && !t.isNull("amount")) t.optDouble("amount", Double.NaN) else Double.NaN
+                    val amt = when {
+                        rawPaise > 0L -> MoneyPaise.toRupees(rawPaise)
+                        rawAmount.isFinite() && rawAmount > 0.0 -> rawAmount
+                        else -> 0.0
+                    }
                     if (!amt.isFinite() || amt <= 0.0) {
                         rejectedCount++
                         continue
@@ -678,7 +737,7 @@ class FinanceRepository(private val db: TracmioDatabase) {
                     val mappedPersonId = oldPersonId?.let { personIdMap[it] }
                     val rawAtt = t.optString("attachmentUri", "")
                     val mappedAtt = restoredAttachmentPaths[rawAtt] ?: rawAtt
-                    val amtPaise = t.optLong("amountPaise", MoneyPaise.toPaise(amt)).takeIf { it > 0L } ?: MoneyPaise.toPaise(amt)
+                    val amtPaise = rawPaise.takeIf { it > 0L } ?: MoneyPaise.toPaise(amt)
                     val txType = t.optString("type", "EXPENSE").uppercase()
 
                     financeDao.insertTransaction(
@@ -1239,6 +1298,10 @@ class FinanceRepository(private val db: TracmioDatabase) {
                 if (attachmentsRestored > 0) append(", $attachmentsRestored attachments restored")
             }
 
+            if (mode == BackupRestoreMode.CLEAN_REPLACE && rejectedCount > 0) {
+                throw IllegalArgumentException("Backup contains $rejectedCount invalid records. Existing data was preserved; correct the backup and retry.")
+            }
+
             RestoreReport(
                 mode = mode,
                 insertedCount = insertedCount,
@@ -1248,7 +1311,12 @@ class FinanceRepository(private val db: TracmioDatabase) {
                 details = summary,
                 restoredAttachmentMap = restoredAttachmentPaths.toMap()
             )
+            }
+        } catch (error: Throwable) {
+            createdAttachmentFiles.forEach { file -> runCatching { file.delete() } }
+            throw error
         }
+        return report
     }
 
     suspend fun importBackupJson(jsonText: String): Int {
