@@ -1045,6 +1045,7 @@ fun DashboardScreen(
             }
         }
     }
+    }
 
     if (showCustomizeDialog) {
         CustomizeDashboardDialog(
@@ -1164,7 +1165,7 @@ private fun DashboardHeroBalanceCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(Icons.Default.ArrowDownward, contentDescription = "Income", tint = Color(0xFF34D399), modifier = Modifier.size(19.dp))
-                Text("Income", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
+                Text("Income", modifier = Modifier.testTag("dashboard_hero_income_label"), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
                 AnimatedCurrencyText(
                     targetValue = monthlyIncome,
                     currencySymbol = curr,
@@ -1174,7 +1175,8 @@ private fun DashboardHeroBalanceCard(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = palette.textPrimary,
-                    maxLines = 1
+                    maxLines = 1,
+                    modifier = Modifier.testTag("dashboard_hero_income_value")
                 )
             }
             Box(Modifier.width(1.dp).height(42.dp).background(palette.surfaceBorder))
@@ -1184,7 +1186,7 @@ private fun DashboardHeroBalanceCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(Icons.Default.ArrowUpward, contentDescription = "Expenses", tint = Color(0xFFFB7185), modifier = Modifier.size(19.dp))
-                Text("Expenses", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
+                Text("Expenses", modifier = Modifier.testTag("dashboard_hero_expenses_label"), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
                 AnimatedCurrencyText(
                     targetValue = monthlyExpense,
                     currencySymbol = curr,
@@ -1194,7 +1196,8 @@ private fun DashboardHeroBalanceCard(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = palette.textPrimary,
-                    maxLines = 1
+                    maxLines = 1,
+                    modifier = Modifier.testTag("dashboard_hero_expense_value")
                 )
             }
             Box(Modifier.width(1.dp).height(42.dp).background(palette.surfaceBorder))
@@ -1204,7 +1207,7 @@ private fun DashboardHeroBalanceCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(Icons.Default.AccountBalanceWallet, contentDescription = "Savings", tint = Color(0xFF38BDF8), modifier = Modifier.size(19.dp))
-                Text("Savings", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
+                Text("Savings", modifier = Modifier.testTag("dashboard_hero_savings_label"), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
                 AnimatedCurrencyText(
                     targetValue = monthlySavings,
                     currencySymbol = curr,
@@ -1214,7 +1217,8 @@ private fun DashboardHeroBalanceCard(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (monthlySavings >= 0.0) Color(0xFF34D399) else Color(0xFFFB7185),
-                    maxLines = 1
+                    maxLines = 1,
+                    modifier = Modifier.testTag("dashboard_hero_savings_value")
                 )
             }
         }
