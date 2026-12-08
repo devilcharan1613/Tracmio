@@ -29,7 +29,18 @@ class PreferencesAndThemeStorePersistenceTest {
                 customSecondaryHex = "#ABCDEF",
                 customWallpaperPath = "/tmp/tracmio-theme-test.jpg",
                 wallpaperBlurDp = 12f,
-                glowIntensity = 0.6f
+                backgroundVisibility = 0.72f,
+                glowIntensity = 0.6f,
+                uiScale = 1.15f,
+                deviceMotionEnabled = true,
+                privacyMaskEnabled = true,
+                privacyMaskActive = true,
+                stealthModeActive = true,
+                userName = "Test User",
+                currencySymbol = "$",
+                hasCompletedOnboarding = true,
+                roundUpEnabled = true,
+                dashboardDensity = "comfortable"
             )
             PreferencesAndThemeStore(context).updateSettings { selected }
 
@@ -45,7 +56,18 @@ class PreferencesAndThemeStorePersistenceTest {
             assertEquals(selected.customSecondaryHex, restored.customSecondaryHex)
             assertEquals(selected.customWallpaperPath, restored.customWallpaperPath)
             assertEquals(selected.wallpaperBlurDp, restored.wallpaperBlurDp, 0f)
+            assertEquals(selected.backgroundVisibility, restored.backgroundVisibility, 0f)
             assertEquals(selected.glowIntensity, restored.glowIntensity, 0f)
+            assertEquals(selected.uiScale, restored.uiScale, 0f)
+            assertEquals(selected.deviceMotionEnabled, restored.deviceMotionEnabled)
+            assertEquals(selected.privacyMaskEnabled, restored.privacyMaskEnabled)
+            assertEquals(selected.privacyMaskActive, restored.privacyMaskActive)
+            assertEquals(selected.stealthModeActive, restored.stealthModeActive)
+            assertEquals(selected.userName, restored.userName)
+            assertEquals(selected.currencySymbol, restored.currencySymbol)
+            assertEquals(selected.hasCompletedOnboarding, restored.hasCompletedOnboarding)
+            assertEquals(selected.roundUpEnabled, restored.roundUpEnabled)
+            assertEquals(selected.dashboardDensity, restored.dashboardDensity)
         } finally {
             preferences.edit().clear().commit()
         }
