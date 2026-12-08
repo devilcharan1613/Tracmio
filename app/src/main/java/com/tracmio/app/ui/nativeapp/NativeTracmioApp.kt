@@ -274,12 +274,8 @@ fun NativeTracmioApp(
                                     if (!settings.stealthModeActive) "Stealth Mode Activated" else "Stealth Mode Off"
                                 )
                             },
-                            onQuickAdd = {
-                                editingTransaction = null
-                                addTxInitialType = "EXPENSE"
-                                showAddTxSheet = true
-                            },
-                            onNavigate = { route -> navigateTo(route) }
+                            onNavigate = { route -> navigateTo(route) },
+                            hasPendingNotifications = state.reminders.any { !it.isCompleted }
                         )
                     },
                     bottomBar = {
@@ -642,8 +638,8 @@ fun TracmioTopBar(
     palette: ThemePalette,
     onSingleTapPrivacy: () -> Unit,
     onTripleTapStealth: () -> Unit,
-    onQuickAdd: () -> Unit,
     onNavigate: (String) -> Unit = {},
+    hasPendingNotifications: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var tapCount by remember { mutableIntStateOf(0) }
@@ -694,7 +690,7 @@ fun TracmioTopBar(
                     contentDescription = "Notifications and reminders",
                     testTag = "topbar_notifications_button",
                     palette = palette,
-                    showBadge = true,
+                    showBadge = hasPendingNotifications,
                     onClick = { onNavigate("reminders") }
                 )
                 Box(
