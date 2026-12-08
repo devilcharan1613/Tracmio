@@ -28,9 +28,12 @@ fun CustomizeDashboardDialog(
     cards: List<DashboardCardConfig>,
     palette: ThemePalette,
     onSave: (List<DashboardCardConfig>) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    dashboardDensity: String = "compact",
+    onDensitySave: (String) -> Unit = {}
 ) {
     var draftCards by remember(cards) { mutableStateOf(cards) }
+    var draftDensity by remember(dashboardDensity) { mutableStateOf(dashboardDensity) }
 
     BackHandler {
         onDismiss()
@@ -63,6 +66,17 @@ fun CustomizeDashboardDialog(
                     .testTag("customize_dashboard_dialog_list"),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Text("DASHBOARD DENSITY", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary, fontWeight = FontWeight.ExtraBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("compact" to "Compact", "standard" to "Standard", "expanded" to "Expanded").forEach { (value, label) ->
+                        FilterChip(
+                            selected = draftDensity == value,
+                            onClick = { draftDensity = value },
+                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f).testTag("customize_density_" + value)
+                        )
+                    }
+                }
                 draftCards.forEachIndexed { idx, card ->
                     Row(
                         modifier = Modifier
@@ -172,6 +186,7 @@ fun CustomizeDashboardDialog(
             Button(
                 onClick = {
                     onSave(draftCards)
+                    onDensitySave(draftDensity)
                     onDismiss()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
