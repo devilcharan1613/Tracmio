@@ -25,14 +25,37 @@ private val RESTORABLE_BACKUP_ARRAY_KEYS = listOf(
  * Older backups may omit newer sections, but every supplied section must be an
  * array of objects and at least one actual entity must be present.
  */
+private val RESTORABLE_ENTITY_IDENTITY_KEYS = mapOf(
+    "accounts" to setOf("name", "accountType", "type", "balance", "balancePaise"),
+    "transactions" to setOf("amount", "amountPaise", "stableUid"),
+    "budgets" to setOf("category", "monthlyLimit", "limitPaise"),
+    "goals" to setOf("title", "name", "targetAmount", "targetPaise"),
+    "loans" to setOf("name", "lender", "principal", "principalPaise"),
+    "persons" to setOf("name"),
+    "categories" to setOf("name"),
+    "customTrackers" to setOf("title"),
+    "goalContributions" to setOf("amount", "amountPaise", "goalId"),
+    "loanPayments" to setOf("amount", "amountPaise", "loanId"),
+    "trackerFolders" to setOf("folderName"),
+    "trackerEntries" to setOf("trackerId", "deltaValue"),
+    "subscriptions" to setOf("name"),
+    "academicEvents" to setOf("title"),
+    "reminders" to setOf("title"),
+    "khataEntries" to setOf("shopOrFriend"),
+    "wishlistCooldowns" to setOf("itemName"),
+    "cashbackRewards" to setOf("sourceApp"),
+    "pricePerUseItems" to setOf("itemName")
+)
+
 internal fun hasValidRestorableBackupEntities(obj: JSONObject): Boolean {
     var entityCount = 0
     for (key in RESTORABLE_BACKUP_ARRAY_KEYS) {
         if (!obj.has(key)) continue
         val entities = obj.optJSONArray(key) ?: return false
+        val identityKeys = RESTORABLE_ENTITY_IDENTITY_KEYS.getValue(key)
         for (index in 0 until entities.length()) {
             val entity = entities.optJSONObject(index) ?: return false
-            if (entity.length() == 0) return false
+            if (entity.length() == 0 || identityKeys.none { entity.has(it) }) return false
             entityCount++
         }
     }
