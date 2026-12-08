@@ -55,7 +55,14 @@ internal fun hasValidRestorableBackupEntities(obj: JSONObject): Boolean {
         val identityKeys = RESTORABLE_ENTITY_IDENTITY_KEYS.getValue(key)
         for (index in 0 until entities.length()) {
             val entity = entities.optJSONObject(index) ?: return false
-            if (entity.length() == 0 || identityKeys.none { entity.has(it) }) return false
+            if (entity.length() == 0 || identityKeys.none { identityKey ->
+                    if (!entity.has(identityKey) || entity.isNull(identityKey)) {
+                        false
+                    } else {
+                        val value = entity.opt(identityKey)
+                        value !is String || value.isNotBlank()
+                    }
+                }) return false
             entityCount++
         }
     }
