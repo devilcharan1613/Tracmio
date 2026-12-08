@@ -10,12 +10,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.AutoAwesomeMosaic
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.PieChart
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -139,7 +133,7 @@ fun MoreScreen(
                             modifier = Modifier.weight(1f)
                         ) {
                             GlassBadge3D(
-                                icon = Icons.Default.AutoAwesomeMosaic,
+                                icon = tracmioIconFor("tools_hub"),
                                 accent = palette.primary,
                                 sizeDp = 48.dp,
                                 contentDescription = "Tools Hub"
@@ -194,12 +188,7 @@ fun MoreScreen(
                             modifier = Modifier.fillMaxSize().padding(14.dp),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            val cardIcon = when (card.id) {
-                                "budgets" -> Icons.Default.PieChart
-                                "people" -> Icons.Default.Groups
-                                "cash_counter" -> Icons.Default.Payments
-                                else -> Icons.AutoMirrored.Filled.MenuBook
-                            }
+                            val cardIcon = tracmioIconFor(card.id)
                             GlassBadge3D(
                                 icon = cardIcon,
                                 accent = card.accent,
@@ -255,7 +244,7 @@ fun MoreScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         GlassBadge3D(
-                            icon = Icons.Default.Settings,
+                            icon = tracmioIconFor("settings"),
                             accent = palette.secondary,
                             sizeDp = 46.dp,
                             contentDescription = "Settings"
