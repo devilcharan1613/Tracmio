@@ -814,7 +814,9 @@ fun DashboardScreen(
             cards = dashboardCards,
             palette = palette,
             onSave = { updated -> viewModel.commitDashboardCustomization(updated) },
-            onDismiss = { showCustomizeDialog = false }
+            onDismiss = { showCustomizeDialog = false },
+            dashboardDensity = settings.dashboardDensity,
+            onDensitySave = { density -> viewModel.updateSettings { it.copy(dashboardDensity = density) } }
         )
     }
 
