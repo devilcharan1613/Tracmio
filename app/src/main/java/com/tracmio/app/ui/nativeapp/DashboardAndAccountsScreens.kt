@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -418,7 +419,12 @@ fun DashboardScreen(
                                         verticalArrangement = Arrangement.Center,
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
-                                        Text("+", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = palette.primary)
+                                        GlassBadge3D(
+                                            icon = Icons.Default.Add,
+                                            accent = palette.primary,
+                                            sizeDp = 34.dp,
+                                            contentDescription = "Add account"
+                                        )
                                         Text("Accounts", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
                                     }
                                 }
@@ -784,21 +790,12 @@ private fun DashboardHeroBalanceCard(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(Brush.verticalGradient(listOf(Color(0xFF34D399), Color(0xFF059669))))
-                                .border(1.6.dp, Color(0xFFA7F3D0), CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ArrowDownward,
-                                contentDescription = "Income",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        GlassBadge3D(
+                            icon = tracmioIconFor("income"),
+                            accent = Color(0xFF34D399),
+                            sizeDp = 34.dp,
+                            contentDescription = "Income"
+                        )
                         AnimatedCurrencyText(
                             targetValue = state.totalIncome,
                             currencySymbol = curr,
@@ -846,21 +843,12 @@ private fun DashboardHeroBalanceCard(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(Brush.verticalGradient(listOf(Color(0xFFF87171), Color(0xFFDC2626))))
-                                .border(1.6.dp, Color(0xFFFECDD3), CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ArrowUpward,
-                                contentDescription = "Expense",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        GlassBadge3D(
+                            icon = tracmioIconFor("expense"),
+                            accent = Color(0xFFFB7185),
+                            sizeDp = 34.dp,
+                            contentDescription = "Expense"
+                        )
                         AnimatedCurrencyText(
                             targetValue = state.totalExpense,
                             currencySymbol = curr,
@@ -923,11 +911,11 @@ private fun DashboardMonthlyPaceCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Schedule,
-                        contentDescription = "Monthly Pace",
-                        tint = palette.primary,
-                        modifier = Modifier.size(18.dp)
+                    GlassBadge3D(
+                        icon = tracmioIconFor("trackers"),
+                        accent = palette.primary,
+                        sizeDp = 28.dp,
+                        contentDescription = "Monthly Pace"
                     )
                     Text(
                         text = "MONTHLY PACE",

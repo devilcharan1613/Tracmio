@@ -10,12 +10,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.AutoAwesomeMosaic
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.PieChart
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -139,7 +133,7 @@ fun MoreScreen(
                             modifier = Modifier.weight(1f)
                         ) {
                             GlassBadge3D(
-                                icon = Icons.Default.AutoAwesomeMosaic,
+                                icon = tracmioIconFor("tools_hub"),
                                 accent = palette.primary,
                                 sizeDp = 48.dp,
                                 contentDescription = "Tools Hub"
@@ -194,12 +188,7 @@ fun MoreScreen(
                             modifier = Modifier.fillMaxSize().padding(14.dp),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            val cardIcon = when (card.id) {
-                                "budgets" -> Icons.Default.PieChart
-                                "people" -> Icons.Default.Groups
-                                "cash_counter" -> Icons.Default.Payments
-                                else -> Icons.AutoMirrored.Filled.MenuBook
-                            }
+                            val cardIcon = tracmioIconFor(card.id)
                             GlassBadge3D(
                                 icon = cardIcon,
                                 accent = card.accent,
@@ -255,7 +244,7 @@ fun MoreScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         GlassBadge3D(
-                            icon = Icons.Default.Settings,
+                            icon = tracmioIconFor("settings"),
                             accent = palette.secondary,
                             sizeDp = 46.dp,
                             contentDescription = "Settings"
@@ -393,7 +382,7 @@ fun ToolsHubFolderScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        GlassBadge3D(emoji = "⚙️", accent = palette.primary, sizeDp = 38.dp)
+                        GlassBadge3D(icon = tracmioIconFor("customize_dashboard"), accent = palette.primary, sizeDp = 38.dp, contentDescription = "Customize Dashboard")
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 "Customize Dashboard",
@@ -500,7 +489,7 @@ fun ToolsHubFolderScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.Top
                             ) {
-                                GlassBadge3D(emoji = tool.emoji, accent = tool.accent, sizeDp = 40.dp)
+                                GlassBadge3D(icon = tracmioIconFor(tool.id), accent = tool.accent, sizeDp = 40.dp, contentDescription = tool.title)
                                 if (isPinned || organizeMode) {
                                     Text(
                                         if (isPinned) "📌" else "＋",
@@ -562,7 +551,7 @@ fun InAppGuideScreen(
             Triple("💵 3-Step Cash Counter", "Count physical notes (₹500–₹10) and coins (₹20–₹1) and reconcile directly into Cash Wallet.", "cash_counter"),
             Triple("⚙️ Settings & Vault Reset", "Configure your profile, custom daily reminder schedule, device permissions, backups, and vault reset.", "settings")
         ) + ALL_TOOLS_CATALOG.map {
-            Triple("${it.emoji} ${it.title}", it.subtitle, it.route)
+            Triple(it.title, it.subtitle, it.route)
         }
     }
 

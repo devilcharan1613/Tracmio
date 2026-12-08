@@ -361,4 +361,22 @@ class TracmioAuditRemediationRobolectricTest {
         assertEquals(10, glassStyles.size)
         assertEquals((1..10).map { "ui$it" }, glassStyles.map { it.first })
     }
+
+    @Test
+    fun everyFirstPartyTracmioModuleHasANeonVectorIcon() {
+        val catalogIds = com.tracmio.app.ui.nativeapp.ALL_TOOLS_CATALOG.map { it.id }.toSet()
+        val requiredIds = com.tracmio.app.ui.nativeapp.TRACMIO_ICON_CATALOG_IDS
+        assertTrue("Every Tools Hub item must have a catalog icon", catalogIds.all { it in requiredIds })
+        assertTrue("Every catalog icon must resolve to a visual key", requiredIds.all {
+            com.tracmio.app.ui.nativeapp.tracmioIconKeyFor(it) != "default"
+        })
+
+        val sharedNeonSurfaceIds = setOf(
+            "income", "expense", "trackers", "add", "tools_hub", "settings",
+            "budgets", "people", "cash_counter", "guide"
+        )
+        assertTrue("Dashboard and More screen badges must use catalog-backed icons", sharedNeonSurfaceIds.all {
+            it in requiredIds && com.tracmio.app.ui.nativeapp.tracmioIconKeyFor(it) != "default"
+        })
+    }
 }

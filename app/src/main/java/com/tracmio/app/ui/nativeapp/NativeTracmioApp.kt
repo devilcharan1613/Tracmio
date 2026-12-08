@@ -604,7 +604,7 @@ fun NativeTracmioApp(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            GlassBadge3D("🛡️", Color(0xFFFB7185), 52.dp)
+                            GlassBadge3D(icon = tracmioIconFor("security"), accent = Color(0xFFFB7185), sizeDp = 52.dp, contentDescription = "Security")
                             Text(
                                 vaultErr.title,
                                 style = MaterialTheme.typography.titleLarge,
@@ -952,11 +952,11 @@ private fun BottomNavTabItem(
             .padding(horizontal = 2.dp, vertical = 4.dp)
             .testTag("bottom_nav_$route")
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (selected) palette.primary else palette.textSecondary,
-            modifier = Modifier.size(21.dp)
+        NeonNavigationGlyph(
+            icon = icon,
+            selected = selected,
+            accent = palette.primary,
+            contentDescription = label
         )
         Spacer(Modifier.height(2.dp))
         Text(
