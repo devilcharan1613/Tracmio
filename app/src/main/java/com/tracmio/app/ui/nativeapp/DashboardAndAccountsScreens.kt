@@ -311,39 +311,56 @@ fun DashboardScreen(
                         palette = palette,
                         modifier = Modifier.testTag("dashboard_safe_to_spend_card")
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("🛡️", fontSize = 15.sp)
+                        if (compactDashboard) {
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("🛡️", fontSize = 15.sp)
+                                    Text("SAFE TO SPEND", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                                }
                                 Text(
-                                    "SAFE-TO-SPEND TODAY",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = palette.textSecondary,
+                                    MoneyPaise.formatCurrency(safeToSpend.dailyAllowance, curr, stealth, mask),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.primary,
                                     fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 1.sp
+                                    maxLines = 1
+                                )
+                                Text("Per day · ${safeToSpend.remainingDaysInMonth} days left", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("🛡️", fontSize = 15.sp)
+                                    Text(
+                                        "SAFE-TO-SPEND TODAY",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = palette.textSecondary,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 1.sp
+                                    )
+                                }
+                                Text(
+                                    "${MoneyPaise.formatCurrency(safeToSpend.dailyAllowance, curr, stealth, mask)} / day",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = palette.primary,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
-                            Text(
-                                "${MoneyPaise.formatCurrency(safeToSpend.dailyAllowance, curr, stealth, mask)} / day",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = palette.primary,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(
-                                "Spent today: ${MoneyPaise.formatCurrency(safeToSpend.spentToday, curr, stealth, mask)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textPrimary
-                            )
-                            Text(
-                                "${safeToSpend.remainingDaysInMonth}d left · Unallocated ${MoneyPaise.formatCurrency(safeToSpend.unallocatedBalance, curr, stealth, mask)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textSecondary
-                            )
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(
+                                    "Spent today: ${MoneyPaise.formatCurrency(safeToSpend.spentToday, curr, stealth, mask)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textPrimary
+                                )
+                                Text(
+                                    "${safeToSpend.remainingDaysInMonth}d left · Unallocated ${MoneyPaise.formatCurrency(safeToSpend.unallocatedBalance, curr, stealth, mask)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textSecondary
+                                )
+                            }
                         }
                     }
                 }
@@ -395,7 +412,7 @@ fun DashboardScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Box(
-                                modifier = Modifier.size(104.dp),
+                                modifier = Modifier.size(88.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Canvas(modifier = Modifier.fillMaxSize().testTag("dashboard_monthly_spending_chart")) {
@@ -411,7 +428,7 @@ fun DashboardScreen(
                                                 startAngle = startAngle,
                                                 sweepAngle = sweep,
                                                 useCenter = false,
-                                                style = Stroke(width = 17.dp.toPx(), cap = StrokeCap.Butt)
+                                                style = Stroke(width = 14.dp.toPx(), cap = StrokeCap.Butt)
                                             )
                                             startAngle += sweep
                                         }
@@ -421,7 +438,7 @@ fun DashboardScreen(
                                             startAngle = -90f,
                                             sweepAngle = 359f,
                                             useCenter = false,
-                                            style = Stroke(width = 17.dp.toPx())
+                                            style = Stroke(width = 14.dp.toPx())
                                         )
                                     }
                                 }
