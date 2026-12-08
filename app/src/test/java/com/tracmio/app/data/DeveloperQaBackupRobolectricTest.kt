@@ -4,7 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.tracmio.app.data.local.*
-import com.tracmio.app.data.repository.FinanceRepository\nimport com.tracmio.app.data.repository.isExactBackupLong
+import com.tracmio.app.data.repository.FinanceRepository
+import com.tracmio.app.data.repository.isExactBackupLong
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
