@@ -1247,7 +1247,7 @@ fun AppLockOverlayScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                GlassBadge3D("🔐", palette.primary, 52.dp)
+                GlassBadge3D(icon = tracmioIconFor("app_lock"), accent = palette.primary, sizeDp = 52.dp, contentDescription = "App Lock")
                 Text("Tracmio Vault Locked", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
 
                 if (!showRecovery) {
