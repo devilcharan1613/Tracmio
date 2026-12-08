@@ -393,7 +393,7 @@ fun ToolsHubFolderScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        GlassBadge3D(emoji = "⚙️", accent = palette.primary, sizeDp = 38.dp)
+                        GlassBadge3D(icon = tracmioIconFor("customize_dashboard"), accent = palette.primary, sizeDp = 38.dp, contentDescription = "Customize Dashboard")
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 "Customize Dashboard",
@@ -500,7 +500,7 @@ fun ToolsHubFolderScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.Top
                             ) {
-                                GlassBadge3D(emoji = tool.emoji, accent = tool.accent, sizeDp = 40.dp)
+                                GlassBadge3D(icon = tracmioIconFor(tool.id), accent = tool.accent, sizeDp = 40.dp, contentDescription = tool.title)
                                 if (isPinned || organizeMode) {
                                     Text(
                                         if (isPinned) "📌" else "＋",
@@ -562,7 +562,7 @@ fun InAppGuideScreen(
             Triple("💵 3-Step Cash Counter", "Count physical notes (₹500–₹10) and coins (₹20–₹1) and reconcile directly into Cash Wallet.", "cash_counter"),
             Triple("⚙️ Settings & Vault Reset", "Configure your profile, custom daily reminder schedule, device permissions, backups, and vault reset.", "settings")
         ) + ALL_TOOLS_CATALOG.map {
-            Triple("${it.emoji} ${it.title}", it.subtitle, it.route)
+            Triple(it.title, it.subtitle, it.route)
         }
     }
 
