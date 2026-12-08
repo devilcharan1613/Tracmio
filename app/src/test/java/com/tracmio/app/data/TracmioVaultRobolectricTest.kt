@@ -411,6 +411,7 @@ class TracmioVaultRobolectricTest {
                 """{"accounts":[{"unrecognizedField":"ignored"}]}""",
                 """{"accounts":[{"name":null}]}""",
                 """{"accounts":[{"name":"   "}]}""",
+                """{"accounts":[{"balance":1250.0,"balancePaise":125000}]}""",
                 """{"accounts":[{}]}""",
                 """{"accounts":[{},{"name":"Valid"}]}""",
                 """{"accounts":[]}""",
@@ -427,6 +428,8 @@ class TracmioVaultRobolectricTest {
                 }.exceptionOrNull()
 
                 assertTrue("Malformed backup must be rejected: $payload", failure is IllegalArgumentException)
+                val previewFailure = runCatching { repo.inspectBackupPayload(payload) }.exceptionOrNull()
+                assertTrue("Malformed backup preview must be rejected: $payload", previewFailure is IllegalArgumentException)
                 val preserved = repo.accounts.first().single()
                 assertEquals("Preserve Existing", preserved.name)
                 assertEquals(87_550L, preserved.balancePaise)
