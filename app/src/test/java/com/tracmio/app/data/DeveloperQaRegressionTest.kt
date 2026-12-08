@@ -79,6 +79,10 @@ class DeveloperQaRegressionTest {
         assertTrue(transactionSheet.contains("<v>12.34</v>"))
         assertTrue(accountSheet.contains("<v>1234.56</v>"))
         assertTrue(accountSheet.contains("<v>6543.21</v>"))
+        val statement = NativeStatementPdf.buildStatementPlan(listOf(account), listOf(tx))
+        assertEquals(12.34, statement.totalExpense, 0.01)
+        val receipt = NativeStatementPdf.buildReceiptPlan(tx, "Bank")
+        assertEquals(12.34, receipt.totalExpense, 0.01)
     }
 
     @Test
@@ -87,6 +91,8 @@ class DeveloperQaRegressionTest {
         assertTrue(hasValidRestorableBackupEntities(paiseOnly))
         val malformedAccount = JSONObject("""{"accounts":[{"name":"Bank","balance":"not-a-number"}]}""")
         assertFalse(hasValidRestorableBackupEntities(malformedAccount))
+        val nullBalance = JSONObject("""{"accounts":[{"name":"Bank","balance":null}]}""")
+        assertFalse(hasValidRestorableBackupEntities(nullBalance))
         val emptyRows = JSONObject("""{"transactions":[{}]}""")
         assertFalse(hasValidRestorableBackupEntities(emptyRows))
     }
