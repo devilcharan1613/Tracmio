@@ -473,8 +473,10 @@ class FinanceRepository(private val db: TracmioDatabase) {
         appFilesDir: File? = null
     ): RestoreReport {
         val obj = JSONObject(jsonText)
-        val hasAnySection = obj.optString("app", "").isNotBlank() ||
-            obj.optJSONArray("accounts") != null ||
+        // A display-name/version field is metadata, not restorable ledger data.
+        // In particular, CLEAN_REPLACE must never clear a populated database for
+        // an app-only JSON object with no recognized entity arrays.
+        val hasAnySection = obj.optJSONArray("accounts") != null ||
             obj.optJSONArray("transactions") != null ||
             obj.optJSONArray("budgets") != null ||
             obj.optJSONArray("goals") != null ||
