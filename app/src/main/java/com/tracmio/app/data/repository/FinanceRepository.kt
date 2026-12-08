@@ -57,7 +57,8 @@ internal fun hasValidRestorableBackupEntities(obj: JSONObject): Boolean {
                     }
                 }) return false
             if (key == "transactions") {
-                val paiseValue = row.opt("amountPaise")\n                val paiseOk = row.has("amountPaise") && isExactBackupLong(paiseValue) && (paiseValue as Number).toLong() > 0L
+                val paiseValue = row.opt("amountPaise")
+                val paiseOk = row.has("amountPaise") && isExactBackupLong(paiseValue) && (paiseValue as Number).toLong() > 0L
                 val amountOk = row.has("amount") && row.opt("amount") is Number && row.optDouble("amount", 0.0).let { it.isFinite() && it > 0.0 }
                 if (!paiseOk && !amountOk) return false
             }
