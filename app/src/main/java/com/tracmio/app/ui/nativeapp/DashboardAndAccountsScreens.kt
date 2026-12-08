@@ -291,7 +291,6 @@ fun DashboardScreen(
                     DashboardQuickStatsSection(
                         borrowedTotal = borrowedTotal,
                         lentTotal = lentTotal,
-                        netWorth = netWorth,
                         transactionCount = state.transactions.size,
                         palette = palette,
                         curr = curr,
@@ -1095,7 +1094,6 @@ private fun DashboardMonthlyPaceCard(
 private fun DashboardQuickStatsSection(
     borrowedTotal: Double,
     lentTotal: Double,
-    netWorth: Double,
     transactionCount: Int,
     palette: ThemePalette,
     curr: String,
@@ -1104,7 +1102,7 @@ private fun DashboardQuickStatsSection(
     onNavigate: (String) -> Unit
 ) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.testTag("dashboard_quick_stats_section")
     ) {
         Text(
@@ -1116,7 +1114,7 @@ private fun DashboardQuickStatsSection(
         )
         Row(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             QuickStatGlassCard(
                 iconType = QuickStatIconType.BORROWED,
@@ -1145,33 +1143,15 @@ private fun DashboardQuickStatsSection(
                 onClick = { onNavigate("people") }
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            QuickStatGlassCard(
-                iconType = QuickStatIconType.NET_WORTH,
-                valueText = MoneyPaise.formatCurrency(netWorth, curr, stealth, mask),
-                label = "Net Worth",
-                valueColor = if (netWorth >= 0.0) palette.primary else Color(0xFFFB7185),
-                palette = palette,
-                animatedAmount = netWorth,
-                currencySymbol = curr,
-                stealth = stealth,
-                mask = mask,
-                modifier = Modifier.weight(1f).fillMaxHeight().testTag("quick_stat_net_worth"),
-                onClick = { onNavigate("financial_xray") }
-            )
-            QuickStatGlassCard(
-                iconType = QuickStatIconType.TRANSACTIONS,
-                valueText = transactionCount.toString(),
-                label = "Transactions",
-                valueColor = palette.textPrimary,
-                palette = palette,
-                modifier = Modifier.weight(1f).fillMaxHeight().testTag("quick_stat_transactions"),
-                onClick = { onNavigate("transactions") }
-            )
-        }
+        QuickStatGlassCard(
+            iconType = QuickStatIconType.TRANSACTIONS,
+            valueText = transactionCount.toString(),
+            label = "Transactions",
+            valueColor = palette.textPrimary,
+            palette = palette,
+            modifier = Modifier.fillMaxWidth().testTag("quick_stat_transactions"),
+            onClick = { onNavigate("transactions") }
+        )
     }
 }
 
