@@ -39,6 +39,43 @@ class DeveloperQaBackupRobolectricTest {
     }
 
     @Test
+    fun backupPaiseFieldsMustBeExactLongValuesAndFailedReplacePreservesLedger() = runBlocking {
+        assertTrue(isExactBackupLong(12_345L))
+        assertTrue(isExactBackupLong(12_345.0))
+        assertTrue(!isExactBackupLong(12_345.5))
+        assertTrue(!isExactBackupLong(9.223372036854776E18))
+        assertTrue(!isExactBackupLong(Double.NaN))
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, TracmioDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repository = FinanceRepository(db)
+            repository.insertAccount(AccountEntity(name = "Keep Existing", accountType = "Bank", balance = 250.0))
+            val malformedBackups = listOf(
+                JSONObject().put("accounts", JSONArray().put(JSONObject()
+                    .put("id", 1).put("name", "Fractional balance").put("balancePaise", 123.5))).toString(),
+                JSONObject()
+                    .put("accounts", JSONArray().put(JSONObject().put("id", 1).put("name", "Valid account")))
+                    .put("transactions", JSONArray().put(JSONObject()
+                        .put("id", 1).put("accountId", 1).put("type", "EXPENSE")
+                        .put("amountPaise", 12.5).put("category", "Food")
+                        .put("timestamp", System.currentTimeMillis()))).toString()
+            )
+            malformedBackups.forEach { backup ->
+                val result = runCatching {
+                    repository.restoreBackupJson(backup, FinanceRepository.BackupRestoreMode.CLEAN_REPLACE, context.filesDir)
+                }
+                assertTrue(result.isFailure)
+                assertEquals("Keep Existing", repository.accounts.first().single().name)
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun cleanReplaceRestoresTransactionWithPaiseOnlyAmount() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, TracmioDatabase::class.java)
