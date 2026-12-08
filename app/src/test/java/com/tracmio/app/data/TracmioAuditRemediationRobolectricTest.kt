@@ -399,5 +399,13 @@ class TracmioAuditRemediationRobolectricTest {
         assertTrue("Every catalog icon must resolve to a visual key", requiredIds.all {
             com.tracmio.app.ui.nativeapp.tracmioIconKeyFor(it) != "default"
         })
+
+        val sharedNeonSurfaceIds = setOf(
+            "income", "expense", "trackers", "add", "tools_hub", "settings",
+            "budgets", "people", "cash_counter", "guide"
+        )
+        assertTrue("Dashboard and More screen badges must use catalog-backed icons", sharedNeonSurfaceIds.all {
+            it in requiredIds && com.tracmio.app.ui.nativeapp.tracmioIconKeyFor(it) != "default"
+        })
     }
 }
