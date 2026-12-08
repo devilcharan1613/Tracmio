@@ -190,8 +190,10 @@ class TracmioRestoredUiRobolectricTest {
         // Screenshot-matched Home modules stay enabled without extra goal/bill cards.
         composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_monthly_spending"))
         composeRule.onNodeWithTag("dashboard_monthly_spending").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_monthly_spending_chart").assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_cash_flow"))
         composeRule.onNodeWithTag("dashboard_cash_flow").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_quick_actions").assertDoesNotExist()
         composeRule.onNodeWithTag("dashboard_savings_goals").assertDoesNotExist()
         composeRule.onNodeWithTag("dashboard_upcoming_bills").assertDoesNotExist()
 
