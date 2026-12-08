@@ -61,7 +61,6 @@ internal fun hasValidRestorableBackupEntities(obj: JSONObject): Boolean {
     }
     return entityCount > 0
 }
-
 class FinanceRepository(private val db: TracmioDatabase) {
     private val accountDao = db.accountDao()
     private val financeDao = db.financeDao()
@@ -157,9 +156,7 @@ class FinanceRepository(private val db: TracmioDatabase) {
         require(monthlyLimit.isFinite() && monthlyLimit > 0.0) { "Budget limit must be positive" }
         val limitPaise = MoneyPaise.toPaise(monthlyLimit)
         val roundedLimit = MoneyPaise.toRupees(limitPaise)
-        val createdAttachmentFiles = mutableListOf<File>()
-        val report = try {
-            db.withTransaction {
+        return db.withTransaction {
             val existing = financeDao.findBudgetByCategoryAndMonth(cleanCategory, cleanMonth)
             if (existing != null) {
                 financeDao.updateBudget(
@@ -491,7 +488,9 @@ class FinanceRepository(private val db: TracmioDatabase) {
             "Invalid backup structure: expected valid typed ledger entities."
         }
 
-        return db.withTransaction {
+        val createdAttachmentFiles = mutableListOf<File>()
+        val report = try {
+            db.withTransaction {
             if (mode == BackupRestoreMode.CLEAN_REPLACE) {
                 db.clearAllTables()
             }
@@ -1291,15 +1290,15 @@ class FinanceRepository(private val db: TracmioDatabase) {
                 }
             }
 
+            if (mode == BackupRestoreMode.CLEAN_REPLACE && rejectedCount > 0) {
+                throw IllegalArgumentException("Backup contains $rejectedCount invalid records. Existing data was preserved; correct the backup and retry.")
+            }
+
             val summary = buildString {
                 append("${mode.name}: $insertedCount restored")
                 if (skippedCount > 0) append(", $skippedCount duplicates skipped")
                 if (rejectedCount > 0) append(", $rejectedCount invalid rejected")
                 if (attachmentsRestored > 0) append(", $attachmentsRestored attachments restored")
-            }
-
-            if (mode == BackupRestoreMode.CLEAN_REPLACE && rejectedCount > 0) {
-                throw IllegalArgumentException("Backup contains $rejectedCount invalid records. Existing data was preserved; correct the backup and retry.")
             }
 
             RestoreReport(
