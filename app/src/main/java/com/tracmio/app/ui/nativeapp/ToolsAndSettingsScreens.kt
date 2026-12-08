@@ -346,7 +346,19 @@ fun GlobalSearchScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("${tool.emoji} ${tool.title}", fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            GlassBadge3D(
+                                icon = tracmioIconFor(tool.id),
+                                accent = tool.accent,
+                                sizeDp = 34.dp,
+                                contentDescription = tool.title
+                            )
+                            Text(tool.title, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                        }
                         Text("Open →", color = palette.primary, fontWeight = FontWeight.Bold)
                     }
                 }
