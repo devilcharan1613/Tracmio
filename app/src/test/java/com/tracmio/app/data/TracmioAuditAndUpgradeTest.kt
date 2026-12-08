@@ -451,4 +451,25 @@ class TracmioAuditAndUpgradeTest {
         assertEquals(1, incMap.size)
         assertEquals(4000.0, incMap["Family & Income"] ?: 0.0, 0.01)
     }
+
+
+    @Test
+    fun manifestKeepsOfflinePrivacyAndDisablesPlatformBackup() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val packageInfo = context.packageManager.getPackageInfo(
+            context.packageName,
+            android.content.pm.PackageManager.GET_PERMISSIONS
+        )
+        val requestedPermissions = packageInfo.requestedPermissions.orEmpty().toSet()
+
+        assertFalse("Tracmio must not request network access", requestedPermissions.contains("android.permission.INTERNET"))
+        assertFalse("Tracmio must not request network-state access", requestedPermissions.contains("android.permission.ACCESS_NETWORK_STATE"))
+
+        val applicationInfo = context.packageManager.getApplicationInfo(context.packageName, 0)
+        assertEquals(
+            "Financial records must not be included in Android's automatic app backup",
+            0,
+            applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP
+        )
+    }
 }
