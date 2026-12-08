@@ -61,10 +61,10 @@ object NativeStatementPdf {
 
         val totalBal = MoneyPaise.roundRupees(accounts.sumOf { FinancialCalculator.balance(it, transactions) })
         val totalIncome = MoneyPaise.roundRupees(
-            transactions.filter { it.type.equals("INCOME", true) }.sumOf { it.amount }
+            transactions.filter { it.type.equals("INCOME", true) }.sumOf { MoneyPaise.toRupees(it.amountPaise.takeIf { p -> p != 0L } ?: MoneyPaise.toPaise(it.amount)) }
         )
         val totalExpense = MoneyPaise.roundRupees(
-            transactions.filter { it.type.equals("EXPENSE", true) }.sumOf { it.amount }
+            transactions.filter { it.type.equals("EXPENSE", true) }.sumOf { MoneyPaise.toRupees(it.amountPaise.takeIf { p -> p != 0L } ?: MoneyPaise.toPaise(it.amount)) }
         )
 
         val accountNames = accounts.associate { it.id to it.name }
@@ -101,7 +101,7 @@ object NativeStatementPdf {
                 val d = txDateFmt.format(Date(tx.timestamp))
                 val accName = accountNames[tx.accountId] ?: "Acct #${tx.accountId}"
                 val method = if (tx.upiApp.isNotBlank()) "${tx.paymentMethod} (${tx.upiApp})" else tx.paymentMethod
-                val primaryLine = "${index + 1}. $d | ${tx.type} | ${tx.category} | $currencySymbol${"%,.2f".format(tx.amount)} | $accName | $method"
+                val primaryLine = "${index + 1}. $d | ${tx.type} | ${tx.category} | $currencySymbol${"%,.2f".format(MoneyPaise.toRupees(tx.amountPaise.takeIf { it != 0L } ?: MoneyPaise.toPaise(tx.amount)))} | $accName | $method"
                 wrapText(primaryLine, MAX_LINE_CHARS).forEach { chunk ->
                     allLines += PdfLine(chunk, isBold = false)
                 }

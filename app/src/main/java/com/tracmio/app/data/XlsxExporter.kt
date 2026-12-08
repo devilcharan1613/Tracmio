@@ -76,7 +76,7 @@ object XlsxExporter {
                 val r = idx + 2
                 val dateStr = dateFmt.format(Date(tx.timestamp))
                 val accName = accountMap[tx.accountId] ?: "Account #${tx.accountId}"
-                val safeAmt = if (tx.amount.isFinite()) tx.amount else 0.0
+                val safeAmt = MoneyPaise.toRupees(tx.amountPaise.takeIf { it != 0L } ?: MoneyPaise.toPaise(tx.amount))
                 txRows.append(
                     """<row r="$r">""" +
                         inlineCell(dateStr) +
@@ -110,9 +110,9 @@ object XlsxExporter {
                     """<row r="$r">""" +
                         inlineCell(acc.name) +
                         inlineCell(acc.accountType) +
-                        """<c><v>${"%.2f".format(Locale.US, acc.balance)}</v></c>""" +
+                        """<c><v>${"%.2f".format(Locale.US, MoneyPaise.toRupees(acc.balancePaise.takeIf { it != 0L } ?: MoneyPaise.toPaise(acc.balance)))}</v></c>""" +
                         """<c><v>${"%.2f".format(Locale.US, liveBal)}</v></c>""" +
-                        """<c><v>${"%.2f".format(Locale.US, acc.creditLimit)}</v></c>""" +
+                        """<c><v>${"%.2f".format(Locale.US, MoneyPaise.toRupees(acc.creditLimitPaise.takeIf { it != 0L } ?: MoneyPaise.toPaise(acc.creditLimit)))}</v></c>""" +
                         """</row>"""
                 )
             }

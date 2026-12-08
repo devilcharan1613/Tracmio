@@ -17,6 +17,8 @@ object NativeLedgerCalculator {
 
     private fun sumPaiseSaturated(values: Iterable<Long>): Long =
         values.fold(0L, ::addPaiseSaturated)
+    private fun transactionAmountPaise(tx: TransactionEntity): Long =
+        tx.amountPaise.takeIf { it > 0L } ?: MoneyPaise.toPaise(tx.amount)
     data class SafeToSpendResult(
         val remainingToday: Double,
         val dailyAllowance: Double,
@@ -75,7 +77,8 @@ object NativeLedgerCalculator {
 
         val todaySummary = computeTodayExpenseSummary(accounts, transactions, nowMillis)
         val dailyAllowance = MoneyPaise.roundRupees(unallocatedTotal / remainingDays.toDouble())
-        val remainingToday = MoneyPaise.roundRupees((dailyAllowance - todaySummary.todayExpense).coerceAtLeast(0.0))
+        // The live balance already includes posted expenses for today. Subtracting them again double-counts spending.
+        val remainingToday = dailyAllowance
 
         return SafeToSpendResult(
             remainingToday = remainingToday,
@@ -101,11 +104,10 @@ object NativeLedgerCalculator {
             it.accountId in eligibleAccountIds &&
                 it.type.equals("EXPENSE", true) &&
                 dayKey(it.timestamp) == todayKey &&
-                it.amount.isFinite() &&
-                it.amount > 0.0
+                (it.amountPaise > 0L || (it.amount.isFinite() && it.amount > 0.0))
         }
         val sumPaise = sumPaiseSaturated(todayExpenses.map {
-            if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount)
+            transactionAmountPaise(it)
         })
         return TodaySummary(
             todayTxCount = todayExpenses.size,
@@ -170,7 +172,7 @@ object NativeLedgerCalculator {
             distinctMonthKeys.add(monthIndex)
             totalWindowExpensePaise = addPaiseSaturated(
                 totalWindowExpensePaise,
-                if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+                transactionAmountPaise(tx)
             )
         }
 
@@ -237,7 +239,7 @@ object NativeLedgerCalculator {
         val txCal = Calendar.getInstance()
         val paiseMap = linkedMapOf<String, Long>()
         transactions.filter { tx ->
-            if (!tx.type.equals(typeFilter, true) || !tx.amount.isFinite() || tx.amount <= 0.0) return@filter false
+            if (!tx.type.equals(typeFilter, true) || tx.amountPaise <= 0L && (!tx.amount.isFinite() || tx.amount <= 0.0)) return@filter false
             txCal.timeInMillis = tx.timestamp
             when (window) {
                 SpendingChartWindow.DAILY -> dayKey(tx.timestamp) == todayKey
@@ -253,7 +255,13 @@ object NativeLedgerCalculator {
     }
 
     fun computeCashDenominationTotal(lines: List<CashCountLine>): Double {
-        return lines.sumOf { (it.value.coerceAtLeast(0) * it.count.coerceAtLeast(0)).toDouble() }
+        val total = lines.fold(0L) { running, line ->
+            val denomination = line.value.coerceAtLeast(0).toLong()
+            val quantity = line.count.coerceAtLeast(0).toLong()
+            val lineTotal = runCatching { Math.multiplyExact(denomination, quantity) }.getOrDefault(Long.MAX_VALUE)
+            runCatching { Math.addExact(running, lineTotal) }.getOrDefault(Long.MAX_VALUE)
+        }
+        return total.toDouble()
     }
 
     fun summarizeHashtags(transactions: List<TransactionEntity>): List<HashtagSummary> {
