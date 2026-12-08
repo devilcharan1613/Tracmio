@@ -3,6 +3,7 @@ package com.tracmio.app.data
 import com.tracmio.app.data.local.AccountEntity
 import com.tracmio.app.data.local.TransactionEntity
 import com.tracmio.app.data.repository.hasValidRestorableBackupEntities
+import com.tracmio.app.data.services.NativeStatementPdf
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
