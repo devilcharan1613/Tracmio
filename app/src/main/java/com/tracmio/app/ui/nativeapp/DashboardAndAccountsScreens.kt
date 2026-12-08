@@ -223,6 +223,7 @@ fun DashboardScreen(
                 DashboardCardId.TOTAL_BALANCE -> {
                     DashboardHeroBalanceCard(
                         state = state,
+                        netWorth = netWorth,
                         palette = palette,
                         curr = curr,
                         stealth = stealth,
@@ -857,6 +858,7 @@ fun DashboardScreen(
 @Composable
 private fun DashboardHeroBalanceCard(
     state: NativeTracmioUiState,
+    netWorth: Double,
     palette: ThemePalette,
     curr: String,
     stealth: Boolean,
@@ -900,14 +902,14 @@ private fun DashboardHeroBalanceCard(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    text = "TOTAL BALANCE",
+                    text = "NET WORTH",
                     style = MaterialTheme.typography.labelMedium,
                     color = if (palette.isLight) palette.textSecondary else Color.White.copy(alpha = 0.88f),
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.4.sp
                 )
                 AnimatedCurrencyText(
-                    targetValue = state.totalBalance,
+                    targetValue = netWorth,
                     currencySymbol = curr,
                     stealth = stealth,
                     mask = mask,
@@ -1046,6 +1048,24 @@ private fun DashboardHeroBalanceCard(
                         Text("Expense", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.SemiBold)
                     }
                 }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().testTag("dashboard_savings_summary"),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("SAVINGS", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
+                AnimatedCurrencyText(
+                    targetValue = state.totalIncome - state.totalExpense,
+                    currencySymbol = curr,
+                    stealth = stealth,
+                    mask = mask,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (state.totalIncome >= state.totalExpense) Color(0xFF34D399) else Color(0xFFFB7185),
+                    maxLines = 1
+                )
             }
         }
     }
@@ -1214,19 +1234,6 @@ private fun DashboardQuickStatsSection(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            QuickStatGlassCard(
-                iconType = QuickStatIconType.NET_WORTH,
-                valueText = MoneyPaise.formatCurrency(netWorth, curr, stealth, mask),
-                label = "Net Worth",
-                valueColor = if (netWorth >= 0.0) palette.primary else Color(0xFFFB7185),
-                palette = palette,
-                animatedAmount = netWorth,
-                currencySymbol = curr,
-                stealth = stealth,
-                mask = mask,
-                modifier = Modifier.weight(1f).fillMaxHeight().testTag("quick_stat_net_worth"),
-                onClick = { onNavigate("financial_xray") }
-            )
             QuickStatGlassCard(
                 iconType = QuickStatIconType.TRANSACTIONS,
                 valueText = transactionCount.toString(),
