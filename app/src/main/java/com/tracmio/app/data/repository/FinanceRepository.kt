@@ -26,7 +26,7 @@ private val RESTORABLE_BACKUP_ARRAY_KEYS = listOf(
  * array of objects and at least one actual entity must be present.
  */
 private val RESTORABLE_ENTITY_IDENTITY_KEYS = mapOf(
-    "accounts" to setOf("name", "accountType", "type", "balance", "balancePaise"),
+    "accounts" to setOf("name"),
     "transactions" to setOf("amount", "amountPaise", "stableUid"),
     "budgets" to setOf("category", "monthlyLimit", "limitPaise"),
     "goals" to setOf("title", "name", "targetAmount", "targetPaise"),
@@ -470,6 +470,9 @@ class FinanceRepository(private val db: TracmioDatabase) {
 
     suspend fun inspectBackupPayload(jsonText: String): BackupPreviewReport {
         val obj = JSONObject(jsonText)
+        require(hasValidRestorableBackupEntities(obj)) {
+            "Invalid backup structure: expected at least one valid Tracmio ledger entity."
+        }
         val formatVersion = obj.optInt("backupFormatVersion", 1)
         val appName = obj.optString("app", "")
         val accountsArr = obj.optJSONArray("accounts")
