@@ -3,8 +3,8 @@ name: Build Tracmio APK
 on:
   push:
     branches: [main, master, tracmio-2.5.2-development]
+  # Validate stacked draft PRs too, even when their base is another feature branch.
   pull_request:
-    branches: [main, master, tracmio-2.5.2-development]
   workflow_dispatch:
 
 permissions:
