@@ -146,8 +146,7 @@ object NativeLedgerCalculator {
         val windowExpenses = transactions.filter { tx ->
             tx.type.equals("EXPENSE", true) &&
                 tx.timestamp in windowStartMillis..nowMillis &&
-                tx.amount.isFinite() &&
-                tx.amount > 0.0
+                (tx.amountPaise > 0L || (tx.amount.isFinite() && tx.amount > 0.0))
         }
 
         if (windowExpenses.isEmpty()) {
@@ -248,7 +247,7 @@ object NativeLedgerCalculator {
                 SpendingChartWindow.YEARLY -> txCal.get(Calendar.YEAR) == curYear
             }
         }.forEach { tx ->
-            val txPaise = if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+            val txPaise = transactionAmountPaise(tx)
             paiseMap[tx.category] = addPaiseSaturated(paiseMap[tx.category] ?: 0L, txPaise)
         }
         return paiseMap.mapValues { (_, p) -> MoneyPaise.toRupees(p) }

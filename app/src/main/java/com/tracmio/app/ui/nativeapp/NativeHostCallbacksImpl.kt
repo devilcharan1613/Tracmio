@@ -210,7 +210,7 @@ class NativeHostCallbacksImpl(
         onLaunchOpenDoc(arrayOf("application/json", "*/*")) { uri ->
             activity.lifecycleScope.launch(Dispatchers.IO) {
                 val text = runCatching {
-                    activity.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    readBoundedImportText(activity.contentResolver.openInputStream(uri))
                 }.getOrNull()
                 if (!text.isNullOrBlank()) {
                     viewModel.importLegacyJsonText(text)
@@ -396,7 +396,7 @@ class NativeHostCallbacksImpl(
         onLaunchOpenDoc(arrayOf("text/csv", "text/comma-separated-values", "*/*")) { uri ->
             activity.lifecycleScope.launch(Dispatchers.IO) {
                 val text = runCatching {
-                    activity.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    readBoundedImportText(activity.contentResolver.openInputStream(uri))
                 }.getOrNull()
                 if (!text.isNullOrBlank()) {
                     viewModel.importCsvText(text)
@@ -570,7 +570,7 @@ class NativeHostCallbacksImpl(
     }
 }
 
-private const val MAX_IMPORT_FILE_BYTES = 10 * 1024 * 1024
+private const val MAX_IMPORT_FILE_BYTES = 24 * 1024 * 1024
 
 private fun readBoundedImportText(input: java.io.InputStream?): String? {
     input ?: return null
@@ -582,7 +582,7 @@ private fun readBoundedImportText(input: java.io.InputStream?): String? {
             val read = stream.read(buffer)
             if (read < 0) break
             total += read
-            require(total <= MAX_IMPORT_FILE_BYTES) { "Selected import file exceeds the 10 MB limit." }
+            require(total <= MAX_IMPORT_FILE_BYTES) { "Selected import file exceeds the 24 MB limit." }
             output.write(buffer, 0, read)
         }
         return output.toString(Charsets.UTF_8.name())
