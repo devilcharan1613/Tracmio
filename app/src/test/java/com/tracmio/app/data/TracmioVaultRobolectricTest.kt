@@ -409,6 +409,8 @@ class TracmioVaultRobolectricTest {
             val malformedBackups = listOf(
                 """{"accounts":[null]}""",
                 """{"accounts":[{"unrecognizedField":"ignored"}]}""",
+                """{"accounts":[{"name":null}]}""",
+                """{"accounts":[{"name":"   "}]}""",
                 """{"accounts":[{}]}""",
                 """{"accounts":[{},{"name":"Valid"}]}""",
                 """{"accounts":[]}""",
