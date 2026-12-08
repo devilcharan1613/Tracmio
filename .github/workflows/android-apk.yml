@@ -2,7 +2,7 @@ name: Build Tracmio APK
 
 on:
   push:
-    branches: [main, master, tracmio-2.5.2-development, chatgpt/developer-qa-full-fixes]
+    branches: [main, master, tracmio-2.5.2-development, chatgpt/developer-qa-full-fixes, chatgpt/reject-fractional-paise-backup-values]
   pull_request:
     branches: [main, master, tracmio-2.5.2-development, chatgpt/developer-qa-full-fixes]
   workflow_dispatch:
