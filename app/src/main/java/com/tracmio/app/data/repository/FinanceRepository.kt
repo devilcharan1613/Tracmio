@@ -523,13 +523,14 @@ class FinanceRepository(private val db: TracmioDatabase) {
                     }
                     val safeName = relName.replace(Regex("[^A-Za-z0-9._-]"), "_")
                     val destFile = createUniqueRestoredAttachmentFile(targetRoot, safeName)
-                    if (!destFile.canonicalPath.startsWith(rootCanon + File.separator)) {
-                        // The generated child should always remain under targetRoot.
-                        destFile.delete()
-                        rejectedCount++
-                        continue
-                    }
+                    // Register immediately after allocation so every failure after creation,
+                    // including a failed containment check, is covered by rollback cleanup.
                     createdAttachmentFiles += destFile
+                    if (destFile.canonicalFile.parentFile != targetRoot.canonicalFile) {
+                        throw IllegalStateException(
+                            "Restored attachment destination escaped its private storage directory."
+                        )
+                    }
                     destFile.writeBytes(bytes)
                     totalBytesRestored += bytes.size
                     if (origPath.isNotBlank()) {
