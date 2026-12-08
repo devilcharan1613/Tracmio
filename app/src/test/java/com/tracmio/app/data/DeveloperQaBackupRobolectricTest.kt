@@ -3,6 +3,7 @@ package com.tracmio.app.data
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.tracmio.app.data.local.*
 import com.tracmio.app.data.repository.FinanceRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
