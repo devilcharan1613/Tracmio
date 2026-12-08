@@ -531,7 +531,7 @@ class FinanceRepository(private val db: TracmioDatabase) {
                         continue
                     }
                     val safeName = "${UUID.randomUUID().toString().take(8)}_${relName.replace(Regex("[^A-Za-z0-9._-]"), "_")}"
-                    val destFile = File(targetRoot, "${UUID.randomUUID().toString().take(8)}_$safeName")
+                    val destFile = File(targetRoot, safeName)
                     if (!destFile.canonicalPath.startsWith(rootCanon + File.separator)) {
                         rejectedCount++
                         continue
@@ -546,6 +546,8 @@ class FinanceRepository(private val db: TracmioDatabase) {
                 }
             }
 
+            // Invalid optional attachments are reported but must not block an otherwise valid ledger restore.
+            val rejectedAttachmentCount = rejectedCount
             val accountIdMap = mutableMapOf<Long, Long>()
             val personIdMap = mutableMapOf<Long, Long>()
             val goalIdMap = mutableMapOf<Long, Long>()
@@ -1290,7 +1292,7 @@ class FinanceRepository(private val db: TracmioDatabase) {
                 }
             }
 
-            if (mode == BackupRestoreMode.CLEAN_REPLACE && rejectedCount > 0) {
+            if (mode == BackupRestoreMode.CLEAN_REPLACE && rejectedCount > rejectedAttachmentCount) {
                 throw IllegalArgumentException("Backup contains $rejectedCount invalid records. Existing data was preserved; correct the backup and retry.")
             }
 
