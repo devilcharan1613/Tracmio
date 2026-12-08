@@ -112,6 +112,30 @@ fun DashboardScreen(
     val visibleCards = remember(dashboardCards) {
         dashboardCards.filter { it.visible }
     }
+    val pairedDashboardCards = remember {
+        setOf(
+            DashboardCardId.MONTHLY_SPENDING,
+            DashboardCardId.CASH_FLOW,
+            DashboardCardId.MONTHLY_PACE,
+            DashboardCardId.SAFE_TO_SPEND
+        )
+    }
+    val cardRows = remember(visibleCards) {
+        buildList {
+            var index = 0
+            while (index < visibleCards.size) {
+                val current = visibleCards[index]
+                val next = visibleCards.getOrNull(index + 1)
+                if (current.id in pairedDashboardCards && next != null && next.id in pairedDashboardCards) {
+                    add(listOf(current, next))
+                    index += 2
+                } else {
+                    add(listOf(current))
+                    index += 1
+                }
+            }
+        }
+    }
     val compactDashboard = settings.dashboardDensity == "compact"
     val monthStartMillis = remember { dashboardMonthStartMillis() }
     val monthlyIncomePaise = remember(state.transactions, monthStartMillis) {
@@ -218,13 +242,23 @@ fun DashboardScreen(
             }
         }
 
-        items(visibleCards, key = { it.id.name }) { cardConfig ->
-            when (cardConfig.id) {
+        items(cardRows, key = { row -> row.first().id.name }) { rowCards ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                rowCards.forEach { cardConfig ->
+                    Box(
+                        modifier = if (rowCards.size == 2) Modifier.weight(1f) else Modifier.fillMaxWidth()
+                    ) {
+                        when (cardConfig.id) {
                 DashboardCardId.TOTAL_BALANCE -> {
                     DashboardHeroBalanceCard(
                         netWorth = netWorth,
                         monthlyIncome = MoneyPaise.toRupees(monthlyIncomePaise),
                         monthlyExpense = MoneyPaise.toRupees(monthlyExpensePaise),
+                        monthlySavings = MoneyPaise.toRupees(monthlyIncomePaise - monthlyExpensePaise),
                         palette = palette,
                         curr = curr,
                         stealth = stealth,
@@ -805,6 +839,8 @@ fun DashboardScreen(
                             }
                         }
                     }
+                        }
+                    }
                 }
             }
         }
@@ -860,12 +896,12 @@ private fun DashboardHeroBalanceCard(
     netWorth: Double,
     monthlyIncome: Double,
     monthlyExpense: Double,
+    monthlySavings: Double,
     palette: ThemePalette,
     curr: String,
     stealth: Boolean,
     mask: Boolean
 ) {
-    val savings = monthlyIncome - monthlyExpense
     val heroShape = RoundedCornerShape(26.dp)
     Column(
         modifier = Modifier
@@ -970,14 +1006,14 @@ private fun DashboardHeroBalanceCard(
                 Icon(Icons.Default.AccountBalanceWallet, contentDescription = "Savings", tint = Color(0xFF38BDF8), modifier = Modifier.size(19.dp))
                 Text("Savings", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
                 AnimatedCurrencyText(
-                    targetValue = savings,
+                    targetValue = monthlySavings,
                     currencySymbol = curr,
                     stealth = stealth,
                     mask = mask,
                     style = MaterialTheme.typography.titleSmall,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (savings >= 0.0) Color(0xFF34D399) else Color(0xFFFB7185),
+                    color = if (monthlySavings >= 0.0) Color(0xFF34D399) else Color(0xFFFB7185),
                     maxLines = 1
                 )
             }
