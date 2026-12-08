@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,6 +73,27 @@ fun LiquidGlassComponents(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             content = content
         )
+    }
+}
+
+@Composable
+fun TracmioWordmark(fontSize: androidx.compose.ui.unit.TextUnit = 24.sp) {
+    val leafColor = Color(0xFF4ADE80)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Trac", color = Color.White, fontSize = fontSize, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, letterSpacing = (-0.8).sp)
+        Text("m", color = leafColor, fontSize = fontSize, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, letterSpacing = (-0.8).sp)
+        Box {
+            Text("ı", color = leafColor, fontSize = fontSize, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, letterSpacing = (-0.8).sp)
+            Canvas(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(x = 1.dp, y = (-2).dp)
+                    .size(width = 9.dp, height = 5.dp)
+            ) {
+                drawOval(color = leafColor, topLeft = Offset.Zero, size = Size(size.width, size.height))
+            }
+        }
+        Text("o", color = leafColor, fontSize = fontSize, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, letterSpacing = (-0.8).sp)
     }
 }
 
