@@ -290,7 +290,6 @@ fun DashboardScreen(
                     DashboardQuickStatsSection(
                         borrowedTotal = borrowedTotal,
                         lentTotal = lentTotal,
-                        netWorth = netWorth,
                         transactionCount = state.transactions.size,
                         palette = palette,
                         curr = curr,
@@ -1180,7 +1179,6 @@ private fun DashboardMonthlyPaceCard(
 private fun DashboardQuickStatsSection(
     borrowedTotal: Double,
     lentTotal: Double,
-    netWorth: Double,
     transactionCount: Int,
     palette: ThemePalette,
     curr: String,
