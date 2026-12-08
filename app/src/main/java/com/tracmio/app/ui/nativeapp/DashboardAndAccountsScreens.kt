@@ -567,17 +567,17 @@ fun DashboardScreen(
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Box(
-                                        modifier = Modifier
-                                            .size(42.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(Brush.verticalGradient(actionColors[index]))
-                                            .border(1.dp, Color.White.copy(alpha = 0.36f), RoundedCornerShape(12.dp))
-                                            .clickable {
-                                                if (route == "add") onQuickAdd() else onNavigate(route)
-                                            },
+                                        modifier = Modifier.clickable {
+                                            if (route == "add") onQuickAdd() else onNavigate(route)
+                                        },
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(22.dp))
+                                        GlassBadge3D(
+                                            icon = icon,
+                                            accent = actionColors[index].first(),
+                                            sizeDp = 42.dp,
+                                            contentDescription = label
+                                        )
                                     }
                                     Text(label, style = MaterialTheme.typography.labelSmall, color = palette.textPrimary, maxLines = 1)
                                 }
@@ -1164,7 +1164,7 @@ private fun DashboardHeroBalanceCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(Icons.Default.ArrowDownward, contentDescription = "Income", tint = Color(0xFF34D399), modifier = Modifier.size(19.dp))
+                GlassBadge3D(Icons.Default.ArrowDownward, Color(0xFF34D399), 26.dp, "Income")
                 Text("Income", modifier = Modifier.testTag("dashboard_hero_income_label"), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
                 AnimatedCurrencyText(
                     targetValue = monthlyIncome,
@@ -1185,7 +1185,7 @@ private fun DashboardHeroBalanceCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(Icons.Default.ArrowUpward, contentDescription = "Expenses", tint = Color(0xFFFB7185), modifier = Modifier.size(19.dp))
+                GlassBadge3D(Icons.Default.ArrowUpward, Color(0xFFFB7185), 26.dp, "Expenses")
                 Text("Expenses", modifier = Modifier.testTag("dashboard_hero_expenses_label"), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
                 AnimatedCurrencyText(
                     targetValue = monthlyExpense,
@@ -1206,7 +1206,7 @@ private fun DashboardHeroBalanceCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(Icons.Default.AccountBalanceWallet, contentDescription = "Savings", tint = Color(0xFF38BDF8), modifier = Modifier.size(19.dp))
+                GlassBadge3D(Icons.Default.AccountBalanceWallet, Color(0xFF38BDF8), 26.dp, "Savings")
                 Text("Savings", modifier = Modifier.testTag("dashboard_hero_savings_label"), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
                 AnimatedCurrencyText(
                     targetValue = monthlySavings,
@@ -1268,11 +1268,11 @@ private fun DashboardMonthlyPaceCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Schedule,
-                        contentDescription = "Monthly Pace",
-                        tint = palette.primary,
-                        modifier = Modifier.size(18.dp)
+                    GlassBadge3D(
+                        icon = Icons.Outlined.Schedule,
+                        accent = palette.primary,
+                        sizeDp = 28.dp,
+                        contentDescription = "Monthly Pace"
                     )
                     Text(
                         text = "MONTHLY PACE",
