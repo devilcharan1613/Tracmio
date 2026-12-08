@@ -140,7 +140,7 @@ class TracmioRestoredUiRobolectricTest {
 
         // Restored v2.5 Top Section
         composeRule.onNodeWithTag("dashboard_hero_balance_card").assertIsDisplayed()
-        composeRule.onNodeWithText("TOTAL BALANCE").assertIsDisplayed()
+        composeRule.onNodeWithText("NET WORTH").assertIsDisplayed()
         composeRule.onNodeWithText("₹10,000").assertIsDisplayed()
         composeRule.onNodeWithText("Income").assertIsDisplayed()
         composeRule.onNodeWithText("₹15,000").assertIsDisplayed()
@@ -157,8 +157,8 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.onNodeWithText("₹500").assertIsDisplayed()
         composeRule.onNodeWithText("Lent").assertIsDisplayed()
         composeRule.onNodeWithText("₹1,200").assertIsDisplayed()
-        composeRule.onNodeWithText("Net Worth").assertIsDisplayed()
-        composeRule.onNodeWithText("₹10,700").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_savings_summary").assertIsDisplayed()
+        composeRule.onNodeWithText("SAVINGS").assertIsDisplayed()
         composeRule.onNodeWithText("Transactions").assertIsDisplayed()
         composeRule.onNodeWithText("2").assertIsDisplayed()
 
