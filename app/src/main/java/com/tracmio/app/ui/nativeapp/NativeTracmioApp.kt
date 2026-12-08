@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
@@ -787,11 +789,11 @@ private fun FloatingGlassBottomNav(
 ) {
     val leftTabs = listOf(
         Triple("dashboard", "Home", Icons.Default.Home),
-        Triple("accounts", "Accounts", Icons.Default.CreditCard)
+        Triple("accounts", "Accounts", Icons.Default.AccountBalance)
     )
     val rightTabs = listOf(
         Triple("transactions", "Transactions", Icons.AutoMirrored.Filled.ReceiptLong),
-        Triple("more", "More", Icons.Default.Menu)
+        Triple("more", "More", Icons.Default.GridView)
     )
     val coreTabRoutes = remember { setOf("dashboard", "accounts", "transactions") }
 
