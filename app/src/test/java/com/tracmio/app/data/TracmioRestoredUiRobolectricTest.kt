@@ -65,14 +65,16 @@ class TracmioRestoredUiRobolectricTest {
         val settings = LiquidGlassSettings(userName = "Charan")
         val palette = ThemePresets.getPalette(settings.themePreset)
         val navigatedRoutes = mutableListOf<String>()
+        var privacyToggleCount = 0
+        var stealthToggleCount = 0
 
         composeRule.setContent {
             TracmioNativeTheme(settings = settings) {
                 TracmioTopBar(
                     settings = settings,
                     palette = palette,
-                    onSingleTapPrivacy = {},
-                    onTripleTapStealth = {},
+                    onSingleTapPrivacy = { privacyToggleCount++ },
+                    onTripleTapStealth = { stealthToggleCount++ },
                     onNavigate = { navigatedRoutes += it }
                 )
             }
@@ -85,8 +87,12 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.onNodeWithTag("topbar_search_button").assertIsDisplayed()
         composeRule.onNodeWithTag("topbar_notifications_button").assertIsDisplayed()
         composeRule.onNodeWithTag("privacy_eye_button").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Toggle Amount Privacy").assertExists()
         composeRule.onNodeWithTag("topbar_quick_add_button").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Profile").assertDoesNotExist()
+        composeRule.onNodeWithTag("privacy_eye_button").performClick()
+        assertEquals("A single eye tap must invoke balance privacy masking", 1, privacyToggleCount)
+        assertEquals("A single eye tap must not activate stealth mode", 0, stealthToggleCount)
         composeRule.onNodeWithTag("topbar_search_button").performClick()
         composeRule.onNodeWithTag("topbar_notifications_button").performClick()
         assertEquals(listOf("global_search", "reminders"), navigatedRoutes)
