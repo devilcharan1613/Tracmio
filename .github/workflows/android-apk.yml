@@ -2,9 +2,9 @@ name: Build Tracmio APK
 
 on:
   push:
-    branches: [main, master, tracmio-2.5.2-development]
+    branches: [main, master, tracmio-2.5.2-development, chatgpt/person-ledger-saturating-overflow]
   pull_request:
-    branches: [main, master, tracmio-2.5.2-development]
+    branches: [main, master, tracmio-2.5.2-development, chatgpt/person-ledger-saturating-overflow]
   workflow_dispatch:
 
 permissions:
@@ -45,4 +45,3 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
-
