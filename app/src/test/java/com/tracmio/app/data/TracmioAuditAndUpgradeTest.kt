@@ -227,17 +227,28 @@ class TracmioAuditAndUpgradeTest {
         assertEquals(
             listOf(
                 DashboardCardId.TOTAL_BALANCE,
-                DashboardCardId.SAFE_TO_SPEND,
-                DashboardCardId.MONTHLY_PACE,
                 DashboardCardId.QUICK_STATS,
+                DashboardCardId.MONTHLY_SPENDING,
+                DashboardCardId.QUICK_ACTIONS,
+                DashboardCardId.MONTHLY_PACE,
+                DashboardCardId.SAFE_TO_SPEND,
                 DashboardCardId.RECENT_TRANSACTIONS,
-                DashboardCardId.ACCOUNTS_STRIP
+                DashboardCardId.SAVINGS_GOALS,
+                DashboardCardId.UPCOMING_BILLS,
+                DashboardCardId.CASH_FLOW
             ),
             initial.filter { it.visible }.map { it.id }
         )
+        assertFalse(initial.first { it.id == DashboardCardId.ACCOUNTS_STRIP }.visible)
         assertFalse(initial.first { it.id == DashboardCardId.QUICK_SPEND_CHIPS }.visible)
         assertFalse(initial.first { it.id == DashboardCardId.QUICK_INTELLIGENCE }.visible)
         assertFalse(initial.first { it.id == DashboardCardId.SMS_QUICK_LOG }.visible)
+
+        store.updateSettings { it.copy(themePreset = "dark", dashboardDensity = "expanded") }
+        val customizedSettings = store.getInitialSettings()
+        assertEquals("dark", customizedSettings.themePreset)
+        assertEquals("expanded", customizedSettings.dashboardDensity)
+        store.updateSettings { it.copy(themePreset = "emerald", dashboardDensity = "compact") }
 
         val toggled = initial.map {
             when (it.id) {
