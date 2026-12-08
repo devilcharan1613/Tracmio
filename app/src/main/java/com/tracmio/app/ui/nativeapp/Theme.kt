@@ -764,19 +764,23 @@ fun GlassBadge3D(
     Box(
         modifier = Modifier
             .size(sizeDp)
+            .shadow(10.dp, shape, ambientColor = accent.copy(alpha = 0.52f), spotColor = accent.copy(alpha = 0.64f))
             .clip(shape)
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        accent.copy(alpha = 0.44f),
-                        accent.copy(alpha = 0.15f),
-                        accent.copy(alpha = 0.30f)
+                        Color.White.copy(alpha = 0.22f),
+                        accent.copy(alpha = 0.42f),
+                        accent.copy(alpha = 0.14f),
+                        Color(0xFF031923).copy(alpha = 0.86f)
                     )
                 )
             )
             .border(
-                1.3.dp,
-                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.62f), accent.copy(alpha = 0.72f))),
+                1.45.dp,
+                Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = 0.86f), accent.copy(alpha = 0.98f), accent.copy(alpha = 0.54f))
+                ),
                 shape
             ),
         contentAlignment = Alignment.Center
@@ -784,19 +788,64 @@ fun GlassBadge3D(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(sizeDp * 0.44f)
+                .height(sizeDp * 0.46f)
                 .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.30f), Color.Transparent)
-                    )
-                )
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.34f), Color.Transparent)))
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(3.dp)
+                .border(0.75.dp, accent.copy(alpha = 0.62f), RoundedCornerShape(11.dp))
         )
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = Color.White,
-            modifier = Modifier.size(sizeDp * 0.52f)
+            modifier = Modifier
+                .size(sizeDp * 0.54f)
+                .shadow(4.dp, RoundedCornerShape(8.dp), ambientColor = accent, spotColor = accent)
+        )
+    }
+}
+
+@Composable
+fun NeonNavigationGlyph(
+    icon: ImageVector,
+    selected: Boolean,
+    accent: Color,
+    contentDescription: String?
+) {
+    val shape = RoundedCornerShape(11.dp)
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .then(
+                if (selected) Modifier.shadow(
+                    8.dp, shape, ambientColor = accent.copy(alpha = 0.62f), spotColor = accent.copy(alpha = 0.72f)
+                ) else Modifier
+            )
+            .clip(shape)
+            .background(
+                if (selected) Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = 0.24f), accent.copy(alpha = 0.38f), accent.copy(alpha = 0.14f))
+                ) else Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = 0.08f), Color(0xFF061B25).copy(alpha = 0.35f))
+                )
+            )
+            .border(
+                1.dp,
+                if (selected) Brush.linearGradient(listOf(Color.White.copy(alpha = 0.82f), accent, accent.copy(alpha = 0.5f)))
+                else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.22f), accent.copy(alpha = 0.18f))),
+                shape
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (selected) Color.White else Color(0xFFB8D7D7),
+            modifier = Modifier.size(20.dp)
         )
     }
 }
