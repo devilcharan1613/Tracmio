@@ -65,6 +65,7 @@ internal fun hasValidRestorableBackupEntities(obj: JSONObject): Boolean {
                 for (field in listOf("balance", "balancePaise", "creditLimit", "creditLimitPaise")) {
                     if (row.has(field) && (row.isNull(field) || row.opt(field) !is Number)) return false
                     if ((field == "balance" || field == "creditLimit") && row.has(field) && !row.optDouble(field).isFinite()) return false
+                    if ((field == "balancePaise" || field == "creditLimitPaise") && row.has(field) && !isExactBackupLong(row.opt(field))) return false
                 }
             }
             entityCount++
