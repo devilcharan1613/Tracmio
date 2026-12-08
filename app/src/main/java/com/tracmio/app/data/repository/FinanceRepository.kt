@@ -28,6 +28,9 @@ internal fun ensureRestoredAttachmentRoot(appFilesDir: File): File {
     return canonicalRoot
 }
 
+internal fun isRestoredAttachmentDirectChild(targetRoot: File, candidate: File): Boolean =
+    candidate.canonicalFile.parentFile == targetRoot.canonicalFile
+
 internal fun createUniqueRestoredAttachmentFile(
     targetRoot: File,
     safeName: String,
@@ -526,7 +529,7 @@ class FinanceRepository(private val db: TracmioDatabase) {
                     // Register immediately after allocation so every failure after creation,
                     // including a failed containment check, is covered by rollback cleanup.
                     createdAttachmentFiles += destFile
-                    if (destFile.canonicalFile.parentFile != targetRoot.canonicalFile) {
+                    if (!isRestoredAttachmentDirectChild(targetRoot, destFile)) {
                         throw IllegalStateException(
                             "Restored attachment destination escaped its private storage directory."
                         )

@@ -304,6 +304,23 @@ class TracmioVaultRobolectricTest {
     }
 
     @Test
+    fun restoredAttachmentContainmentAcceptsOnlyDirectChildren() {
+        val root = createTempDir(prefix = "tracmio-restore-root-")
+        val child = File(root, "receipt.jpg")
+        val nested = File(root, "nested/receipt.jpg")
+        val sibling = File(root.parentFile, "${root.name}-outside/receipt.jpg")
+
+        try {
+            assertTrue(isRestoredAttachmentDirectChild(root, child))
+            assertFalse(isRestoredAttachmentDirectChild(root, nested))
+            assertFalse(isRestoredAttachmentDirectChild(root, sibling))
+        } finally {
+            root.deleteRecursively()
+            sibling.parentFile?.deleteRecursively()
+        }
+    }
+
+    @Test
     fun restoredAttachmentAllocationNeverOverwritesAnExistingFile() {
         val root = createTempDir(prefix = "tracmio-restore-unique-")
         val existing = File(root, "collision_receipt.jpg").apply {
