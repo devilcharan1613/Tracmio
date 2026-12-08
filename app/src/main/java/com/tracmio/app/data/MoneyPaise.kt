@@ -58,7 +58,7 @@ object MoneyPaise {
             .replace(Regex("\\s+"), "")
         if (normalized.isEmpty()) return null
 
-        val validAmount = Regex("[+-]?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\\.[0-9]{1,2})?")
+        val validAmount = Regex("[+-]?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3})(?:\\.[0-9]{1,2})?")
         if (!validAmount.matches(normalized)) return null
 
         return runCatching {
