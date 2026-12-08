@@ -9,9 +9,10 @@
 
 # AndroidX Security Crypto / Tink
 -keep class androidx.security.crypto.** { *; }
--keep class com.google.crypto.tink.** { *; }
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn javax.annotation.**
+-dontwarn com.google.api.client.http.**
+-dontwarn org.joda.time.**
 
 # AndroidX Biometric
 -keep class androidx.biometric.** { *; }
