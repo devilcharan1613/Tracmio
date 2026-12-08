@@ -952,11 +952,11 @@ private fun BottomNavTabItem(
             .padding(horizontal = 2.dp, vertical = 4.dp)
             .testTag("bottom_nav_$route")
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (selected) palette.primary else palette.textSecondary,
-            modifier = Modifier.size(21.dp)
+        NeonNavigationGlyph(
+            icon = icon,
+            selected = selected,
+            accent = palette.primary,
+            contentDescription = label
         )
         Spacer(Modifier.height(2.dp))
         Text(
