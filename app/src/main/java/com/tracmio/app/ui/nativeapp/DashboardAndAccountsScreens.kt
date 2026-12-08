@@ -36,6 +36,28 @@ import com.tracmio.app.data.local.AccountEntity
 import com.tracmio.app.data.local.TransactionEntity
 import java.util.*
 
+private fun dashboardMonthStartMillis(nowMillis: Long = System.currentTimeMillis()): Long =
+    Calendar.getInstance().apply {
+        timeInMillis = nowMillis
+        set(Calendar.DAY_OF_MONTH, 1)
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+private fun dashboardMonthlyTotalPaise(
+    transactions: List<TransactionEntity>,
+    type: String,
+    monthStartMillis: Long,
+    nowMillis: Long = System.currentTimeMillis()
+): Long = transactions.asSequence()
+    .filter { it.type.equals(type, ignoreCase = true) && it.timestamp in monthStartMillis..nowMillis && it.amount.isFinite() && it.amount > 0.0 }
+    .fold(0L) { total, tx ->
+        val amount = if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+        if (amount > Long.MAX_VALUE - total) Long.MAX_VALUE else total + amount
+    }
+
 @Composable
 fun DashboardScreen(
     state: NativeTracmioUiState,
@@ -90,11 +112,24 @@ fun DashboardScreen(
     val visibleCards = remember(dashboardCards) {
         dashboardCards.filter { it.visible }
     }
+    val compactDashboard = settings.dashboardDensity == "compact"
+    val monthStartMillis = remember { dashboardMonthStartMillis() }
+    val monthlyIncomePaise = remember(state.transactions, monthStartMillis) {
+        dashboardMonthlyTotalPaise(state.transactions, "INCOME", monthStartMillis)
+    }
+    val monthlyExpensePaise = remember(state.transactions, monthStartMillis) {
+        dashboardMonthlyTotalPaise(state.transactions, "EXPENSE", monthStartMillis)
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("dashboard_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 108.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(
+            start = if (compactDashboard) 12.dp else 16.dp,
+            end = if (compactDashboard) 12.dp else 16.dp,
+            top = if (compactDashboard) 4.dp else 6.dp,
+            bottom = 108.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(if (compactDashboard) 8.dp else 12.dp)
     ) {
         // Compact Customize Row
         item(key = "dashboard_customize_bar") {
@@ -262,6 +297,140 @@ fun DashboardScreen(
                         mask = mask,
                         onNavigate = onNavigate
                     )
+                }
+
+                DashboardCardId.MONTHLY_SPENDING -> {
+                    LiquidGlassComponents(settings = settings, palette = palette, modifier = Modifier.testTag("dashboard_monthly_spending")) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("MONTHLY SPENDING", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    MoneyPaise.formatCurrency(MoneyPaise.toRupees(monthlyExpensePaise), curr, stealth, mask),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = palette.textPrimary,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text("Expenses recorded this month", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                            }
+                            TextButton(onClick = { onNavigate("reports") }, modifier = Modifier.testTag("dashboard_monthly_spending_reports")) {
+                                Text("Reports →", color = palette.primary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                DashboardCardId.QUICK_ACTIONS -> {
+                    LiquidGlassComponents(settings = settings, palette = palette, modifier = Modifier.testTag("dashboard_quick_actions")) {
+                        Text("QUICK ACTIONS", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary, fontWeight = FontWeight.ExtraBold)
+                        val actions = listOf(
+                            Triple("＋ Add", "add", true),
+                            Triple("⇄ Transfer", "transfer", false),
+                            Triple("Accounts", "accounts", false),
+                            Triple("Budgets", "budgets", false),
+                            Triple("Goals", "goals", false),
+                            Triple("Reports", "reports", false)
+                        )
+                        actions.chunked(3).forEach { rowActions ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                rowActions.forEach { (label, route, isAdd) ->
+                                    OutlinedButton(
+                                        onClick = if (isAdd) onQuickAdd else ({ onNavigate(route) }),
+                                        modifier = Modifier.weight(1f).testTag("dashboard_action_$route"),
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = if (compactDashboard) 6.dp else 9.dp),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall, color = palette.primary, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                DashboardCardId.SAVINGS_GOALS -> {
+                    val goals = state.goals.take(2)
+                    LiquidGlassComponents(settings = settings, palette = palette, modifier = Modifier.testTag("dashboard_savings_goals")) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("SAVINGS GOALS", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary, fontWeight = FontWeight.ExtraBold)
+                            TextButton(onClick = { onNavigate("goals") }) { Text("View all →", color = palette.primary) }
+                        }
+                        if (goals.isEmpty()) {
+                            Text("No savings goals yet. Create a goal to track progress here.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                            TextButton(onClick = { onNavigate("goals") }) { Text("Create a goal", color = palette.primary) }
+                        } else {
+                            goals.forEach { goal ->
+                                val targetPaise = if (goal.targetPaise > 0L) goal.targetPaise else MoneyPaise.toPaise(goal.targetAmount.coerceAtLeast(0.0))
+                                val currentPaise = if (goal.currentPaise > 0L) goal.currentPaise else MoneyPaise.toPaise(goal.currentAmount.coerceAtLeast(0.0))
+                                val progress = if (targetPaise > 0L) (currentPaise.toDouble() / targetPaise.toDouble()).toFloat().coerceIn(0f, 1f) else 0f
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(goal.title.ifBlank { goal.name }, color = palette.textPrimary, fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text("${(progress * 100).toInt()}%", color = palette.primary, fontWeight = FontWeight.Bold)
+                                    }
+                                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = palette.primary, trackColor = palette.surfaceBorder)
+                                    Text(
+                                        "${MoneyPaise.formatCurrency(MoneyPaise.toRupees(currentPaise), curr, stealth, mask)} of ${MoneyPaise.formatCurrency(MoneyPaise.toRupees(targetPaise), curr, stealth, mask)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.textSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                DashboardCardId.UPCOMING_BILLS -> {
+                    val upcoming = remember(state.subscriptions) {
+                        state.subscriptions.filter { it.isActive }.sortedBy { it.nextDueDateMillis }.take(2)
+                    }
+                    val pendingReminders = state.reminders.count { !it.isCompleted }
+                    LiquidGlassComponents(settings = settings, palette = palette, modifier = Modifier.testTag("dashboard_upcoming_bills")) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("UPCOMING BILLS", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary, fontWeight = FontWeight.ExtraBold)
+                            TextButton(onClick = { onNavigate("subscriptions") }) { Text("Manage →", color = palette.primary) }
+                        }
+                        if (upcoming.isEmpty() && pendingReminders == 0) {
+                            Text("No upcoming bills or pending reminders.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                        } else {
+                            upcoming.forEach { bill ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(bill.name, color = palette.textPrimary, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Text(MoneyPaise.formatCurrency(bill.amount, curr, stealth, mask), color = palette.primary, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            if (pendingReminders > 0) {
+                                Text("$pendingReminders pending reminder${if (pendingReminders == 1) "" else "s"}", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                            }
+                        }
+                    }
+                }
+
+                DashboardCardId.CASH_FLOW -> {
+                    val income = MoneyPaise.toRupees(monthlyIncomePaise)
+                    val expense = MoneyPaise.toRupees(monthlyExpensePaise)
+                    val net = MoneyPaise.toRupees(monthlyIncomePaise - monthlyExpensePaise)
+                    LiquidGlassComponents(settings = settings, palette = palette, modifier = Modifier.testTag("dashboard_cash_flow")) {
+                        Text("MONTHLY CASH FLOW", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary, fontWeight = FontWeight.ExtraBold)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column {
+                                Text("Income", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                Text(MoneyPaise.formatCurrency(income, curr, stealth, mask), color = Color(0xFF34D399), fontWeight = FontWeight.ExtraBold)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("Expenses", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                Text(MoneyPaise.formatCurrency(expense, curr, stealth, mask), color = Color(0xFFFB7185), fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                        Text(
+                            "Net cash flow: ${MoneyPaise.formatCurrency(net, curr, stealth, mask)}",
+                            color = if (net >= 0.0) palette.primary else Color(0xFFFB7185),
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
 
                 DashboardCardId.RECENT_TRANSACTIONS -> {
