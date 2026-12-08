@@ -366,6 +366,34 @@ class TracmioVaultRobolectricTest {
     }
 
     @Test
+    fun cleanReplaceRejectsAppOnlyBackupWithoutClearingExistingData() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, TracmioDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = FinanceRepository(db)
+            repo.insertAccount(
+                AccountEntity(name = "Keep Me", accountType = "Bank", balance = 1250.0, balancePaise = 125_000L)
+            )
+
+            val failure = runCatching {
+                repo.restoreBackupJson(
+                    """{"app":"Tracmio"}""",
+                    FinanceRepository.BackupRestoreMode.CLEAN_REPLACE,
+                    context.filesDir
+                )
+            }.exceptionOrNull()
+
+            assertTrue(failure is IllegalArgumentException)
+            assertEquals("Keep Me", repo.accounts.first().single().name)
+            assertEquals(125_000L, repo.accounts.first().single().balancePaise)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun monthlyBackupPrefsAndReminderChannelWork() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = PreferencesAndThemeStore(context)
