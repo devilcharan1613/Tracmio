@@ -167,6 +167,18 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.onNodeWithText("SAFE-TO-SPEND TODAY").assertIsDisplayed()
         composeRule.onNodeWithText("1-TAP QUICK SPEND").assertDoesNotExist()
         composeRule.onNodeWithText("PASTE UPI / BANK ALERT QUICK-LOG").assertDoesNotExist()
+
+        // The requested default dashboard widgets are present and navigable.
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_monthly_spending"))
+        composeRule.onNodeWithTag("dashboard_monthly_spending").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_quick_actions"))
+        composeRule.onNodeWithTag("dashboard_quick_actions").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_savings_goals"))
+        composeRule.onNodeWithTag("dashboard_savings_goals").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_upcoming_bills"))
+        composeRule.onNodeWithTag("dashboard_upcoming_bills").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_cash_flow"))
+        composeRule.onNodeWithTag("dashboard_cash_flow").assertIsDisplayed()
     }
 
     @Test
