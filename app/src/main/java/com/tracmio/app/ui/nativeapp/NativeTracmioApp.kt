@@ -604,7 +604,7 @@ fun NativeTracmioApp(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            GlassBadge3D("🛡️", Color(0xFFFB7185), 52.dp)
+                            GlassBadge3D(icon = tracmioIconFor("security"), accent = Color(0xFFFB7185), sizeDp = 52.dp, contentDescription = "Security")
                             Text(
                                 vaultErr.title,
                                 style = MaterialTheme.typography.titleLarge,
