@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master, tracmio-2.5.2-development, chatgpt/developer-qa-full-fixes]
   pull_request:
-    branches: [main, master, tracmio-2.5.2-development]
+    branches: [main, master, tracmio-2.5.2-development, chatgpt/developer-qa-full-fixes]
   workflow_dispatch:
 
 permissions:
