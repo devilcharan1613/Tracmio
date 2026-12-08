@@ -176,7 +176,7 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.onNodeWithText("MONTHLY PACE").assertIsDisplayed()
 
         // Net Worth now lives in the single hero card, not a duplicate Quick Stats tile.
-        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasText("Transactions"))
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_monthly_spending"))
         composeRule.onNodeWithTag("dashboard_quick_stats_section").assertDoesNotExist()
         composeRule.onNodeWithTag("quick_stat_net_worth").assertDoesNotExist()
 
