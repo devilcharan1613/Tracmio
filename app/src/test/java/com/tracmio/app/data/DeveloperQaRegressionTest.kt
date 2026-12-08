@@ -57,7 +57,7 @@ class DeveloperQaRegressionTest {
     @Test
     fun cashDenominationTotalSaturatesInsteadOfWrapping() {
         val huge = CashCountLine("NOTE", Int.MAX_VALUE, Int.MAX_VALUE)
-        val result = NativeLedgerCalculator.computeCashDenominationTotal(listOf(huge, huge))
+        val result = NativeLedgerCalculator.computeCashDenominationTotal(listOf(huge, huge, huge))
         assertEquals(Long.MAX_VALUE.toDouble(), result, 0.0)
     }
 
