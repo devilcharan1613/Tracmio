@@ -193,7 +193,9 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.onNodeWithTag("dashboard_monthly_spending_chart").assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_cash_flow"))
         composeRule.onNodeWithTag("dashboard_cash_flow").assertIsDisplayed()
-        composeRule.onNodeWithTag("dashboard_quick_actions").assertDoesNotExist()
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_quick_actions"))
+        composeRule.onNodeWithTag("dashboard_quick_actions").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_action_add").assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard_savings_goals").assertDoesNotExist()
         composeRule.onNodeWithTag("dashboard_upcoming_bills").assertDoesNotExist()
 
