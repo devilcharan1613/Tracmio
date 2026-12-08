@@ -1,0 +1,6 @@
+{
+  "name": "Tracmio",
+  "description": "Tracmio — Finance & Expenses Tracker",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
