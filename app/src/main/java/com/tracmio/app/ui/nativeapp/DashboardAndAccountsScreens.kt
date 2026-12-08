@@ -222,7 +222,9 @@ fun DashboardScreen(
             when (cardConfig.id) {
                 DashboardCardId.TOTAL_BALANCE -> {
                     DashboardHeroBalanceCard(
-                        state = state,
+                        netWorth = netWorth,
+                        monthlyIncome = MoneyPaise.toRupees(monthlyIncomePaise),
+                        monthlyExpense = MoneyPaise.toRupees(monthlyExpensePaise),
                         palette = palette,
                         curr = curr,
                         stealth = stealth,
@@ -856,14 +858,17 @@ fun DashboardScreen(
 
 @Composable
 private fun DashboardHeroBalanceCard(
-    state: NativeTracmioUiState,
+    netWorth: Double,
+    monthlyIncome: Double,
+    monthlyExpense: Double,
     palette: ThemePalette,
     curr: String,
     stealth: Boolean,
     mask: Boolean
 ) {
-    val heroShape = RoundedCornerShape(28.dp)
-    Box(
+    val savings = monthlyIncome - monthlyExpense
+    val heroShape = RoundedCornerShape(26.dp)
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .shadow(
@@ -873,179 +878,109 @@ private fun DashboardHeroBalanceCard(
                 spotColor = palette.secondary.copy(alpha = 0.30f)
             )
             .clip(heroShape)
+            .background(
+                Brush.linearGradient(
+                    if (palette.isLight) listOf(palette.surfaceElevated, palette.surface)
+                    else listOf(Color(0xE9103A36), Color(0xE9072029), Color(0xE90B3B32))
+                )
+            )
             .border(
                 width = 1.5.dp,
                 brush = Brush.linearGradient(
                     if (palette.isLight) {
-                        listOf(palette.primary.copy(alpha = 0.55f), palette.secondary.copy(alpha = 0.45f))
+                        listOf(palette.primary.copy(alpha = 0.65f), palette.secondary.copy(alpha = 0.45f))
                     } else {
-                        listOf(Color(0xCC7DF5FF), Color(0x8838BDF8), Color(0xCCA855F7))
+                        listOf(Color(0xE67DF5D4), Color(0x887DF5FF), Color(0xCC10B981))
                     }
                 ),
                 shape = heroShape
             )
             .testTag("dashboard_hero_balance_card")
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        HeroAuroraWaveBackdrop(
-            isLight = palette.isLight,
-            primary = palette.primary,
-            secondary = palette.secondary,
-            modifier = Modifier.matchParentSize()
+        Text(
+            text = "NET WORTH",
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.textSecondary,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.2.sp
         )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        AnimatedCurrencyText(
+            targetValue = netWorth,
+            currencySymbol = curr,
+            stealth = stealth,
+            mask = mask,
+            style = MaterialTheme.typography.displaySmall,
+            fontSize = 34.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = palette.textPrimary,
+            modifier = Modifier.testTag("dashboard_net_worth_value")
+        )
+        HorizontalDivider(color = palette.surfaceBorder.copy(alpha = 0.75f), thickness = 1.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = "TOTAL BALANCE",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (palette.isLight) palette.textSecondary else Color.White.copy(alpha = 0.88f),
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.4.sp
-                )
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(Icons.Default.ArrowDownward, contentDescription = "Income", tint = Color(0xFF34D399), modifier = Modifier.size(19.dp))
+                Text("Income", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
                 AnimatedCurrencyText(
-                    targetValue = state.totalBalance,
+                    targetValue = monthlyIncome,
                     currencySymbol = curr,
                     stealth = stealth,
                     mask = mask,
-                    style = MaterialTheme.typography.displaySmall,
-                    fontSize = 35.sp,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = palette.textPrimary,
-                    modifier = Modifier.testTag("dashboard_total_balance_value")
+                    maxLines = 1
                 )
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Box(Modifier.width(1.dp).height(42.dp).background(palette.surfaceBorder))
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            Brush.linearGradient(
-                                if (palette.isLight) {
-                                    listOf(Color(0xFFD1FAE5).copy(alpha = 0.92f), Color(0xFFA7F3D0).copy(alpha = 0.72f))
-                                } else {
-                                    listOf(Color(0xB80B433E), Color(0xD006262C))
-                                }
-                            )
-                        )
-                        .border(
-                            width = 1.4.dp,
-                            brush = Brush.linearGradient(
-                                if (palette.isLight) {
-                                    listOf(Color(0xFF10B981), Color(0xFF059669))
-                                } else {
-                                    listOf(Color(0xCC7DF5FF), Color(0x8810B981))
-                                }
-                            ),
-                            shape = RoundedCornerShape(20.dp)
-                        )
-                        .padding(vertical = 12.dp, horizontal = 12.dp)
-                        .testTag("dashboard_income_subcard"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(Brush.verticalGradient(listOf(Color(0xFF34D399), Color(0xFF059669))))
-                                .border(1.6.dp, Color(0xFFA7F3D0), CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ArrowDownward,
-                                contentDescription = "Income",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        AnimatedCurrencyText(
-                            targetValue = state.totalIncome,
-                            currencySymbol = curr,
-                            stealth = stealth,
-                            mask = mask,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = palette.textPrimary,
-                            maxLines = 1
-                        )
-                        Text("Income", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            Brush.linearGradient(
-                                if (palette.isLight) {
-                                    listOf(Color(0xFFF3E8FF).copy(alpha = 0.92f), Color(0xFFE9D5FF).copy(alpha = 0.72f))
-                                } else {
-                                    listOf(Color(0xB8251C48), Color(0xD015112E))
-                                }
-                            )
-                        )
-                        .border(
-                            width = 1.4.dp,
-                            brush = Brush.linearGradient(
-                                if (palette.isLight) {
-                                    listOf(Color(0xFFA855F7), Color(0xFF7E22CE))
-                                } else {
-                                    listOf(Color(0xCCDDD6FE), Color(0x88A855F7))
-                                }
-                            ),
-                            shape = RoundedCornerShape(20.dp)
-                        )
-                        .padding(vertical = 12.dp, horizontal = 12.dp)
-                        .testTag("dashboard_expense_subcard"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(Brush.verticalGradient(listOf(Color(0xFFF87171), Color(0xFFDC2626))))
-                                .border(1.6.dp, Color(0xFFFECDD3), CircleShape)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ArrowUpward,
-                                contentDescription = "Expense",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        AnimatedCurrencyText(
-                            targetValue = state.totalExpense,
-                            currencySymbol = curr,
-                            stealth = stealth,
-                            mask = mask,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = palette.textPrimary,
-                            maxLines = 1
-                        )
-                        Text("Expense", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.SemiBold)
-                    }
-                }
+                Icon(Icons.Default.ArrowUpward, contentDescription = "Expenses", tint = Color(0xFFFB7185), modifier = Modifier.size(19.dp))
+                Text("Expenses", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
+                AnimatedCurrencyText(
+                    targetValue = monthlyExpense,
+                    currencySymbol = curr,
+                    stealth = stealth,
+                    mask = mask,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = palette.textPrimary,
+                    maxLines = 1
+                )
+            }
+            Box(Modifier.width(1.dp).height(42.dp).background(palette.surfaceBorder))
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(Icons.Default.AccountBalanceWallet, contentDescription = "Savings", tint = Color(0xFF38BDF8), modifier = Modifier.size(19.dp))
+                Text("Savings", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
+                AnimatedCurrencyText(
+                    targetValue = savings,
+                    currencySymbol = curr,
+                    stealth = stealth,
+                    mask = mask,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (savings >= 0.0) Color(0xFF34D399) else Color(0xFFFB7185),
+                    maxLines = 1
+                )
             }
         }
     }
