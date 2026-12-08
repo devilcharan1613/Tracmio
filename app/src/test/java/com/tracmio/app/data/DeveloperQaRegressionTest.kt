@@ -31,7 +31,7 @@ class DeveloperQaRegressionTest {
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
         val account = AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balancePaise = 1_000_000L)
-        val expense = TransactionEntity(id = 1L, accountId = 1L, type = "EXPENSE", amount = 1_000.0, amountPaise = 100_000L, timestamp = now)
+        val expense = TransactionEntity(id = 1L, accountId = 1L, type = "EXPENSE", amount = 1_000.0, amountPaise = 100_000L, category = "Food", timestamp = now)
         val result = NativeLedgerCalculator.computeSafeToSpend(listOf(account), listOf(expense), now)
         assertEquals(result.dailyAllowance, result.remainingToday, 0.0)
         assertEquals(1_000.0, result.spentToday, 0.01)
