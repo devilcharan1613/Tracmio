@@ -168,7 +168,7 @@ val TracmioTypography = Typography(
 )
 
 data class LiquidGlassSettings(
-    val themePreset: String = "dark",
+    val themePreset: String = "emerald",
     val glassUiStyle: String = "ui1",
     val wallpaperPreset: String = "wp1",
     val backgroundVisibility: Float = 0.45f,
@@ -186,7 +186,8 @@ data class LiquidGlassSettings(
     val userName: String = "Charan",
     val currencySymbol: String = "₹",
     val hasCompletedOnboarding: Boolean = false,
-    val roundUpEnabled: Boolean = false
+    val roundUpEnabled: Boolean = false,
+    val dashboardDensity: String = "compact"
 ) {
     companion object {
         val ALLOWED_CURRENCIES = listOf("₹", "$", "€", "£")
