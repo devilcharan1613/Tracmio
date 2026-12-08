@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.math.BigDecimal
 import java.util.UUID
 
 private val RESTORABLE_BACKUP_ARRAY_KEYS = listOf(
@@ -31,6 +32,16 @@ private val RESTORABLE_ENTITY_IDENTITY_KEYS = mapOf(
     "cashbackRewards" to setOf("sourceApp"), "pricePerUseItems" to setOf("itemName")
 )
 
+internal fun isExactBackupLong(value: Any?): Boolean {
+    if (value !is Number) return false
+    return runCatching {
+        val decimal = BigDecimal(value.toString()).stripTrailingZeros()
+        decimal.scale() <= 0 &&
+            decimal >= BigDecimal.valueOf(Long.MIN_VALUE) &&
+            decimal <= BigDecimal.valueOf(Long.MAX_VALUE)
+    }.getOrDefault(false)
+}
+
 internal fun hasValidRestorableBackupEntities(obj: JSONObject): Boolean {
     var entityCount = 0
     for (key in RESTORABLE_BACKUP_ARRAY_KEYS) {
@@ -46,7 +57,7 @@ internal fun hasValidRestorableBackupEntities(obj: JSONObject): Boolean {
                     }
                 }) return false
             if (key == "transactions") {
-                val paiseOk = row.has("amountPaise") && row.opt("amountPaise") is Number && row.optLong("amountPaise", 0L) > 0L
+                val paiseValue = row.opt("amountPaise")\n                val paiseOk = row.has("amountPaise") && isExactBackupLong(paiseValue) && (paiseValue as Number).toLong() > 0L
                 val amountOk = row.has("amount") && row.opt("amount") is Number && row.optDouble("amount", 0.0).let { it.isFinite() && it > 0.0 }
                 if (!paiseOk && !amountOk) return false
             }
