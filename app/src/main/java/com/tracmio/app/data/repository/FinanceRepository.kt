@@ -12,6 +12,32 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
+private val RESTORABLE_BACKUP_ARRAY_KEYS = listOf(
+    "accounts", "transactions", "budgets", "goals", "loans", "persons",
+    "categories", "customTrackers", "goalContributions", "loanPayments",
+    "trackerFolders", "trackerEntries", "subscriptions", "academicEvents",
+    "reminders", "khataEntries", "wishlistCooldowns", "cashbackRewards",
+    "pricePerUseItems"
+)
+
+/**
+ * Rejects malformed entity arrays before CLEAN_REPLACE can clear the database.
+ * Older backups may omit newer sections, but every supplied section must be an
+ * array of objects and at least one actual entity must be present.
+ */
+internal fun hasValidRestorableBackupEntities(obj: JSONObject): Boolean {
+    var entityCount = 0
+    for (key in RESTORABLE_BACKUP_ARRAY_KEYS) {
+        if (!obj.has(key)) continue
+        val entities = obj.optJSONArray(key) ?: return false
+        for (index in 0 until entities.length()) {
+            if (entities.optJSONObject(index) == null) return false
+            entityCount++
+        }
+    }
+    return entityCount > 0
+}
+
 internal fun ensureRestoredAttachmentRoot(appFilesDir: File): File {
     val appRoot = appFilesDir.canonicalFile
     check(appRoot.isDirectory) { "Application files directory is unavailable." }
@@ -476,14 +502,9 @@ class FinanceRepository(private val db: TracmioDatabase) {
         // A display-name/version field is metadata, not restorable ledger data.
         // In particular, CLEAN_REPLACE must never clear a populated database for
         // an app-only JSON object with no recognized entity arrays.
-        val hasAnySection = listOf(
-            "accounts", "transactions", "budgets", "goals", "loans", "persons",
-            "categories", "customTrackers", "goalContributions", "loanPayments",
-            "trackerFolders", "trackerEntries", "subscriptions", "academicEvents",
-            "reminders", "khataEntries", "wishlistCooldowns", "cashbackRewards",
-            "pricePerUseItems"
-        ).any { obj.optJSONArray(it) != null }
-        require(hasAnySection) { "Invalid backup structure: missing Tracmio ledger arrays." }
+        require(hasValidRestorableBackupEntities(obj)) {
+            "Invalid backup structure: expected at least one valid Tracmio ledger entity."
+        }
 
         val createdAttachmentFiles = mutableListOf<File>()
         val report = try {
