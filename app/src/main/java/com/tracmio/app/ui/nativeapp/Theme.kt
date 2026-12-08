@@ -325,7 +325,7 @@ object ThemePresets {
         ),
         ThemePalette(
             id = "emerald",
-            displayName = "Matrix Emerald",
+            displayName = "Emerald Glass",
             isLight = false,
             primary = Color(0xFF34D399),
             secondary = Color(0xFF22D3EE),
