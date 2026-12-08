@@ -18,6 +18,7 @@ class DeveloperQaRegressionTest {
     fun strictCurrencyAndMathParsersRejectMalformedInput() {
         assertEquals(0L, MoneyPaise.parsePaise("1,2"))
         assertEquals(12_345_678L, MoneyPaise.parsePaise("₹1,23,456.78"))
+        assertEquals(123_456L, MoneyPaise.parsePaise("$1,234.56"))
         assertEquals(5.0, FinancialCalculator.evaluateMathExpression("(2 + 3)") ?: 0.0, 0.0)
         assertEquals(null, FinancialCalculator.evaluateMathExpression("(2 + 3"))
         assertEquals(null, FinancialCalculator.evaluateMathExpression("10 / 0"))

@@ -59,8 +59,8 @@ object MoneyPaise {
 
     fun parsePaise(raw: String): Long {
         val cleaned = raw.trim()
-            .replace("₹", "")
-            .replace(Regex("(?i)INR"), "")
+            .replace(Regex("(?i)^(?:INR|USD|EUR|GBP|JPY|CAD|AUD|Rs\\.?)\\s*"), "")
+            .replace(Regex("^\\p{Sc}\\s*|\\s*\\p{Sc}$"), "")
             .replace(Regex("\\s+"), "")
         if (cleaned.isEmpty()) return 0L
 
