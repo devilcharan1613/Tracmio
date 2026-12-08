@@ -476,12 +476,13 @@ class FinanceRepository(private val db: TracmioDatabase) {
         // A display-name/version field is metadata, not restorable ledger data.
         // In particular, CLEAN_REPLACE must never clear a populated database for
         // an app-only JSON object with no recognized entity arrays.
-        val hasAnySection = obj.optJSONArray("accounts") != null ||
-            obj.optJSONArray("transactions") != null ||
-            obj.optJSONArray("budgets") != null ||
-            obj.optJSONArray("goals") != null ||
-            obj.optJSONArray("loans") != null ||
-            obj.optJSONArray("customTrackers") != null
+        val hasAnySection = listOf(
+            "accounts", "transactions", "budgets", "goals", "loans", "persons",
+            "categories", "customTrackers", "goalContributions", "loanPayments",
+            "trackerFolders", "trackerEntries", "subscriptions", "academicEvents",
+            "reminders", "khataEntries", "wishlistCooldowns", "cashbackRewards",
+            "pricePerUseItems"
+        ).any { obj.optJSONArray(it) != null }
         require(hasAnySection) { "Invalid backup structure: missing Tracmio ledger arrays." }
 
         val createdAttachmentFiles = mutableListOf<File>()
