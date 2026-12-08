@@ -81,7 +81,7 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("tracmio_topbar").assertIsDisplayed()
-        composeRule.onNodeWithText("Tracmio").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Tracmio").assertIsDisplayed()
         composeRule.onNodeWithText("Charan", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("topbar_search_button").assertIsDisplayed()
         composeRule.onNodeWithTag("topbar_notifications_button").assertIsDisplayed()
