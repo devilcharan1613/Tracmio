@@ -325,6 +325,30 @@ class TracmioVaultRobolectricTest {
     }
 
     @Test
+    fun restoredAttachmentAllocationFailsAfterBoundedCollisionsWithoutOverwritingFiles() {
+        val root = createTempDir(prefix = "tracmio-restore-collisions-")
+        val ids = (0 until 10).map { "occupied$it" }
+        val originals = ids.associateWith { id ->
+            File(root, "${id}_receipt.jpg").apply { writeBytes(byteArrayOf(1, 3, 5)) }
+        }
+        val iterator = ids.iterator()
+
+        try {
+            val failure = runCatching {
+                createUniqueRestoredAttachmentFile(root, "receipt.jpg") {
+                    iterator.next()
+                }
+            }.exceptionOrNull()
+
+            assertTrue(failure is IllegalStateException)
+            assertTrue(originals.values.all { it.exists() && it.readBytes().contentEquals(byteArrayOf(1, 3, 5)) })
+            assertEquals(10, root.listFiles()?.size)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun monthlyBackupPrefsAndReminderChannelWork() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = PreferencesAndThemeStore(context)
