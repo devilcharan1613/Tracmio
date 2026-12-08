@@ -31,7 +31,8 @@ internal fun hasValidRestorableBackupEntities(obj: JSONObject): Boolean {
         if (!obj.has(key)) continue
         val entities = obj.optJSONArray(key) ?: return false
         for (index in 0 until entities.length()) {
-            if (entities.optJSONObject(index) == null) return false
+            val entity = entities.optJSONObject(index) ?: return false
+            if (entity.length() == 0) return false
             entityCount++
         }
     }
