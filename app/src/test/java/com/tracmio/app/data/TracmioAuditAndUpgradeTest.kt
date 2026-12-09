@@ -227,14 +227,14 @@ class TracmioAuditAndUpgradeTest {
         assertEquals(
             listOf(
                 DashboardCardId.TOTAL_BALANCE,
-                DashboardCardId.MONTHLY_SPENDING,
-                DashboardCardId.CASH_FLOW,
-                DashboardCardId.MONTHLY_PACE,
                 DashboardCardId.SAFE_TO_SPEND,
-                DashboardCardId.QUICK_ACTIONS,
+                DashboardCardId.MONTHLY_PACE,
                 DashboardCardId.RECENT_TRANSACTIONS,
+                DashboardCardId.MONTHLY_SPENDING,
+                DashboardCardId.QUICK_ACTIONS,
                 DashboardCardId.SAVINGS_GOALS,
-                DashboardCardId.UPCOMING_BILLS
+                DashboardCardId.UPCOMING_BILLS,
+                DashboardCardId.CASH_FLOW
             ),
             initial.filter { it.visible }.map { it.id }
         )
