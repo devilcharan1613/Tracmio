@@ -225,17 +225,7 @@ class TracmioAuditAndUpgradeTest {
 
         val initial = store.getDashboardCards()
         assertEquals(
-            listOf(
-                DashboardCardId.TOTAL_BALANCE,
-                DashboardCardId.SAFE_TO_SPEND,
-                DashboardCardId.MONTHLY_PACE,
-                DashboardCardId.RECENT_TRANSACTIONS,
-                DashboardCardId.MONTHLY_SPENDING,
-                DashboardCardId.QUICK_ACTIONS,
-                DashboardCardId.SAVINGS_GOALS,
-                DashboardCardId.UPCOMING_BILLS,
-                DashboardCardId.CASH_FLOW
-            ),
+            DEFAULT_DASHBOARD_CARDS.filter { it.visible }.map { it.id },
             initial.filter { it.visible }.map { it.id }
         )
         assertFalse(initial.first { it.id == DashboardCardId.QUICK_STATS }.visible)
