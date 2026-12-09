@@ -174,6 +174,7 @@ fun NativeTracmioApp(
 
     var appEntered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appEntered = true }
+    val reducedMotion = remember(context) { isSystemReducedMotionEnabled(context) }
     val appOpenAlpha by animateFloatAsState(
         targetValue = if (appEntered) 1f else 0f,
         animationSpec = tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
@@ -289,8 +290,8 @@ fun NativeTracmioApp(
                     bottomBar = {
                         AnimatedVisibility(
                             visible = dockVisible && !isImeVisible,
-                            enter = slideInVertically(tween(260)) { it } + fadeIn(tween(220)),
-                            exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(180))
+                            enter = if (reducedMotion) EnterTransition.None else slideInVertically(tween(260)) { it } + fadeIn(tween(220)),
+                            exit = if (reducedMotion) ExitTransition.None else slideOutVertically(tween(220)) { it } + fadeOut(tween(180))
                         ) {
                             Box(
                                 modifier = Modifier
@@ -319,7 +320,7 @@ fun NativeTracmioApp(
                     ) {
                         AnimatedContent(
                             targetState = currentRoute,
-                            transitionSpec = { tracmioTransitionSpec(settings.animationStyle) },
+                            transitionSpec = { tracmioTransitionSpec(settings.animationStyle, reducedMotion) },
                             label = "tracmio_screen"
                         ) { route ->
                         when (route) {
