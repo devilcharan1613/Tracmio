@@ -104,6 +104,8 @@ class TracmioRestoredUiRobolectricTest {
         val viewModel = NativeTracmioViewModel(app)
         val settings = LiquidGlassSettings(userName = "Charan", hasCompletedOnboarding = true)
         val palette = ThemePresets.getPalette(settings.themePreset)
+        var quickTransferCount = 0
+        val navigatedRoutes = mutableListOf<String>()
         val now = System.currentTimeMillis()
         val state = NativeTracmioUiState(
             accounts = listOf(AccountEntity(id = 1L, name = "Main Bank", accountType = "Bank", balance = 10000.0)),
@@ -161,7 +163,8 @@ class TracmioRestoredUiRobolectricTest {
                     viewModel = viewModel,
                     onQuickAdd = {},
                     onOpenTransactionReceipt = {},
-                    onNavigate = {}
+                    onNavigate = { navigatedRoutes += it },
+                    onQuickTransfer = { quickTransferCount++ }
                 )
             }
         }
@@ -190,14 +193,14 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.onNodeWithTag("dashboard_quick_stats_section").assertDoesNotExist()
         composeRule.onNodeWithTag("quick_stat_net_worth").assertDoesNotExist()
 
-        // Seven clean Home modules are ON by default; optional legacy cards remain OFF
+        // All nine requested compact Home cards are ON by default; unrelated optional cards remain OFF
         composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_safe_to_spend_card"))
         composeRule.onNodeWithTag("dashboard_safe_to_spend_card").assertIsDisplayed()
         composeRule.onNodeWithText("SAFE TO SPEND").assertIsDisplayed()
         composeRule.onNodeWithText("1-TAP QUICK SPEND").assertDoesNotExist()
         composeRule.onNodeWithText("PASTE UPI / BANK ALERT QUICK-LOG").assertDoesNotExist()
 
-        // Screenshot-matched Home modules stay enabled without extra goal/bill cards.
+        // Requested Home modules, including Savings Goals and Upcoming Bills, stay visible.
         composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_monthly_spending"))
         composeRule.onNodeWithTag("dashboard_monthly_spending").assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard_monthly_spending_chart").assertIsDisplayed()
@@ -209,8 +212,11 @@ class TracmioRestoredUiRobolectricTest {
         listOf("Add", "Transfer", "Accounts", "Budgets", "Goals", "Reports").forEach { label ->
             composeRule.onNodeWithContentDescription(label).assertExists()
         }
-        composeRule.onNodeWithTag("dashboard_savings_goals").assertDoesNotExist()
-        composeRule.onNodeWithTag("dashboard_upcoming_bills").assertDoesNotExist()
+        composeRule.onNodeWithTag("dashboard_savings_goals").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_upcoming_bills").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_action_transfer_button").performClick()
+        assertEquals("Transfer quick action must open the transfer form callback", 1, quickTransferCount)
+        assertFalse("Transfer must not navigate to a missing route", navigatedRoutes.contains("transfer"))
 
     }
 
