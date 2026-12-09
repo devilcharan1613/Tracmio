@@ -134,8 +134,8 @@ fun NativeTracmioApp(
     // Subtle SensorManager tilt parallax (updates floats without triggering full-tree recomposition)
     var tiltX by remember { mutableFloatStateOf(0f) }
     var tiltY by remember { mutableFloatStateOf(0f) }
-    DisposableEffect(settings.deviceMotionEnabled) {
-        if (!settings.deviceMotionEnabled) {
+    DisposableEffect(settings.deviceMotionEnabled, reducedMotion) {
+        if (!shouldEnableDeviceMotion(settings.deviceMotionEnabled, reducedMotion)) {
             tiltX = 0f
             tiltY = 0f
             onDispose { }
