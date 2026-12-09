@@ -537,7 +537,8 @@ fun TracmioNativeTheme(
     }
 }
 
-fun tracmioTransitionSpec(animationStyle: Int): ContentTransform {
+fun tracmioTransitionSpec(animationStyle: Int, reducedMotion: Boolean = false): ContentTransform {
+    if (reducedMotion) return EnterTransition.None togetherWith ExitTransition.None
     val silkEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     val elasticEase = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
     val kineticEase = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
