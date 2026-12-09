@@ -50,6 +50,7 @@ import com.tracmio.app.ui.nativeapp.TracmioTopBar
 import com.tracmio.app.ui.nativeapp.tracmioTransitionSpec
 import com.tracmio.app.ui.nativeapp.appOpenTransformTargets
 import com.tracmio.app.ui.nativeapp.isSystemReducedMotionEnabled
+import com.tracmio.app.ui.nativeapp.isAnimatorDurationScaleReducedMotion
 import com.tracmio.app.ui.nativeapp.TransactionsListScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -84,6 +85,14 @@ class TracmioRestoredUiRobolectricTest {
         } finally {
             Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, previousScale)
         }
+    }
+
+    @Test
+    fun animatorDurationScaleUsesAndroidReducedMotionThreshold() {
+        assertFalse(isAnimatorDurationScaleReducedMotion(1f))
+        assertFalse(isAnimatorDurationScaleReducedMotion(0.02f))
+        assertTrue(isAnimatorDurationScaleReducedMotion(0.01f))
+        assertTrue(isAnimatorDurationScaleReducedMotion(0f))
     }
 
     @Test
