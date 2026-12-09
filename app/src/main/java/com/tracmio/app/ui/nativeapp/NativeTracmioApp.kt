@@ -67,7 +67,7 @@ import com.tracmio.app.data.security.TracmioSecurityEngine
 import java.util.Calendar
 
 internal val PLANNING_AND_PEOPLE_ROUTES = setOf(
-    "people", "khata", "budgets", "runway", "goals",
+    "people", "khata", "planning", "budgets", "runway", "goals",
     "wishlist", "cashback", "price_per_use", "round_up",
     "loans", "debt_planner"
 )
