@@ -644,30 +644,6 @@ fun DashboardScreen(
                     }
                 }
 
-                DashboardCardId.CASH_FLOW -> {
-                    val income = MoneyPaise.toRupees(monthlyIncomePaise)
-                    val expense = MoneyPaise.toRupees(monthlyExpensePaise)
-                    val net = MoneyPaise.toRupees(monthlyIncomePaise - monthlyExpensePaise)
-                    LiquidGlassComponents(settings = settings, palette = palette, modifier = Modifier.testTag("dashboard_cash_flow")) {
-                        Text("MONTHLY CASH FLOW", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary, fontWeight = FontWeight.ExtraBold)
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column {
-                                Text("Income", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
-                                Text(MoneyPaise.formatCurrency(income, curr, stealth, mask), color = Color(0xFF34D399), fontWeight = FontWeight.ExtraBold)
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("Expenses", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
-                                Text(MoneyPaise.formatCurrency(expense, curr, stealth, mask), color = Color(0xFFFB7185), fontWeight = FontWeight.ExtraBold)
-                            }
-                        }
-                        Text(
-                            "Net cash flow: ${MoneyPaise.formatCurrency(net, curr, stealth, mask)}",
-                            color = if (net >= 0.0) palette.primary else Color(0xFFFB7185),
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                }
-
                 DashboardCardId.RECENT_TRANSACTIONS -> {
                     val recentTxns = remember(state.transactions) {
                         state.transactions.sortedByDescending { it.timestamp }.take(5)
