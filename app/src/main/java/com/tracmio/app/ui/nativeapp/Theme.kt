@@ -83,6 +83,9 @@ val PlusJakartaFontFamily: FontFamily = SpaceGroteskFontFamily
 
 internal fun isAnimatorDurationScaleReducedMotion(scale: Float): Boolean = !scale.isFinite() || scale <= 0.01f
 
+internal fun shouldEnableDeviceMotion(deviceMotionEnabled: Boolean, reducedMotion: Boolean): Boolean =
+    deviceMotionEnabled && !reducedMotion
+
 fun isSystemReducedMotionEnabled(context: Context): Boolean {
     val platformAnimatorsDisabled = runCatching {
         !ValueAnimator.areAnimatorsEnabled()
