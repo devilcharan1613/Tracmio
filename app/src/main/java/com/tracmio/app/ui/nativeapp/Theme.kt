@@ -81,16 +81,20 @@ val JetBrainsMonoFontFamily = FontFamily(
 val NunitoFontFamily: FontFamily = InterFontFamily
 val PlusJakartaFontFamily: FontFamily = SpaceGroteskFontFamily
 
+internal fun isAnimatorDurationScaleReducedMotion(scale: Float): Boolean = scale <= 0.01f
+
 fun isSystemReducedMotionEnabled(context: Context): Boolean {
     val platformAnimatorsDisabled = runCatching {
         !ValueAnimator.areAnimatorsEnabled()
     }.getOrDefault(false)
     val durationScaleDisablesMotion = runCatching {
-        Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f
-        ) <= 0.01f
+        isAnimatorDurationScaleReducedMotion(
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            )
+        )
     }.getOrDefault(false)
     return platformAnimatorsDisabled || durationScaleDisablesMotion
 }
