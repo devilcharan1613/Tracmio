@@ -239,8 +239,8 @@ class TracmioAuditAndUpgradeTest {
             initial.filter { it.visible }.map { it.id }
         )
         assertFalse(initial.first { it.id == DashboardCardId.QUICK_STATS }.visible)
-        assertFalse(initial.first { it.id == DashboardCardId.SAVINGS_GOALS }.visible)
-        assertFalse(initial.first { it.id == DashboardCardId.UPCOMING_BILLS }.visible)
+        assertTrue(initial.first { it.id == DashboardCardId.SAVINGS_GOALS }.visible)
+        assertTrue(initial.first { it.id == DashboardCardId.UPCOMING_BILLS }.visible)
         assertFalse(initial.first { it.id == DashboardCardId.ACCOUNTS_STRIP }.visible)
         assertFalse(initial.first { it.id == DashboardCardId.QUICK_SPEND_CHIPS }.visible)
         assertFalse(initial.first { it.id == DashboardCardId.QUICK_INTELLIGENCE }.visible)
