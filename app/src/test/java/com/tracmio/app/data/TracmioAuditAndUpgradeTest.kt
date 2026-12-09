@@ -486,12 +486,17 @@ class TracmioAuditAndUpgradeTest {
         fun receiver(name: String) = receivers["${context.packageName}.$name"]
             ?: fail("Expected receiver ${context.packageName}.$name to be declared")
 
-        assertFalse("Daily reminders are app-internal", receiver("DailyReminderReceiver").exported)
-        assertFalse("Notification actions are app-internal", receiver("ReminderNotificationActionReceiver").exported)
-        assertFalse("Event reminders are app-internal", receiver("EventReminderReceiver").exported)
+        // Read the public Android framework field reflectively to remain compatible
+        // with the compile-time stubs used by the project's Robolectric test target.
+        fun isExported(componentInfo: Any): Boolean =
+            componentInfo.javaClass.getField("exported").getBoolean(componentInfo)
+
+        assertFalse("Daily reminders are app-internal", isExported(receiver("DailyReminderReceiver")))
+        assertFalse("Notification actions are app-internal", isExported(receiver("ReminderNotificationActionReceiver")))
+        assertFalse("Event reminders are app-internal", isExported(receiver("EventReminderReceiver")))
         assertTrue(
             "Boot receiver must remain exported for protected system broadcasts",
-            receiver("ReminderBootReceiver").exported
+            isExported(receiver("ReminderBootReceiver"))
         )
 
         val provider = packageManager.getProviderInfo(
@@ -501,7 +506,7 @@ class TracmioAuditAndUpgradeTest {
             ),
             0
         )
-        assertFalse("Shared files must be exposed only through temporary URI grants", provider.exported)
+        assertFalse("Shared files must be exposed only through temporary URI grants", isExported(provider))
         assertTrue("FileProvider must grant URI permissions", provider.grantUriPermissions)
     }
 
