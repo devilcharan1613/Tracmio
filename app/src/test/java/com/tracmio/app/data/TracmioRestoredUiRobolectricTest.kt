@@ -554,6 +554,7 @@ class TracmioRestoredUiRobolectricTest {
         // 1. Open Customize Dialog, toggle QUICK_SPEND_CHIPS, then Cancel -> draft discarded
         composeRule.onNodeWithTag("dashboard_customize_button").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("customize_dashboard_fullscreen").assertIsDisplayed()
         composeRule.onNodeWithTag("customize_dashboard_dialog_list").assertIsDisplayed()
         composeRule.onNodeWithTag("customize_toggle_quick_spend_chips").performScrollTo().performClick()
         composeRule.onNodeWithTag("customize_cancel_button").performClick()
@@ -711,6 +712,7 @@ class TracmioRestoredUiRobolectricTest {
         // Tools Hub has Customize Dashboard card that opens CustomizeDashboardDialog
         composeRule.onNodeWithTag("tools_hub_customize_dashboard_button").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("customize_dashboard_fullscreen").assertIsDisplayed()
         composeRule.onNodeWithTag("customize_dashboard_dialog_list").assertIsDisplayed()
         composeRule.onNodeWithTag("customize_cancel_button").performClick()
         composeRule.waitForIdle()
