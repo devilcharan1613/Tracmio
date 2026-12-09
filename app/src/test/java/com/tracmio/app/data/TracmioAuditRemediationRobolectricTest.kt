@@ -382,7 +382,7 @@ class TracmioAuditRemediationRobolectricTest {
     @Test
     fun allPlanningAndPeopleToolRoutesUseTheirExistingGroupedScreen() {
         val expected = setOf(
-            "people", "khata", "budgets", "runway", "goals",
+            "people", "khata", "planning", "budgets", "runway", "goals",
             "wishlist", "cashback", "price_per_use", "round_up",
             "loans", "debt_planner"
         )
