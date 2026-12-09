@@ -175,18 +175,20 @@ fun NativeTracmioApp(
     var appEntered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appEntered = true }
     val reducedMotion = remember(context) { isSystemReducedMotionEnabled(context) }
+    val (appOpenAlphaTarget, appOpenScaleTarget, appOpenOffsetTarget) =
+        appOpenTransformTargets(reducedMotion, appEntered)
     val appOpenAlpha by animateFloatAsState(
-        targetValue = if (appEntered) 1f else 0f,
+        targetValue = appOpenAlphaTarget,
         animationSpec = tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
         label = "app_open_alpha"
     )
     val appOpenScale by animateFloatAsState(
-        targetValue = if (appEntered) 1f else 0.992f,
+        targetValue = appOpenScaleTarget,
         animationSpec = tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
         label = "app_open_scale"
     )
     val appOpenOffsetY by animateFloatAsState(
-        targetValue = if (appEntered) 0f else 18f,
+        targetValue = appOpenOffsetTarget,
         animationSpec = tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
         label = "app_open_offset"
     )
