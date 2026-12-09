@@ -510,4 +510,23 @@ class TracmioAuditAndUpgradeTest {
         assertTrue("FileProvider must grant URI permissions", provider.grantUriPermissions)
     }
 
+
+    @Test
+    fun launcherActivityRemainsExplicitlyExportedForAndroidEntryPoint() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val packageInfo = context.packageManager.getPackageInfo(
+            context.packageName,
+            android.content.pm.PackageManager.GET_ACTIVITIES
+        )
+        val launcher = packageInfo.activities.orEmpty().firstOrNull {
+            it.name == "${context.packageName}.MainActivity"
+        }
+
+        assertNotNull("MainActivity must remain declared as the app entry point", launcher)
+        assertTrue(
+            "Android must be able to launch the explicitly exported main activity",
+            launcher!!.javaClass.getField("exported").getBoolean(launcher)
+        )
+    }
+
 }
