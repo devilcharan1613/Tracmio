@@ -361,4 +361,21 @@ class TracmioAuditRemediationRobolectricTest {
         assertEquals(10, glassStyles.size)
         assertEquals((1..10).map { "ui$it" }, glassStyles.map { it.first })
     }
+
+    @Test
+    fun compactDashboardShowsAllRequestedWidgetsByDefault() {
+        val visible = DEFAULT_DASHBOARD_CARDS.filter { it.visible }.map { it.id }.toSet()
+        val expected = setOf(
+            com.tracmio.app.data.DashboardCardId.TOTAL_BALANCE,
+            com.tracmio.app.data.DashboardCardId.MONTHLY_SPENDING,
+            com.tracmio.app.data.DashboardCardId.QUICK_ACTIONS,
+            com.tracmio.app.data.DashboardCardId.MONTHLY_PACE,
+            com.tracmio.app.data.DashboardCardId.SAFE_TO_SPEND,
+            com.tracmio.app.data.DashboardCardId.RECENT_TRANSACTIONS,
+            com.tracmio.app.data.DashboardCardId.SAVINGS_GOALS,
+            com.tracmio.app.data.DashboardCardId.UPCOMING_BILLS,
+            com.tracmio.app.data.DashboardCardId.CASH_FLOW
+        )
+        assertEquals("Default dashboard should show the nine compact cards, with income/expense inside the net-worth hero", expected, visible)
+    }
 }
