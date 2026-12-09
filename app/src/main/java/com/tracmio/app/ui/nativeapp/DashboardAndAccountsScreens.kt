@@ -102,7 +102,8 @@ fun DashboardScreen(
     viewModel: NativeTracmioViewModel,
     onQuickAdd: () -> Unit,
     onOpenTransactionReceipt: (TransactionEntity) -> Unit,
-    onNavigate: (String) -> Unit
+    onNavigate: (String) -> Unit,
+    onQuickTransfer: () -> Unit = onQuickAdd
 ) {
     val curr = settings.currencySymbol
     val mask = settings.privacyMaskActive
@@ -568,7 +569,7 @@ fun DashboardScreen(
                                 ) {
                                     Box(
                                         modifier = Modifier.clickable {
-                                            if (route == "add") onQuickAdd() else onNavigate(route)
+                                            when (route) { "add" -> onQuickAdd(); "transfer" -> onQuickTransfer(); else -> onNavigate(route) }
                                         },
                                         contentAlignment = Alignment.Center
                                     ) {
