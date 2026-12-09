@@ -31,7 +31,7 @@ jobs:
           packages: 'platform-tools'
 
       - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses || true
+        run: yes | sdkmanager --licenses
 
       - name: Run tests, lint, debug APK and release Kotlin compile check
         run: |
