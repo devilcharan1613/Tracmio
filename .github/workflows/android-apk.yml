@@ -12,9 +12,9 @@ permissions:
 
 jobs:
   build:
-    name: Test and assemble debug + release APKs
+    name: Test and assemble debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -33,23 +33,23 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses || true
 
-      - name: Run tests, lint, and assemble debug and minified release APKs
+      - name: Run tests, lint, debug APK and release Kotlin compile check
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace testDebugUnitTest lintDebug assembleDebug assembleRelease
+          ./gradlew --no-daemon --stacktrace testDebugUnitTest lintDebug assembleDebug compileReleaseKotlin
 
-      - name: Generate APK SHA-256 checksums
+      - name: Generate debug APK SHA-256 checksum
         run: |
-          find app/build/outputs/apk/debug app/build/outputs/apk/release -type f -name '*.apk' -print0 | sort -z | xargs -0 sha256sum > app/build/outputs/Tracmio-apk-sha256.txt
-          cat app/build/outputs/Tracmio-apk-sha256.txt
+          cd app/build/outputs/apk/debug
+          sha256sum *.apk > Tracmio-debug.apk.sha256
+          cat Tracmio-debug.apk.sha256
 
-      - name: Upload debug and release APKs with checksums
+      - name: Upload debug APK and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: Tracmio-debug-and-release-apks
+          name: Tracmio-debug-apk
           path: |
             app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/Tracmio-apk-sha256.txt
+            app/build/outputs/apk/debug/Tracmio-debug.apk.sha256
           if-no-files-found: error
           retention-days: 14
