@@ -76,6 +76,8 @@ class TracmioRestoredUiRobolectricTest {
             1f
         )
         try {
+            Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+            assertFalse(isSystemReducedMotionEnabled(context))
             Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
             assertTrue(isSystemReducedMotionEnabled(context))
         } finally {
