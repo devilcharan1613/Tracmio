@@ -61,6 +61,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tracmio.app.data.local.TransactionEntity
 import com.tracmio.app.data.security.TracmioSecurityEngine
@@ -78,6 +81,17 @@ fun NativeTracmioApp(
     hostCallbacks: NativeHostCallbacks
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var reducedMotion by remember(context) { mutableStateOf(isSystemReducedMotionEnabled(context)) }
+    DisposableEffect(context, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                reducedMotion = isSystemReducedMotionEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val settings by viewModel.settingsFlow.collectAsStateWithLifecycle()
     val palette = ThemePresets.getPalette(settings.themePreset, settings.customPrimaryHex, settings.customSecondaryHex)
@@ -174,7 +188,6 @@ fun NativeTracmioApp(
 
     var appEntered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appEntered = true }
-    val reducedMotion = remember(context) { isSystemReducedMotionEnabled(context) }
     val (appOpenAlphaTarget, appOpenScaleTarget, appOpenOffsetTarget) =
         appOpenTransformTargets(reducedMotion, appEntered)
     val appOpenAlpha by animateFloatAsState(
