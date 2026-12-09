@@ -57,6 +57,16 @@ object MoneyPaise {
         }
     }
 
+    /**
+     * Strict positive amount parser for bank/UPI alert extraction.
+     * Invalid grouping and zero/negative amounts are rejected instead of
+     * being coerced into a plausible transaction amount.
+     */
+    fun parsePositiveSmsAmountPaise(raw: String?): Long? {
+        val candidate = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return parsePaise(candidate).takeIf { it > 0L }
+    }
+
     fun parsePaise(raw: String): Long {
         val cleaned = raw.trim()
             .replace(Regex("(?i)^(?:INR|USD|EUR|GBP|JPY|CAD|AUD|Rs\\.?)\\s*"), "")
