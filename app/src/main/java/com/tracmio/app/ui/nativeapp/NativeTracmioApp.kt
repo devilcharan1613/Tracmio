@@ -12,6 +12,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -192,17 +193,17 @@ fun NativeTracmioApp(
         appOpenTransformTargets(reducedMotion, appEntered)
     val appOpenAlpha by animateFloatAsState(
         targetValue = appOpenAlphaTarget,
-        animationSpec = tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+        animationSpec = if (reducedMotion) snap() else tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
         label = "app_open_alpha"
     )
     val appOpenScale by animateFloatAsState(
         targetValue = appOpenScaleTarget,
-        animationSpec = tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+        animationSpec = if (reducedMotion) snap() else tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
         label = "app_open_scale"
     )
     val appOpenOffsetY by animateFloatAsState(
         targetValue = appOpenOffsetTarget,
-        animationSpec = tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+        animationSpec = if (reducedMotion) snap() else tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
         label = "app_open_offset"
     )
 
