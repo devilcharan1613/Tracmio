@@ -46,6 +46,7 @@ import com.tracmio.app.ui.nativeapp.ThemesStudioScreen
 import com.tracmio.app.ui.nativeapp.TracmioNativeTheme
 import com.tracmio.app.ui.nativeapp.TracmioTopBar
 import com.tracmio.app.ui.nativeapp.tracmioTransitionSpec
+import com.tracmio.app.ui.nativeapp.appOpenTransformTargets
 import com.tracmio.app.ui.nativeapp.TransactionsListScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -69,6 +70,12 @@ class TracmioRestoredUiRobolectricTest {
         val transition = tracmioTransitionSpec(animationStyle = 8, reducedMotion = true)
         assertSame(EnterTransition.None, transition.targetContentEnter)
         assertSame(ExitTransition.None, transition.initialContentExit)
+    }
+
+    @Test
+    fun reducedMotionAlsoRemovesAppOpenScaleAndOffset() {
+        assertEquals(Triple(1f, 1f, 0f), appOpenTransformTargets(reducedMotion = true, appEntered = false))
+        assertEquals(Triple(0f, 0.992f, 18f), appOpenTransformTargets(reducedMotion = false, appEntered = false))
     }
 
     @Test
