@@ -66,6 +66,12 @@ import com.tracmio.app.data.local.TransactionEntity
 import com.tracmio.app.data.security.TracmioSecurityEngine
 import java.util.Calendar
 
+internal val PLANNING_AND_PEOPLE_ROUTES = setOf(
+    "people", "khata", "budgets", "runway", "goals",
+    "wishlist", "cashback", "price_per_use", "round_up",
+    "loans", "debt_planner"
+)
+
 @Composable
 fun NativeTracmioApp(
     viewModel: NativeTracmioViewModel,
@@ -324,7 +330,14 @@ fun NativeTracmioApp(
                                 viewModel = viewModel,
                                 onQuickAdd = {
                                     editingTransaction = null
+                                    addTxInitialAccountId = null
                                     addTxInitialType = "EXPENSE"
+                                    showAddTxSheet = true
+                                },
+                                onQuickTransfer = {
+                                    editingTransaction = null
+                                    addTxInitialAccountId = null
+                                    addTxInitialType = "TRANSFER"
                                     showAddTxSheet = true
                                 },
                                 onOpenTransactionReceipt = { receiptTransaction = it },
@@ -403,7 +416,7 @@ fun NativeTracmioApp(
                             "people", "khata",
                             "planning", "budgets", "runway",
                             "goals", "wishlist", "cashback", "price_per_use", "round_up",
-                            "loans", "debt_planner" -> PlanningAndPeopleScreens(
+                            in PLANNING_AND_PEOPLE_ROUTES -> PlanningAndPeopleScreens(
                                 subRoute = route,
                                 state = state,
                                 settings = settings,
