@@ -643,7 +643,12 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         val fallbackRegex = Regex("""([0-9,]+(?:\.[0-9]{1,2})?)""")
         val rawAmtStr = amtRegex.find(cleanSms)?.groupValues?.getOrNull(1)
             ?: fallbackRegex.find(cleanSms)?.groupValues?.getOrNull(1)
-        val parsedAmount = rawAmtStr?.replace(",", "")?.toDoubleOrNull() ?: 0.0
+        val parsedPaise = MoneyPaise.parsePositiveSmsAmountPaise(rawAmtStr)
+        if (parsedPaise == null) {
+            statusMessageFlow.value = "Could not detect a valid ₹ / INR amount in alert text"
+            return false
+        }
+        val parsedAmount = MoneyPaise.toRupees(parsedPaise)
         if (!isValidPositiveAmount(parsedAmount)) {
             statusMessageFlow.value = "Could not detect a valid ₹ / INR amount in alert text"
             return false
@@ -675,7 +680,7 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                         accountId = accId,
                         type = txType,
                         amount = cleanAmt,
-                        amountPaise = MoneyPaise.toPaise(cleanAmt),
+                        amountPaise = parsedPaise,
                         category = category,
                         paymentMethod = if (isUpi) "UPI" else "Bank Transfer",
                         upiApp = if (isUpi) "GPay" else "",
