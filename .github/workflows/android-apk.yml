@@ -44,7 +44,20 @@ jobs:
       - name: Run tests, lint, debug APK and release Kotlin compile check
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace testDebugUnitTest lintDebug assembleDebug compileReleaseKotlin
+          # Maven Central can transiently rate-limit artifact downloads (HTTP 429).
+          # Retry the same validation with Gradle's dependency cache; never mask a final failure.
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --stacktrace testDebugUnitTest lintDebug assembleDebug compileReleaseKotlin; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Android validation failed after 3 attempts." >&2
+              exit 1
+            fi
+            delay=$((attempt * 20))
+            echo "Gradle validation failed; retrying in ${delay}s (attempt $((attempt + 1))/3)." >&2
+            sleep "$delay"
+          done
 
       - name: Generate debug APK SHA-256 checksum
         run: |
