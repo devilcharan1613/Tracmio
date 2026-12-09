@@ -569,8 +569,12 @@ fun DashboardScreen(
                                 ) {
                                     Box(
                                         modifier = Modifier.clickable {
-                                            when (route) { "add" -> onQuickAdd(); "transfer" -> onQuickTransfer(); else -> onNavigate(route) }
-                                        },
+                                            when (route) {
+                                                "add" -> onQuickAdd()
+                                                "transfer" -> onQuickTransfer()
+                                                else -> onNavigate(route)
+                                            }
+                                        }.testTag("dashboard_action_${route}_button"),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         GlassBadge3D(
