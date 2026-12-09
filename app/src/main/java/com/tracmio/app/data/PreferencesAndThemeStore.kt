@@ -28,7 +28,8 @@ class PreferencesAndThemeStore(context: Context) {
             backgroundVisibility = prefs.getFloat("bg_visibility", 0.45f),
             wallpaperBlurDp = prefs.getFloat("bg_blur", 8f),
             glowIntensity = prefs.getFloat("glow_intensity", 0.75f),
-            uiScale = prefs.getFloat("ui_scale", 1.0f),
+            uiScale = prefs.getFloat("ui_scale", 1.0f).coerceIn(0.8f, 1.3f),
+            textScale = prefs.getFloat("text_scale", 1.0f).coerceIn(0.8f, 1.5f),
             deviceMotionEnabled = prefs.getBoolean("device_motion", false),
             animationStyle = prefs.getInt("anim_style", 1),
             customPrimaryHex = prefs.getString("custom_primary", "#00F5D4") ?: "#00F5D4",
@@ -37,9 +38,10 @@ class PreferencesAndThemeStore(context: Context) {
             privacyMaskActive = prefs.getBoolean("privacy", false),
             stealthModeActive = prefs.getBoolean("stealth", false),
             customWallpaperPath = prefs.getString("custom_wallpaper_path", null),
-            userName = prefs.getString("user_name", "Charan") ?: "Charan",
+            userName = prefs.getString("user_name", "") ?: "",
             currencySymbol = prefs.getString("currency", "₹") ?: "₹",
             hasCompletedOnboarding = prefs.getBoolean("onboarding", false),
+            dashboardLayout = prefs.getString("dashboard_layout", "balanced") ?: "balanced",
             roundUpEnabled = prefs.getBoolean("round_up", false)
         )
     }
@@ -53,7 +55,8 @@ class PreferencesAndThemeStore(context: Context) {
             .putFloat("bg_visibility", next.backgroundVisibility)
             .putFloat("bg_blur", next.wallpaperBlurDp)
             .putFloat("glow_intensity", next.glowIntensity)
-            .putFloat("ui_scale", next.uiScale)
+            .putFloat("ui_scale", next.uiScale.coerceIn(0.8f, 1.3f))
+            .putFloat("text_scale", next.textScale.coerceIn(0.8f, 1.5f))
             .putBoolean("device_motion", next.deviceMotionEnabled)
             .putInt("anim_style", next.animationStyle)
             .putString("custom_primary", next.customPrimaryHex)
@@ -64,6 +67,7 @@ class PreferencesAndThemeStore(context: Context) {
             .putString("user_name", next.userName)
             .putString("currency", next.currencySymbol)
             .putBoolean("onboarding", next.hasCompletedOnboarding)
+            .putString("dashboard_layout", next.dashboardLayout)
             .putBoolean("round_up", next.roundUpEnabled)
             .apply()
         _settingsFlow.value = next
@@ -72,8 +76,15 @@ class PreferencesAndThemeStore(context: Context) {
     fun updateTheme(preset: String) = updateSettings { it.copy(themePreset = preset) }
     fun updatePrivacyMask(active: Boolean) = updateSettings { it.copy(privacyMaskEnabled = active, privacyMaskActive = active) }
     fun updateStealthMode(active: Boolean) = updateSettings { it.copy(stealthModeActive = active) }
-    fun completeOnboarding(name: String, currency: String) =
-        updateSettings { it.copy(userName = name, currencySymbol = currency, hasCompletedOnboarding = true) }
+    fun completeOnboarding(name: String, currency: String, dashboardLayout: String) =
+        updateSettings {
+            it.copy(
+                userName = name,
+                currencySymbol = currency,
+                dashboardLayout = dashboardLayout.takeIf { value -> value in setOf("balanced", "compact", "focus") } ?: "balanced",
+                hasCompletedOnboarding = true
+            )
+        }
 
     fun hasSeededDefaults(): Boolean = prefs.getBoolean("seeded_defaults_v1", false)
     fun markSeededDefaults() = prefs.edit().putBoolean("seeded_defaults_v1", true).apply()

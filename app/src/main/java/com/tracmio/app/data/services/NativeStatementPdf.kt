@@ -61,10 +61,10 @@ object NativeStatementPdf {
 
         val totalBal = MoneyPaise.roundRupees(accounts.sumOf { FinancialCalculator.balance(it, transactions) })
         val totalIncome = MoneyPaise.roundRupees(
-            transactions.filter { it.type.equals("INCOME", true) }.sumOf { it.amount }
+            transactions.filter { it.type.equals("INCOME", true) }.sumOf { MoneyPaise.toRupees(it.amountPaise.takeIf { p -> p != 0L } ?: MoneyPaise.toPaise(it.amount)) }
         )
         val totalExpense = MoneyPaise.roundRupees(
-            transactions.filter { it.type.equals("EXPENSE", true) }.sumOf { it.amount }
+            transactions.filter { it.type.equals("EXPENSE", true) }.sumOf { MoneyPaise.toRupees(it.amountPaise.takeIf { p -> p != 0L } ?: MoneyPaise.toPaise(it.amount)) }
         )
 
         val accountNames = accounts.associate { it.id to it.name }
@@ -101,7 +101,7 @@ object NativeStatementPdf {
                 val d = txDateFmt.format(Date(tx.timestamp))
                 val accName = accountNames[tx.accountId] ?: "Acct #${tx.accountId}"
                 val method = if (tx.upiApp.isNotBlank()) "${tx.paymentMethod} (${tx.upiApp})" else tx.paymentMethod
-                val primaryLine = "${index + 1}. $d | ${tx.type} | ${tx.category} | $currencySymbol${"%,.2f".format(tx.amount)} | $accName | $method"
+                val primaryLine = "${index + 1}. $d | ${tx.type} | ${tx.category} | $currencySymbol${"%,.2f".format(MoneyPaise.toRupees(tx.amountPaise.takeIf { it != 0L } ?: MoneyPaise.toPaise(tx.amount)))} | $accName | $method"
                 wrapText(primaryLine, MAX_LINE_CHARS).forEach { chunk ->
                     allLines += PdfLine(chunk, isBold = false)
                 }
@@ -149,7 +149,7 @@ object NativeStatementPdf {
             add(PdfLine("Transaction ID: #${tx.id}   |   UID: ${tx.stableUid.take(12)}"))
             add(PdfLine("Date & Time: $txTimeStr"))
             add(PdfLine("Account: $accountName"))
-            add(PdfLine("Type: ${tx.type}   |   Amount: $currencySymbol${"%,.2f".format(tx.amount)}", isBold = true))
+            add(PdfLine("Type: ${tx.type}   |   Amount: $currencySymbol${"%,.2f".format(MoneyPaise.toRupees(tx.amountPaise.takeIf { it != 0L } ?: MoneyPaise.toPaise(tx.amount)))}", isBold = true))
             add(PdfLine("Category: ${tx.category}${if (tx.subcategory.isNotBlank()) " / ${tx.subcategory}" else ""}"))
             add(PdfLine("Payment Method: ${tx.paymentMethod}${if (tx.upiApp.isNotBlank()) " (${tx.upiApp})" else ""}"))
             if (tx.warrantyDate.isNotBlank()) add(PdfLine("Warranty / Return Deadline: ${tx.warrantyDate}"))
@@ -171,9 +171,9 @@ object NativeStatementPdf {
             jobTitle = "Tracmio Receipt #${tx.id}",
             generatedLabel = generatedLabel,
             pages = pages,
-            totalIncome = if (tx.type.equals("INCOME", true)) tx.amount else 0.0,
-            totalExpense = if (tx.type.equals("EXPENSE", true)) tx.amount else 0.0,
-            netBalance = tx.amount
+            totalIncome = if (tx.type.equals("INCOME", true)) MoneyPaise.toRupees(tx.amountPaise.takeIf { it != 0L } ?: MoneyPaise.toPaise(tx.amount)) else 0.0,
+            totalExpense = if (tx.type.equals("EXPENSE", true)) MoneyPaise.toRupees(tx.amountPaise.takeIf { it != 0L } ?: MoneyPaise.toPaise(tx.amount)) else 0.0,
+            netBalance = MoneyPaise.toRupees(tx.amountPaise.takeIf { it != 0L } ?: MoneyPaise.toPaise(tx.amount))
         )
     }
 

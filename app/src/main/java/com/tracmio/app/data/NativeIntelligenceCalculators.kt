@@ -11,7 +11,8 @@ object NativeIntelligenceCalculators {
         val remainingDays: Int,
         val dailySafeLimit: Double,
         val safePerDay: Double = dailySafeLimit,
-        val isOnTrack: Boolean
+        val isOnTrack: Boolean,
+        val hasBudget: Boolean = false
     )
 
     data class Breakdown503020(
@@ -89,19 +90,33 @@ object NativeIntelligenceCalculators {
         budgets: List<BudgetEntity>,
         nowMillis: Long = System.currentTimeMillis()
     ): MonthlyPaceResult {
-        val totalBudget = budgets.sumOf {
-            if (it.monthlyLimit > 0.0) it.monthlyLimit else MoneyPaise.toRupees(it.limitPaise)
-        }.let { if (it <= 0.0) 15000.0 else it }
-
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
         val curYear = cal.get(Calendar.YEAR)
         val curMonth = cal.get(Calendar.MONTH)
+        val currentMonthKey = "%04d-%02d".format(curYear, curMonth + 1)
+        // Budgets are month-scoped. Blank legacy keys and other months must not
+        // inflate the current month's allowance.
+        fun addPaiseSaturated(total: Long, amount: Long): Long {
+            if (amount <= 0L) return total
+            return if (total > Long.MAX_VALUE - amount) Long.MAX_VALUE else total + amount
+        }
+        val totalBudgetPaise = budgets.asSequence()
+            .filter { it.month == currentMonthKey }
+            .fold(0L) { total, budget ->
+                addPaiseSaturated(
+                    total,
+                    if (budget.limitPaise > 0L) budget.limitPaise else MoneyPaise.toPaise(budget.monthlyLimit)
+                )
+            }
+        val totalBudget = MoneyPaise.toRupees(totalBudgetPaise)
         val txCal = Calendar.getInstance()
         val spentSoFar = transactions.filter { tx ->
             if (!tx.type.equals("EXPENSE", true)) return@filter false
             txCal.timeInMillis = tx.timestamp
             txCal.get(Calendar.YEAR) == curYear && txCal.get(Calendar.MONTH) == curMonth
-        }.sumOf { it.amount }
+        }.fold(0L) { total, tx ->
+            addPaiseSaturated(total, if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount))
+        }.let(MoneyPaise::toRupees)
 
         val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
         val currentDay = cal.get(Calendar.DAY_OF_MONTH)
@@ -116,7 +131,8 @@ object NativeIntelligenceCalculators {
             remainingDays = remainingDays,
             dailySafeLimit = dailySafeLimit,
             safePerDay = dailySafeLimit,
-            isOnTrack = spentSoFar <= (totalBudget * (currentDay.toDouble() / daysInMonth.toDouble()))
+            isOnTrack = totalBudget > 0.0 && spentSoFar <= (totalBudget * (currentDay.toDouble() / daysInMonth.toDouble())),
+            hasBudget = totalBudget > 0.0
         )
     }
 

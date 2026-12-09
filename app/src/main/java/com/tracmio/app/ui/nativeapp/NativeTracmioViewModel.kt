@@ -204,14 +204,30 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
 
         val activeAccounts = core.accounts.filter { !it.isArchived }
         val archivedAccounts = core.accounts.filter { it.isArchived }
-        val totalBal = MoneyPaise.roundRupees(activeAccounts.sumOf { FinancialCalculator.balance(it, core.transactions) })
+        val totalBalancePaise = activeAccounts.fold(0L) { total, account ->
+            MoneyPaise.addSignedPaiseSaturated(
+                total,
+                FinancialCalculator.balancePaise(account, core.transactions)
+            )
+        }
+        val totalBal = MoneyPaise.toRupees(totalBalancePaise)
         val totalInc = MoneyPaise.toRupees(
             core.transactions.filter { it.type.equals("INCOME", true) }
-                .sumOf { if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount) }
+                .fold(0L) { total, tx ->
+                    MoneyPaise.addPaiseSaturated(
+                        total,
+                        if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+                    )
+                }
         )
         val totalExp = MoneyPaise.toRupees(
             core.transactions.filter { it.type.equals("EXPENSE", true) }
-                .sumOf { if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount) }
+                .fold(0L) { total, tx ->
+                    MoneyPaise.addPaiseSaturated(
+                        total,
+                        if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+                    )
+                }
         )
 
         val mergedCategories = buildList {
@@ -374,7 +390,8 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
     fun togglePrivacyMask() = prefsStore.updatePrivacyMask(!settingsFlow.value.privacyMaskActive)
     fun toggleStealthMode() = prefsStore.updateStealthMode(!settingsFlow.value.stealthModeActive)
     fun toggleRoundUp(enabled: Boolean) = prefsStore.updateSettings { it.copy(roundUpEnabled = enabled) }
-    fun completeOnboarding(name: String, currency: String) = prefsStore.completeOnboarding(name, currency)
+    fun completeOnboarding(name: String, currency: String, dashboardLayout: String) =
+        prefsStore.completeOnboarding(name, currency, dashboardLayout)
     fun triggerNotificationAction(action: String) { pendingNotificationActionFlow.value = action }
     fun consumePendingNotificationAction() { pendingNotificationActionFlow.value = null }
     fun clearStatusMessage() { statusMessageFlow.value = null }
@@ -626,7 +643,12 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         val fallbackRegex = Regex("""([0-9,]+(?:\.[0-9]{1,2})?)""")
         val rawAmtStr = amtRegex.find(cleanSms)?.groupValues?.getOrNull(1)
             ?: fallbackRegex.find(cleanSms)?.groupValues?.getOrNull(1)
-        val parsedAmount = rawAmtStr?.replace(",", "")?.toDoubleOrNull() ?: 0.0
+        val parsedPaise = MoneyPaise.parsePositiveSmsAmountPaise(rawAmtStr)
+        if (parsedPaise == null) {
+            statusMessageFlow.value = "Could not detect a valid ₹ / INR amount in alert text"
+            return false
+        }
+        val parsedAmount = MoneyPaise.toRupees(parsedPaise)
         if (!isValidPositiveAmount(parsedAmount)) {
             statusMessageFlow.value = "Could not detect a valid ₹ / INR amount in alert text"
             return false
@@ -658,7 +680,7 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                         accountId = accId,
                         type = txType,
                         amount = cleanAmt,
-                        amountPaise = MoneyPaise.toPaise(cleanAmt),
+                        amountPaise = parsedPaise,
                         category = category,
                         paymentMethod = if (isUpi) "UPI" else "Bank Transfer",
                         upiApp = if (isUpi) "GPay" else "",
@@ -874,6 +896,14 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             }
 
             if (editingId != null) {
+                val transactionBeingEdited = repo.getTransactionById(editingId)
+                if (transactionBeingEdited != null &&
+                    !TransactionEditPolicy.canEditIndividually(transactionBeingEdited)
+                ) {
+                    statusMessageFlow.value =
+                        "Transfers must be edited as a pair. Individual transfer editing is blocked to protect both account balances."
+                    return@launch
+                }
                 repo.runInTransaction {
                     val existing = repo.getTransactionById(editingId)
                     if (existing != null && existing.allocationId.isNotBlank() && !existing.type.equals("TRANSFER", true)) {
@@ -1173,6 +1203,10 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
     fun repeatTransaction(tx: TransactionEntity) {
         val repo = requireRepo() ?: return
         viewModelScope.launch(Dispatchers.IO) {
+            if (!TransactionEditPolicy.canEditIndividually(tx)) {
+                statusMessageFlow.value = "Transfers must be repeated as a complete account-to-account transfer"
+                return@launch
+            }
             val repeated = tx.copy(
                 id = 0,
                 stableUid = UUID.randomUUID().toString(),
@@ -2112,6 +2146,8 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                         wallpaperBlurDp = p.optDouble("wallpaperBlurDp", cur.wallpaperBlurDp.toDouble()).toFloat().coerceIn(0f, 30f),
                         glowIntensity = p.optDouble("glowIntensity", cur.glowIntensity.toDouble()).toFloat().coerceIn(0.1f, 1.2f),
                         uiScale = p.optDouble("uiScale", cur.uiScale.toDouble()).toFloat().coerceIn(0.8f, 1.3f),
+                        textScale = p.optDouble("textScale", cur.textScale.toDouble()).toFloat().coerceIn(0.8f, 1.5f),
+                        dashboardLayout = p.optString("dashboardLayout", cur.dashboardLayout).takeIf { it in setOf("balanced", "compact", "focus") } ?: cur.dashboardLayout,
                         deviceMotionEnabled = p.optBoolean("deviceMotionEnabled", cur.deviceMotionEnabled),
                         animationStyle = p.optInt("animationStyle", cur.animationStyle),
                         customPrimaryHex = TracmioSecurityEngine.sanitizeInput(p.optString("customPrimaryHex", cur.customPrimaryHex), 16).ifBlank { cur.customPrimaryHex },
@@ -2179,8 +2215,9 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
     fun importCsvText(csvText: String) {
         val repo = requireRepo() ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val defaultAccId = repo.accounts.first().firstOrNull()?.id ?: 1L
-            val parsed = CsvParser.parseCsvTransactions(csvText, defaultAccId)
+            val knownAccountIds = repo.allAccountsIncludingArchived.first().map { it.id }.toSet()
+            val defaultAccId = knownAccountIds.firstOrNull() ?: return@launch
+            val parsed = CsvParser.parseCsvTransactions(csvText, defaultAccId, knownAccountIds)
             repo.runInTransaction {
                 parsed.forEach { repo.insertTransaction(it) }
             }

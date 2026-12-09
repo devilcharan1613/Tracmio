@@ -13,6 +13,13 @@ import androidx.core.content.ContextCompat
 
 class EventReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val eventId = intent.getStringExtra("event_id").orEmpty().ifBlank { "event" }
+        if (eventId == "monthly_backup" &&
+            com.tracmio.app.data.PreferencesAndThemeStore(context.applicationContext).isMonthlyBackupEnabled()
+        ) {
+            // Re-arm before checking notification permission so the monthly schedule survives denial.
+            TracmioReminderScheduler.scheduleMonthlyBackupReminder(context, enabled = true)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
@@ -21,7 +28,6 @@ class EventReminderReceiver : BroadcastReceiver() {
         TracmioReminderScheduler.ensureChannel(context)
         val title = intent.getStringExtra("title").orEmpty().ifBlank { "Tracmio Reminder" }
         val message = intent.getStringExtra("message").orEmpty().ifBlank { "Review your upcoming payment or backup." }
-        val eventId = intent.getStringExtra("event_id").orEmpty().ifBlank { "event" }
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -34,7 +40,7 @@ class EventReminderReceiver : BroadcastReceiver() {
         )
 
         val notification = NotificationCompat.Builder(context, TracmioReminderScheduler.CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_tracmio)
             .setContentTitle(title)
             .setContentText(message)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

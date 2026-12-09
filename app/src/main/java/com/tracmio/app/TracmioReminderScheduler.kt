@@ -130,11 +130,8 @@ object TracmioReminderScheduler {
                 add(Calendar.MONTH, 1)
             }
         }
-        alarmManager.setInexactRepeating(
-            AlarmManager.RTC_WAKEUP,
-            cal.timeInMillis,
-            AlarmManager.INTERVAL_DAY * 30L,
-            pi
-        )
+        // Schedule a single calendar-month alarm. The receiver schedules the next
+        // occurrence after delivery, avoiding 30-day drift across month boundaries.
+        alarmManager.set(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
     }
 }

@@ -163,8 +163,8 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.onNodeWithText("2").assertIsDisplayed()
 
         // Core 6 cards are ON by default; optional 3 widgets are OFF by default
-        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasText("SAFE-TO-SPEND TODAY"))
-        composeRule.onNodeWithText("SAFE-TO-SPEND TODAY").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasText("SAFE-TO-SPEND"))
+        composeRule.onNodeWithText("SAFE-TO-SPEND").assertIsDisplayed()
         composeRule.onNodeWithText("1-TAP QUICK SPEND").assertDoesNotExist()
         composeRule.onNodeWithText("PASTE UPI / BANK ALERT QUICK-LOG").assertDoesNotExist()
     }
@@ -365,7 +365,7 @@ class TracmioRestoredUiRobolectricTest {
                 OnboardingDialog(
                     settings = settings,
                     palette = palette,
-                    onComplete = { _, _ -> completed = true }
+                    onComplete = { _, _, _ -> completed = true }
                 )
             }
         }

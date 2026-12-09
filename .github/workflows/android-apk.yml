@@ -36,13 +36,30 @@ jobs:
       - name: Run tests, lint, debug APK & release compile check
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace testDebugUnitTest lintDebug assembleDebug compileReleaseKotlin
+          # Maven Central can briefly rate-limit Robolectric artifacts (HTTP 429).
+          # Retry the complete validation once after a short backoff; persistent
+          # compilation or test failures still fail the job.
+          for attempt in 1 2; do
+            if ./gradlew --no-daemon --stacktrace testDebugUnitTest lintDebug assembleDebug compileReleaseKotlin assembleRelease; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 1 ]; then
+              echo "Gradle validation failed; retrying once after transient repository backoff."
+              sleep 30
+            fi
+          done
+          exit 1
+
+      - name: Generate APK SHA-256
+        run: |
+          cd app/build/outputs/apk/debug
+          sha256sum *.apk > Tracmio-debug.apk.sha256
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Tracmio-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*
           if-no-files-found: error
           retention-days: 14
 
