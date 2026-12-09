@@ -472,4 +472,37 @@ class TracmioAuditAndUpgradeTest {
             applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP
         )
     }
+
+    @Test
+    fun appReceiversAndFileProviderKeepExplicitExportBoundaries() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val packageManager = context.packageManager
+        val packageInfo = packageManager.getPackageInfo(
+            context.packageName,
+            android.content.pm.PackageManager.GET_RECEIVERS
+        )
+        val receivers = packageInfo.receivers.orEmpty().associateBy { it.name }
+
+        fun receiver(name: String) = receivers["${context.packageName}.$name"]
+            ?: fail("Expected receiver ${context.packageName}.$name to be declared")
+
+        assertFalse("Daily reminders are app-internal", receiver("DailyReminderReceiver").exported)
+        assertFalse("Notification actions are app-internal", receiver("ReminderNotificationActionReceiver").exported)
+        assertFalse("Event reminders are app-internal", receiver("EventReminderReceiver").exported)
+        assertTrue(
+            "Boot receiver must remain exported for protected system broadcasts",
+            receiver("ReminderBootReceiver").exported
+        )
+
+        val provider = packageManager.getProviderInfo(
+            android.content.ComponentName(
+                context.packageName,
+                "androidx.core.content.FileProvider"
+            ),
+            0
+        )
+        assertFalse("Shared files must be exposed only through temporary URI grants", provider.exported)
+        assertTrue("FileProvider must grant URI permissions", provider.grantUriPermissions)
+    }
+
 }
