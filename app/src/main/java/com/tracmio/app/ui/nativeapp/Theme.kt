@@ -537,6 +537,10 @@ fun TracmioNativeTheme(
     }
 }
 
+internal fun appOpenTransformTargets(reducedMotion: Boolean, appEntered: Boolean): Triple<Float, Float, Float> =
+    if (reducedMotion) Triple(1f, 1f, 0f)
+    else Triple(if (appEntered) 1f else 0f, if (appEntered) 1f else 0.992f, if (appEntered) 0f else 18f)
+
 fun tracmioTransitionSpec(animationStyle: Int, reducedMotion: Boolean = false): ContentTransform {
     if (reducedMotion) return EnterTransition.None togetherWith ExitTransition.None
     val silkEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
