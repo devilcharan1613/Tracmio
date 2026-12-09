@@ -212,7 +212,9 @@ class TracmioRestoredUiRobolectricTest {
         listOf("Add", "Transfer", "Accounts", "Budgets", "Goals", "Reports").forEach { label ->
             composeRule.onNodeWithContentDescription(label).assertExists()
         }
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_savings_goals"))
         composeRule.onNodeWithTag("dashboard_savings_goals").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_upcoming_bills"))
         composeRule.onNodeWithTag("dashboard_upcoming_bills").assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard_action_transfer_button").performClick()
         assertEquals("Transfer quick action must open the transfer form callback", 1, quickTransferCount)
