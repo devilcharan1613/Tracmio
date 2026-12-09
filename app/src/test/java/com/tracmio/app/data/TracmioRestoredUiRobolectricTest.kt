@@ -93,6 +93,9 @@ class TracmioRestoredUiRobolectricTest {
         assertFalse(isAnimatorDurationScaleReducedMotion(0.02f))
         assertTrue(isAnimatorDurationScaleReducedMotion(0.01f))
         assertTrue(isAnimatorDurationScaleReducedMotion(0f))
+        assertTrue(isAnimatorDurationScaleReducedMotion(Float.NaN))
+        assertTrue(isAnimatorDurationScaleReducedMotion(Float.POSITIVE_INFINITY))
+        assertTrue(isAnimatorDurationScaleReducedMotion(-1f))
     }
 
     @Test
