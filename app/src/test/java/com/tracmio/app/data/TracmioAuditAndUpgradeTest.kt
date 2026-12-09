@@ -232,7 +232,9 @@ class TracmioAuditAndUpgradeTest {
                 DashboardCardId.MONTHLY_PACE,
                 DashboardCardId.SAFE_TO_SPEND,
                 DashboardCardId.QUICK_ACTIONS,
-                DashboardCardId.RECENT_TRANSACTIONS
+                DashboardCardId.RECENT_TRANSACTIONS,
+                DashboardCardId.SAVINGS_GOALS,
+                DashboardCardId.UPCOMING_BILLS
             ),
             initial.filter { it.visible }.map { it.id }
         )
