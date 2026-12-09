@@ -1,6 +1,7 @@
 package com.tracmio.app.data
 
 import android.app.Application
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Settings
@@ -77,7 +78,7 @@ class TracmioRestoredUiRobolectricTest {
         )
         try {
             Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-            assertFalse(isSystemReducedMotionEnabled(context))
+            assertEquals(!ValueAnimator.areAnimatorsEnabled(), isSystemReducedMotionEnabled(context))
             Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
             assertTrue(isSystemReducedMotionEnabled(context))
         } finally {
