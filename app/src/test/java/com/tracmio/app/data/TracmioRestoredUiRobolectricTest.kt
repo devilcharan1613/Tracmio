@@ -3,6 +3,7 @@ package com.tracmio.app.data
 import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
+import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -47,6 +48,7 @@ import com.tracmio.app.ui.nativeapp.TracmioNativeTheme
 import com.tracmio.app.ui.nativeapp.TracmioTopBar
 import com.tracmio.app.ui.nativeapp.tracmioTransitionSpec
 import com.tracmio.app.ui.nativeapp.appOpenTransformTargets
+import com.tracmio.app.ui.nativeapp.isSystemReducedMotionEnabled
 import com.tracmio.app.ui.nativeapp.TransactionsListScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -64,6 +66,22 @@ class TracmioRestoredUiRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun systemAnimatorScaleZeroIsRecognizedAsReducedMotion() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val previousScale = Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        )
+        try {
+            Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+            assertTrue(isSystemReducedMotionEnabled(context))
+        } finally {
+            Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, previousScale)
+        }
+    }
 
     @Test
     fun reducedMotionDisablesScreenEnterAndExitTransitions() {
