@@ -378,4 +378,16 @@ class TracmioAuditRemediationRobolectricTest {
         )
         assertEquals("Default dashboard should show the nine compact cards, with income/expense inside the net-worth hero", expected, visible)
     }
+
+    @Test
+    fun allPlanningAndPeopleToolRoutesUseTheirExistingGroupedScreen() {
+        val expected = setOf(
+            "people", "khata", "budgets", "runway", "goals",
+            "wishlist", "cashback", "price_per_use", "round_up",
+            "loans", "debt_planner"
+        )
+        assertEquals(expected, com.tracmio.app.ui.nativeapp.PLANNING_AND_PEOPLE_ROUTES)
+        val catalogRoutes = com.tracmio.app.ui.nativeapp.ALL_TOOLS_CATALOG.map { it.route }.toSet()
+        assertTrue(catalogRoutes.containsAll(expected - setOf("goals", "loans")))
+    }
 }
