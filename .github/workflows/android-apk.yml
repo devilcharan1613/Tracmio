@@ -175,10 +175,16 @@ jobs:
           cd app/build/outputs/apk/release
           sha256sum *.apk > Tracmio-release-unsigned.apk.sha256
           {
-            printf 'source_commit=%s\\n' "${{ github.event.pull_request.head.sha || github.sha }}"
-            printf 'workflow_commit=%s\\n' "$GITHUB_SHA"
-            printf 'base_commit=%s\\n' "${{ github.event.pull_request.base.sha || '' }}"
+            printf '%s=%s\n' 'source_commit' "${{ github.event.pull_request.head.sha || github.sha }}"
+            printf '%s=%s\n' 'workflow_commit' "$GITHUB_SHA"
+            printf '%s=%s\n' 'base_commit' "${{ github.event.pull_request.base.sha || '' }}"
           } > Tracmio-release-build.txt
+
+          # Fail if provenance fields were accidentally serialized onto one line.
+          test "$(wc -l < Tracmio-release-build.txt)" -eq 3
+          grep -Fqx "source_commit=${{ github.event.pull_request.head.sha || github.sha }}" Tracmio-release-build.txt
+          grep -Fqx "workflow_commit=$GITHUB_SHA" Tracmio-release-build.txt
+          grep -Fqx "base_commit=${{ github.event.pull_request.base.sha || '' }}" Tracmio-release-build.txt
 
       - name: Upload minified release APK
         if: success()
