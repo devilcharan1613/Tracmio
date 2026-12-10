@@ -41,12 +41,8 @@ jobs:
       - name: Accept Android SDK licenses
         shell: bash
         run: |
-          # Fail clearly if either required command is absent before starting the pipeline.
           command -v yes >/dev/null || { echo "The yes utility is unavailable." >&2; exit 127; }
           command -v sdkmanager >/dev/null || { echo "Android sdkmanager is unavailable." >&2; exit 127; }
-          # The license manager is authoritative: if it exits successfully,
-          # all licenses were accepted. Its input producer may report a broken
-          # pipe after sdkmanager has consumed enough answers and exited.
           set +e
           yes | sdkmanager --licenses
           pipeline_status=( "${PIPESTATUS[@]}" )
@@ -61,7 +57,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          classifier='(^|[[:space:]])(https?://)?repo(1)?\.maven\.apache\.org([/:[:space:]]|$).*(HTTP 429|status code 429|Too Many Requests)'
+          classifier='(^|[[:space:]])(https?://)?repo(1)?\\.maven\\.apache\\.org([/:[:space:]]|$).*(HTTP 429|status code 429|Too Many Requests)'
           expect_match() {
             if ! grep -Eqi "$classifier" <<< "$1"; then
               echo "Expected Maven Central throttle to match: $1" >&2
@@ -83,30 +79,23 @@ jobs:
           echo "Maven Central retry classifier fixtures passed."
 
       - name: Run tests, lint, debug APK and release Kotlin compile check
+        id: android_validation
         shell: bash
         run: |
           set -o pipefail
           chmod +x ./gradlew
-          # Retry only confirmed Maven Central HTTP 429 throttling. Test, lint,
-          # compilation, and other build failures must fail immediately so a
-          # later retry cannot conceal a flaky regression.
           for attempt in 1 2 3; do
             log_file="$(mktemp)"
             if ./gradlew --no-daemon --stacktrace testDebugUnitTest lintDebug assembleDebug compileReleaseKotlin assembleRelease 2>&1 | tee "$log_file"; then
               rm -f "$log_file"
               exit 0
             fi
-
-            # Retry only when the failing response is explicitly tied to
-            # Maven Central. A test or unrelated service mentioning HTTP 429
-            # must not cause the full test suite to be rerun.
-            if ! grep -Eqi '(^|[[:space:]])(https?://)?repo(1)?\.maven\.apache\.org([/:[:space:]]|$).*(HTTP 429|status code 429|Too Many Requests)' "$log_file"; then
+            if ! grep -Eqi '(^|[[:space:]])(https?://)?repo(1)?\\.maven\\.apache\\.org([/:[:space:]]|$).*(HTTP 429|status code 429|Too Many Requests)' "$log_file"; then
               echo "Android validation failed for a non-Maven-Central-rate-limit reason; not retrying." >&2
               rm -f "$log_file"
               exit 1
             fi
             rm -f "$log_file"
-
             if [ "$attempt" -eq 3 ]; then
               echo "Android validation still rate-limited after 3 attempts." >&2
               exit 1
@@ -116,13 +105,27 @@ jobs:
             sleep "$delay"
           done
 
+      # Always retain XML/HTML test evidence, including when a regression fails.
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tracmio-unit-test-reports
+          path: |
+            app/build/test-results/testDebugUnitTest/**/*.xml
+            app/build/reports/tests/testDebugUnitTest/**
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Generate debug APK SHA-256 checksum
+        if: success()
         run: |
           cd app/build/outputs/apk/debug
           sha256sum *.apk > Tracmio-debug.apk.sha256
           cat Tracmio-debug.apk.sha256
 
       - name: Upload debug APK and checksum
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: Tracmio-debug-apk
@@ -132,8 +135,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-
       - name: Verify minified release APK contents
+        if: success()
         shell: bash
         run: |
           set -euo pipefail
@@ -151,40 +154,34 @@ jobs:
             exit 1
           fi
           badging="$("$aapt_path" dump badging "$apk")"
-          grep -Fq "package: name='com.tracmio.app'" <<< "$badging" || {
-            echo "Release APK application ID is not com.tracmio.app." >&2
-            exit 1
-          }
-          grep -Fq "versionCode='31' versionName='16.13'" <<< "$badging" || {
-            echo "Release APK version must remain 16.13 (versionCode 31) for this candidate." >&2
-            exit 1
-          }
+          grep -Fq "package: name='com.tracmio.app'" <<< "$badging"
+          grep -Fq "versionCode='31' versionName='16.13'" <<< "$badging"
           permissions="$("$aapt_path" dump permissions "$apk")"
-          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<< "$permissions"; then
+          if grep -Eq 'android\\.permission\\.(INTERNET|ACCESS_NETWORK_STATE)' <<< "$permissions"; then
             echo "Offline release APK unexpectedly declares a network permission." >&2
             exit 1
           fi
-          echo "Verified package, version, and offline permission contract for release APK: $apk"
           mapping_file="app/build/outputs/mapping/release/mapping.txt"
           if [ ! -s "$mapping_file" ]; then
-            echo "R8 mapping output is missing; minified release assembly was not verified." >&2
+            echo "R8 mapping output is missing." >&2
             exit 1
           fi
-          echo "Verified non-empty R8 mapping output: $mapping_file"
 
       - name: Generate minified release APK SHA-256 and provenance
+        if: success()
         shell: bash
         run: |
           set -euo pipefail
           cd app/build/outputs/apk/release
           sha256sum *.apk > Tracmio-release-unsigned.apk.sha256
           {
-            printf 'source_commit=%s\n' "${{ github.event.pull_request.head.sha || github.sha }}"
-            printf 'workflow_commit=%s\n' "$GITHUB_SHA"
-            printf 'base_commit=%s\n' "${{ github.event.pull_request.base.sha || '' }}"
+            printf 'source_commit=%s\\n' "${{ github.event.pull_request.head.sha || github.sha }}"
+            printf 'workflow_commit=%s\\n' "$GITHUB_SHA"
+            printf 'base_commit=%s\\n' "${{ github.event.pull_request.base.sha || '' }}"
           } > Tracmio-release-build.txt
 
       - name: Upload minified release APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: Tracmio-release-unsigned-apk
