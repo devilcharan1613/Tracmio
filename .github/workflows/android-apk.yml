@@ -56,8 +56,11 @@ jobs:
               exit 0
             fi
 
-            if ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests' "$log_file"; then
-              echo "Android validation failed for a non-rate-limit reason; not retrying." >&2
+            # Retry only when the failing response is explicitly tied to
+            # Maven Central. A test or unrelated service mentioning HTTP 429
+            # must not cause the full test suite to be rerun.
+            if ! grep -Eqi 'repo(1)?\.maven\.apache\.org.*(HTTP 429|status code 429|Too Many Requests)|(HTTP 429|status code 429|Too Many Requests).*repo(1)?\.maven\.apache\.org' "$log_file"; then
+              echo "Android validation failed for a non-Maven-Central-rate-limit reason; not retrying." >&2
               rm -f "$log_file"
               exit 1
             fi
