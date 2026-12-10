@@ -41,6 +41,9 @@ jobs:
       - name: Accept Android SDK licenses
         shell: bash
         run: |
+          # Fail clearly if either required command is absent before starting the pipeline.
+          command -v yes >/dev/null || { echo "The yes utility is unavailable." >&2; exit 127; }
+          command -v sdkmanager >/dev/null || { echo "Android sdkmanager is unavailable." >&2; exit 127; }
           # The license manager is authoritative: if it exits successfully,
           # all licenses were accepted. Its input producer may report a broken
           # pipe after sdkmanager has consumed enough answers and exited.
