@@ -41,22 +41,17 @@ jobs:
       - name: Accept Android SDK licenses
         shell: bash
         run: |
-          # sdkmanager may finish after accepting all licenses while `yes`
-          # receives SIGPIPE. Preserve sdkmanager's status and tolerate only
-          # that expected producer-side 141 exit.
+          # The license manager is authoritative: if it exits successfully,
+          # all licenses were accepted. Its input producer may report a broken
+          # pipe after sdkmanager has consumed enough answers and exited.
           set +e
           yes | sdkmanager --licenses
           pipeline_status=( "${PIPESTATUS[@]}" )
           set -e
-          yes_status="${pipeline_status[0]}"
           sdkmanager_status="${pipeline_status[1]}"
           if [ "$sdkmanager_status" -ne 0 ]; then
             echo "sdkmanager --licenses failed with exit code $sdkmanager_status." >&2
             exit "$sdkmanager_status"
-          fi
-          if [ "$yes_status" -ne 0 ] && [ "$yes_status" -ne 141 ]; then
-            echo "License input producer failed with exit code $yes_status." >&2
-            exit "$yes_status"
           fi
 
       - name: Verify Maven Central retry classifier
