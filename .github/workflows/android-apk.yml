@@ -60,7 +60,7 @@ jobs:
           }
           expect_match 'Could not GET https://repo.maven.apache.org/maven2/example.pom: HTTP 429'
           expect_match 'repo1.maven.apache.org returned status code 429'
-          expect_match 'Too Many Requests from repo.maven.apache.org'
+          expect_match 'repo.maven.apache.org: HTTP 429 Too Many Requests'
           expect_no_match 'Unit test failed: HTTP 429'
           expect_no_match 'https://unrelated.example/repo.maven.apache.org returned HTTP 429'
           expect_no_match 'repo.maven.apache.org returned HTTP 503'
