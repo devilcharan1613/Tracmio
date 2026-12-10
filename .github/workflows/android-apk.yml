@@ -57,7 +57,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          classifier='(^|[[:space:]])(https?://)?repo(1)?\\.maven\\.apache\\.org([/:[:space:]]|$).*(HTTP 429|status code 429|Too Many Requests)'
+          classifier='(^|[[:space:]])(https?://)?repo(1)?\.maven\.apache\.org([/:[:space:]]|$).*(HTTP 429|status code 429|Too Many Requests)'
           expect_match() {
             if ! grep -Eqi "$classifier" <<< "$1"; then
               echo "Expected Maven Central throttle to match: $1" >&2
@@ -90,7 +90,7 @@ jobs:
               rm -f "$log_file"
               exit 0
             fi
-            if ! grep -Eqi '(^|[[:space:]])(https?://)?repo(1)?\\.maven\\.apache\\.org([/:[:space:]]|$).*(HTTP 429|status code 429|Too Many Requests)' "$log_file"; then
+            if ! grep -Eqi '(^|[[:space:]])(https?://)?repo(1)?\.maven\.apache\.org([/:[:space:]]|$).*(HTTP 429|status code 429|Too Many Requests)' "$log_file"; then
               echo "Android validation failed for a non-Maven-Central-rate-limit reason; not retrying." >&2
               rm -f "$log_file"
               exit 1
@@ -157,7 +157,7 @@ jobs:
           grep -Fq "package: name='com.tracmio.app'" <<< "$badging"
           grep -Fq "versionCode='31' versionName='16.13'" <<< "$badging"
           permissions="$("$aapt_path" dump permissions "$apk")"
-          if grep -Eq 'android\\.permission\\.(INTERNET|ACCESS_NETWORK_STATE)' <<< "$permissions"; then
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<< "$permissions"; then
             echo "Offline release APK unexpectedly declares a network permission." >&2
             exit 1
           fi
