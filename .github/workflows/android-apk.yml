@@ -41,6 +41,31 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses
 
+      - name: Verify Maven Central retry classifier
+        shell: bash
+        run: |
+          set -euo pipefail
+          classifier='repo(1)?\\.maven\\.apache\\.org.*(HTTP 429|status code 429|Too Many Requests)|(HTTP 429|status code 429|Too Many Requests).*repo(1)?\\.maven\\.apache\\.org'
+          expect_match() {
+            if ! grep -Eqi "$classifier" <<< "$1"; then
+              echo "Expected Maven Central throttle to match: $1" >&2
+              exit 1
+            fi
+          }
+          expect_no_match() {
+            if grep -Eqi "$classifier" <<< "$1"; then
+              echo "Unexpected retry classification: $1" >&2
+              exit 1
+            fi
+          }
+          expect_match 'Could not GET https://repo.maven.apache.org/maven2/example.pom: HTTP 429'
+          expect_match 'repo1.maven.apache.org returned status code 429'
+          expect_match 'Too Many Requests from repo.maven.apache.org'
+          expect_no_match 'Unit test failed: HTTP 429'
+          expect_no_match 'https://unrelated.example/repo.maven.apache.org returned HTTP 429'
+          expect_no_match 'repo.maven.apache.org returned HTTP 503'
+          echo "Maven Central retry classifier fixtures passed."
+
       - name: Run tests, lint, debug APK and release Kotlin compile check
         shell: bash
         run: |
