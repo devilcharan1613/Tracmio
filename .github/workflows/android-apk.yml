@@ -155,7 +155,16 @@ jobs:
             echo "Release APK application ID is not com.tracmio.app." >&2
             exit 1
           }
-          echo "Verified one readable minified release APK for com.tracmio.app: $apk"
+          grep -Fq "versionCode='31' versionName='16.13'" <<< "$badging" || {
+            echo "Release APK version must remain 16.13 (versionCode 31) for this candidate." >&2
+            exit 1
+          }
+          permissions="$(\"$aapt_path\" dump permissions "$apk")"
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<< "$permissions"; then
+            echo "Offline release APK unexpectedly declares a network permission." >&2
+            exit 1
+          fi
+          echo "Verified package, version, and offline permission contract for release APK: $apk"
 
       - name: Generate minified release APK SHA-256 and provenance
         shell: bash
