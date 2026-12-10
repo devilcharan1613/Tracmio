@@ -45,7 +45,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          classifier='repo(1)?\\.maven\\.apache\\.org.*(HTTP 429|status code 429|Too Many Requests)|(HTTP 429|status code 429|Too Many Requests).*repo(1)?\\.maven\\.apache\\.org'
+          classifier='repo(1)?\.maven\.apache\.org.*(HTTP 429|status code 429|Too Many Requests)|(HTTP 429|status code 429|Too Many Requests).*repo(1)?\.maven\.apache\.org'
           expect_match() {
             if ! grep -Eqi "$classifier" <<< "$1"; then
               echo "Expected Maven Central throttle to match: $1" >&2
