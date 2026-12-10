@@ -163,7 +163,11 @@ jobs:
           set -euo pipefail
           cd app/build/outputs/apk/release
           sha256sum *.apk > Tracmio-release-unsigned.apk.sha256
-          printf 'commit=%s\n' "$GITHUB_SHA" > Tracmio-release-build.txt
+          {
+            printf 'source_commit=%s\n' "${{ github.event.pull_request.head.sha || github.sha }}"
+            printf 'workflow_commit=%s\n' "$GITHUB_SHA"
+            printf 'base_commit=%s\n' "${{ github.event.pull_request.base.sha || '' }}"
+          } > Tracmio-release-build.txt
 
       - name: Upload minified release APK
         uses: actions/upload-artifact@v4
