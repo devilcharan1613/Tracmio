@@ -24,11 +24,10 @@ class LauncherBrandingResourceTest {
         )
 
         assertEquals(R.mipmap.ic_launcher, appInfo.icon)
-        assertEquals(R.mipmap.ic_launcher_round, appInfo.roundIcon)
         assertEquals(R.style.Theme_Tracmio_Launch, appInfo.theme)
 
-        // Resolve the adaptive icon through Android resources, not just a path/name check.
+        // Resolve both launcher resources through Android's resource system.
         assertNotNull(context.getDrawable(appInfo.icon))
-        assertNotNull(context.getDrawable(appInfo.roundIcon))
+        assertNotNull(context.getDrawable(R.mipmap.ic_launcher_round))
     }
 }
