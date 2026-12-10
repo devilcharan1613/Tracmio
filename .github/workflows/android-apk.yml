@@ -159,7 +159,7 @@ jobs:
             echo "Release APK version must remain 16.13 (versionCode 31) for this candidate." >&2
             exit 1
           }
-          permissions="$(\"$aapt_path\" dump permissions "$apk")"
+          permissions="$("$aapt_path" dump permissions "$apk")"
           if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<< "$permissions"; then
             echo "Offline release APK unexpectedly declares a network permission." >&2
             exit 1
