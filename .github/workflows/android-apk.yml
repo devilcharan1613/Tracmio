@@ -132,6 +132,31 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+
+      - name: Verify minified release APK contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/release/*.apk)
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "Expected exactly one release APK; found ${#apks[@]}." >&2
+            exit 1
+          fi
+          apk="${apks[0]}"
+          unzip -t "$apk" >/dev/null
+          aapt_path="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print -quit)"
+          if [ -z "$aapt_path" ]; then
+            echo "Android build-tools aapt was not found." >&2
+            exit 1
+          fi
+          badging="$("$aapt_path" dump badging "$apk")"
+          grep -Fq "package: name='com.tracmio.app'" <<< "$badging" || {
+            echo "Release APK application ID is not com.tracmio.app." >&2
+            exit 1
+          }
+          echo "Verified one readable minified release APK for com.tracmio.app: $apk"
+
       - name: Generate minified release APK SHA-256 and provenance
         shell: bash
         run: |
