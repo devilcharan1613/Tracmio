@@ -3,7 +3,20 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Clean Tracmio growth mark. All artwork stays inside the adaptive-icon safe zone. -->
     <path
-        android:fillColor="#00F5D4"
-        android:pathData="M30,54 L54,30 L78,54 L54,78 Z" />
+        android:fillColor="#12D6A0"
+        android:pathData="M23,78 L23,63 Q23,60 26,60 L31,60 Q34,60 34,63 L34,78 Z" />
+    <path
+        android:fillColor="#20E0AD"
+        android:pathData="M39,78 L39,53 Q39,50 42,50 L47,50 Q50,50 50,53 L50,78 Z" />
+    <path
+        android:fillColor="#35E9B8"
+        android:pathData="M55,78 L55,43 Q55,40 58,40 L63,40 Q66,40 66,43 L66,78 Z" />
+    <path
+        android:fillColor="#62F2C7"
+        android:pathData="M71,78 L71,32 Q71,29 74,29 L79,29 Q82,29 82,32 L82,78 Z" />
+    <path
+        android:fillColor="#C8FFF0"
+        android:pathData="M18,55 L41,44 L57,49 L80,26 L71,26 L71,20 L91,20 L91,40 L85,40 L85,31 L59,57 L42,52 L21,62 Z" />
 </vector>
