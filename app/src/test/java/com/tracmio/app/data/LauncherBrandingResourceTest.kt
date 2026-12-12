@@ -2,6 +2,7 @@ package com.tracmio.app.data
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import androidx.test.core.app.ApplicationProvider
 import com.tracmio.app.R
 import org.junit.Assert.assertEquals
@@ -25,5 +26,14 @@ class LauncherBrandingResourceTest {
         assertEquals(R.style.Theme_Tracmio_Launch, appInfo.theme)
         assertNotNull(context.getDrawable(appInfo.icon))
         assertNotNull(context.getDrawable(R.mipmap.ic_launcher_round))
+    }
+
+    @Test
+    fun suppliedTracmioBrandLockupIsPackagedAsAReadableDrawable() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.tracmio_brand_lockup)
+        assertNotNull("The onboarding logo must be bundled with the app", bitmap)
+        assertEquals(1280, bitmap.width)
+        assertEquals(1280, bitmap.height)
     }
 }

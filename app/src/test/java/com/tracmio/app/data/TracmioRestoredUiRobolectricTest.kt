@@ -484,6 +484,7 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("welcome_splash_overlay").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Tracmio finance and expenses tracker").assertIsDisplayed()
         composeRule.onNodeWithText("Track smart. Spend wise.").assertIsDisplayed()
         composeRule.onNodeWithTag("welcome_get_started_button").performClick()
         assertTrue(completed)
