@@ -51,6 +51,7 @@ import com.tracmio.app.ui.nativeapp.tracmioTransitionSpec
 import com.tracmio.app.ui.nativeapp.appOpenTransformTargets
 import com.tracmio.app.ui.nativeapp.isSystemReducedMotionEnabled
 import com.tracmio.app.ui.nativeapp.isAnimatorDurationScaleReducedMotion
+import com.tracmio.app.ui.nativeapp.shouldEnableDeviceMotion
 import com.tracmio.app.ui.nativeapp.TransactionsListScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -96,6 +97,13 @@ class TracmioRestoredUiRobolectricTest {
         assertTrue(isAnimatorDurationScaleReducedMotion(Float.NaN))
         assertTrue(isAnimatorDurationScaleReducedMotion(Float.POSITIVE_INFINITY))
         assertTrue(isAnimatorDurationScaleReducedMotion(-1f))
+    }
+
+    @Test
+    fun reducedMotionAlwaysDisablesSensorDrivenParallax() {
+        assertFalse(shouldEnableDeviceMotion(deviceMotionEnabled = true, reducedMotion = true))
+        assertFalse(shouldEnableDeviceMotion(deviceMotionEnabled = false, reducedMotion = false))
+        assertTrue(shouldEnableDeviceMotion(deviceMotionEnabled = true, reducedMotion = false))
     }
 
     @Test
