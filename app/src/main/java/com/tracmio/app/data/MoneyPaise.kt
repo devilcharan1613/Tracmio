@@ -47,8 +47,30 @@ object MoneyPaise {
     }
 
     fun parsePaise(raw: String): Long {
-        val cleaned = raw.replace(Regex("[^0-9.-]"), "").trim()
-        val num = cleaned.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
-        return toPaise(num)
+        val cleaned = raw.trim()
+            .replace("₹", "")
+            .replace(Regex("(?i)INR"), "")
+            .replace(Regex("\\s+"), "")
+        if (cleaned.isEmpty()) return 0L
+
+        val ungrouped = when {
+            cleaned.matches(Regex("-?\\d+(?:\\.\\d*)?")) -> cleaned
+            cleaned.matches(Regex("-?\\d{1,3}(?:,\\d{3})+(?:\\.\\d*)?")) ->
+                cleaned.replace(",", "")
+            cleaned.matches(Regex("-?\\d{1,2}(?:,\\d{2})+,\\d{3}(?:\\.\\d*)?")) ->
+                cleaned.replace(",", "")
+            else -> return 0L
+        }
+
+        return runCatching {
+            val paise = BigDecimal(ungrouped)
+                .multiply(BigDecimal(100))
+                .setScale(0, RoundingMode.HALF_UP)
+            when {
+                paise > BigDecimal.valueOf(Long.MAX_VALUE) -> Long.MAX_VALUE
+                paise < BigDecimal.valueOf(Long.MIN_VALUE) -> Long.MIN_VALUE
+                else -> paise.toLong()
+            }
+        }.getOrDefault(0L)
     }
 }

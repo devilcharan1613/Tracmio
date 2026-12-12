@@ -200,6 +200,21 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun parsePaiseAcceptsValidCurrencyGroupingAndRejectsMalformedSeparators() {
+        assertEquals(12345678L, MoneyPaise.parsePaise("₹1,23,456.78"))
+        assertEquals(12345678L, MoneyPaise.parsePaise("INR 123,456.78"))
+        assertEquals(123450L, MoneyPaise.parsePaise("1,234.50"))
+        assertEquals(-101L, MoneyPaise.parsePaise("-₹1.005"))
+
+        // A misplaced grouping comma must not silently turn ₹1,2 into ₹12.
+        assertEquals(0L, MoneyPaise.parsePaise("1,2"))
+        assertEquals(0L, MoneyPaise.parsePaise("12,34,56"))
+        assertEquals(0L, MoneyPaise.parsePaise("1.2.3"))
+        assertEquals(0L, MoneyPaise.parsePaise("--12"))
+        assertEquals(Long.MAX_VALUE, MoneyPaise.parsePaise("999999999999999999999999999999"))
+    }
+
+    @Test
     fun monthlyPaceFiltersCurrentMonthAndTransfersPreserveTotalBalance() {
         val now = 1_760_500_000_000L // mid-month timestamp
         val lastMonth = now - 35L * 86_400_000L
