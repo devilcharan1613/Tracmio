@@ -389,7 +389,10 @@ class TracmioAuditRemediationRobolectricTest {
         )
         assertEquals(expected, com.tracmio.app.ui.nativeapp.PLANNING_AND_PEOPLE_ROUTES)
         val catalogRoutes = com.tracmio.app.ui.nativeapp.ALL_TOOLS_CATALOG.map { it.route }.toSet()
-        assertEquals(setOf("khata", "wishlist", "cashback", "price_per_use", "round_up", "runway", "debt_planner"), catalogRoutes.intersect(expected))
+        assertEquals(
+            setOf("people", "budgets", "khata", "wishlist", "cashback", "price_per_use", "round_up", "runway", "debt_planner"),
+            catalogRoutes.intersect(expected)
+        )
     }
 
     @Test
