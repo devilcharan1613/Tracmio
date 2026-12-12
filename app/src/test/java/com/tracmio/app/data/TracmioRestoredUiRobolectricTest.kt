@@ -1,8 +1,10 @@
 package com.tracmio.app.data
 
 import android.app.Application
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.pm.PackageManager
+import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -13,6 +15,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasTestTag
@@ -43,10 +47,15 @@ import com.tracmio.app.ui.nativeapp.ThemePresets
 import com.tracmio.app.ui.nativeapp.ThemesStudioScreen
 import com.tracmio.app.ui.nativeapp.TracmioNativeTheme
 import com.tracmio.app.ui.nativeapp.TracmioTopBar
+import com.tracmio.app.ui.nativeapp.tracmioTransitionSpec
+import com.tracmio.app.ui.nativeapp.appOpenTransformTargets
+import com.tracmio.app.ui.nativeapp.isSystemReducedMotionEnabled
+import com.tracmio.app.ui.nativeapp.isAnimatorDurationScaleReducedMotion
 import com.tracmio.app.ui.nativeapp.TransactionsListScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,6 +68,48 @@ class TracmioRestoredUiRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun systemAnimatorScaleZeroIsRecognizedAsReducedMotion() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val previousScale = Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        )
+        try {
+            Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+            assertEquals(!ValueAnimator.areAnimatorsEnabled(), isSystemReducedMotionEnabled(context))
+            Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+            assertTrue(isSystemReducedMotionEnabled(context))
+        } finally {
+            Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, previousScale)
+        }
+    }
+
+    @Test
+    fun animatorDurationScaleUsesAndroidReducedMotionThreshold() {
+        assertFalse(isAnimatorDurationScaleReducedMotion(1f))
+        assertFalse(isAnimatorDurationScaleReducedMotion(0.02f))
+        assertTrue(isAnimatorDurationScaleReducedMotion(0.01f))
+        assertTrue(isAnimatorDurationScaleReducedMotion(0f))
+        assertTrue(isAnimatorDurationScaleReducedMotion(Float.NaN))
+        assertTrue(isAnimatorDurationScaleReducedMotion(Float.POSITIVE_INFINITY))
+        assertTrue(isAnimatorDurationScaleReducedMotion(-1f))
+    }
+
+    @Test
+    fun reducedMotionDisablesScreenEnterAndExitTransitions() {
+        val transition = tracmioTransitionSpec(animationStyle = 8, reducedMotion = true)
+        assertSame(EnterTransition.None, transition.targetContentEnter)
+        assertSame(ExitTransition.None, transition.initialContentExit)
+    }
+
+    @Test
+    fun reducedMotionAlsoRemovesAppOpenScaleAndOffset() {
+        assertEquals(Triple(1f, 1f, 0f), appOpenTransformTargets(reducedMotion = true, appEntered = false))
+        assertEquals(Triple(0f, 0.992f, 18f), appOpenTransformTargets(reducedMotion = false, appEntered = false))
+    }
 
     @Test
     fun topBarShowsBrandSearchNotificationsAndPrivacyWithoutProfileOrAdd() {

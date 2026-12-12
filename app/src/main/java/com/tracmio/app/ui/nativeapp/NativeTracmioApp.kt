@@ -8,10 +8,13 @@ import android.hardware.SensorManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -61,6 +64,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tracmio.app.data.local.TransactionEntity
 import com.tracmio.app.data.security.TracmioSecurityEngine
@@ -78,6 +84,17 @@ fun NativeTracmioApp(
     hostCallbacks: NativeHostCallbacks
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var reducedMotion by remember(context) { mutableStateOf(isSystemReducedMotionEnabled(context)) }
+    DisposableEffect(context, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                reducedMotion = isSystemReducedMotionEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val settings by viewModel.settingsFlow.collectAsStateWithLifecycle()
     val palette = ThemePresets.getPalette(settings.themePreset, settings.customPrimaryHex, settings.customSecondaryHex)
@@ -174,19 +191,21 @@ fun NativeTracmioApp(
 
     var appEntered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appEntered = true }
+    val (appOpenAlphaTarget, appOpenScaleTarget, appOpenOffsetTarget) =
+        appOpenTransformTargets(reducedMotion, appEntered)
     val appOpenAlpha by animateFloatAsState(
-        targetValue = if (appEntered) 1f else 0f,
-        animationSpec = tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+        targetValue = appOpenAlphaTarget,
+        animationSpec = if (reducedMotion) snap() else tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
         label = "app_open_alpha"
     )
     val appOpenScale by animateFloatAsState(
-        targetValue = if (appEntered) 1f else 0.992f,
-        animationSpec = tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+        targetValue = appOpenScaleTarget,
+        animationSpec = if (reducedMotion) snap() else tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
         label = "app_open_scale"
     )
     val appOpenOffsetY by animateFloatAsState(
-        targetValue = if (appEntered) 0f else 18f,
-        animationSpec = tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+        targetValue = appOpenOffsetTarget,
+        animationSpec = if (reducedMotion) snap() else tween(420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
         label = "app_open_offset"
     )
 
@@ -289,8 +308,8 @@ fun NativeTracmioApp(
                     bottomBar = {
                         AnimatedVisibility(
                             visible = dockVisible && !isImeVisible,
-                            enter = slideInVertically(tween(260)) { it } + fadeIn(tween(220)),
-                            exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(180))
+                            enter = if (reducedMotion) EnterTransition.None else slideInVertically(tween(260)) { it } + fadeIn(tween(220)),
+                            exit = if (reducedMotion) ExitTransition.None else slideOutVertically(tween(220)) { it } + fadeOut(tween(180))
                         ) {
                             Box(
                                 modifier = Modifier
@@ -319,7 +338,7 @@ fun NativeTracmioApp(
                     ) {
                         AnimatedContent(
                             targetState = currentRoute,
-                            transitionSpec = { tracmioTransitionSpec(settings.animationStyle) },
+                            transitionSpec = { tracmioTransitionSpec(settings.animationStyle, reducedMotion) },
                             label = "tracmio_screen"
                         ) { route ->
                         when (route) {

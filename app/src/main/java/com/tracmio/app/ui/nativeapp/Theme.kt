@@ -81,15 +81,22 @@ val JetBrainsMonoFontFamily = FontFamily(
 val NunitoFontFamily: FontFamily = InterFontFamily
 val PlusJakartaFontFamily: FontFamily = SpaceGroteskFontFamily
 
+internal fun isAnimatorDurationScaleReducedMotion(scale: Float): Boolean = !scale.isFinite() || scale <= 0.01f
+
 fun isSystemReducedMotionEnabled(context: Context): Boolean {
-    return runCatching {
-        val scale = Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f
-        )
-        scale <= 0.01f || !ValueAnimator.areAnimatorsEnabled()
+    val platformAnimatorsDisabled = runCatching {
+        !ValueAnimator.areAnimatorsEnabled()
     }.getOrDefault(false)
+    val durationScaleDisablesMotion = runCatching {
+        isAnimatorDurationScaleReducedMotion(
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            )
+        )
+    }.getOrDefault(false)
+    return platformAnimatorsDisabled || durationScaleDisablesMotion
 }
 
 val TracmioTypography = Typography(
@@ -537,7 +544,12 @@ fun TracmioNativeTheme(
     }
 }
 
-fun tracmioTransitionSpec(animationStyle: Int): ContentTransform {
+internal fun appOpenTransformTargets(reducedMotion: Boolean, appEntered: Boolean): Triple<Float, Float, Float> =
+    if (reducedMotion) Triple(1f, 1f, 0f)
+    else Triple(if (appEntered) 1f else 0f, if (appEntered) 1f else 0.992f, if (appEntered) 0f else 18f)
+
+fun tracmioTransitionSpec(animationStyle: Int, reducedMotion: Boolean = false): ContentTransform {
+    if (reducedMotion) return EnterTransition.None togetherWith ExitTransition.None
     val silkEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     val elasticEase = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
     val kineticEase = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
