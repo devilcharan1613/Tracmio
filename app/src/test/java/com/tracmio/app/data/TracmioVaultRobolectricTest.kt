@@ -6,6 +6,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.tracmio.app.DailyReminderReceiver
 import com.tracmio.app.data.local.*
 import com.tracmio.app.data.repository.FinanceRepository
+import com.tracmio.app.data.repository.cleanupRestoredAttachmentFiles
+import com.tracmio.app.data.repository.createUniqueRestoredAttachmentFile
+import com.tracmio.app.data.repository.isRestoredAttachmentDirectChild
 import com.tracmio.app.data.security.AppLockManager
 import com.tracmio.app.data.services.NativeBackupService
 import com.tracmio.app.ui.nativeapp.LiquidGlassSettings
@@ -181,6 +184,249 @@ class TracmioVaultRobolectricTest {
             db.close()
             freshDb.close()
             receiptFile.delete()
+        }
+    }
+
+    @Test
+    fun rolledBackBackupAttachmentCleanupDeletesOnlyCreatedFiles() {
+        val root = createTempDir(prefix = "tracmio-restore-cleanup-")
+        // Simulate a partially written attachment and a destination that was
+        // already removed. Cleanup must be best-effort and continue through both.
+        val partiallyWritten = File(root, "partial.jpg").apply { writeBytes(byteArrayOf(1, 2)) }
+        val alreadyMissing = File(root, "missing.jpg")
+        val unrelated = File(root, "existing.jpg").apply { writeBytes(byteArrayOf(4, 5, 6)) }
+
+        try {
+            cleanupRestoredAttachmentFiles(listOf(alreadyMissing, partiallyWritten))
+            assertFalse(partiallyWritten.exists())
+            assertFalse(alreadyMissing.exists())
+            assertTrue(unrelated.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun backupAttachmentCleanupReportsFilesThatCouldNotBeDeleted() {
+        val root = createTempDir(prefix = "tracmio-restore-cleanup-failure-")
+        val path = File(root, "locked.jpg").apply { writeBytes(byteArrayOf(7, 8, 9)) }
+        val undeletable = object : File(root, "locked.jpg") {
+            override fun delete(): Boolean = false
+        }
+
+        try {
+            val failures = cleanupRestoredAttachmentFiles(listOf(undeletable))
+            assertEquals(listOf(undeletable), failures)
+            assertTrue(path.exists())
+        } finally {
+            path.delete()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun backupAttachmentCleanupReportsFilesWhenDeletionThrows() {
+        val root = createTempDir(prefix = "tracmio-restore-cleanup-exception-")
+        val path = File(root, "protected.jpg").apply { writeBytes(byteArrayOf(2, 4, 6)) }
+        val protectedFile = object : File(root, "protected.jpg") {
+            override fun delete(): Boolean = throw SecurityException("simulated delete denial")
+        }
+
+        try {
+            val failures = cleanupRestoredAttachmentFiles(listOf(protectedFile))
+            assertEquals(listOf(protectedFile), failures)
+            assertTrue(path.exists())
+        } finally {
+            path.delete()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun backupAttachmentCleanupReportsFilesThatRemainAfterDeleteReturnsTrue() {
+        val root = createTempDir(prefix = "tracmio-restore-cleanup-recreated-")
+        val path = File(root, "recreated.jpg").apply { writeBytes(byteArrayOf(6, 4, 2)) }
+        val recreated = object : File(root, "recreated.jpg") {
+            // Simulate a concurrent writer recreating the same destination after
+            // the delete call reports success.
+            override fun delete(): Boolean = true
+            override fun exists(): Boolean = true
+        }
+
+        try {
+            val failures = cleanupRestoredAttachmentFiles(listOf(recreated))
+            assertEquals(listOf(recreated), failures)
+            assertTrue(path.exists())
+            assertTrue(path.readBytes().contentEquals(byteArrayOf(6, 4, 2)))
+        } finally {
+            path.delete()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun backupAttachmentCleanupReportsFilesWhenExistenceCheckThrows() {
+        val root = createTempDir(prefix = "tracmio-restore-cleanup-exists-")
+        val path = File(root, "unverifiable.jpg").apply { writeBytes(byteArrayOf(3, 5, 7)) }
+        val unverifiable = object : File(root, "unverifiable.jpg") {
+            override fun delete(): Boolean = false
+            override fun exists(): Boolean = throw SecurityException("simulated metadata denial")
+        }
+
+        try {
+            val failures = cleanupRestoredAttachmentFiles(listOf(unverifiable))
+            assertEquals(listOf(unverifiable), failures)
+            assertTrue(path.exists())
+        } finally {
+            path.delete()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun restoredAttachmentRootRejectsSymlinkOutsideApplicationFiles() {
+        val appFiles = createTempDir(prefix = "tracmio-restore-root-")
+        val outside = createTempDir(prefix = "tracmio-restore-outside-")
+        val link = File(appFiles, "restored_attachments")
+
+        try {
+            java.nio.file.Files.createSymbolicLink(link.toPath(), outside.toPath())
+            val failure = runCatching {
+                com.tracmio.app.data.repository.ensureRestoredAttachmentRoot(appFiles)
+            }.exceptionOrNull()
+
+            assertTrue(failure is IllegalStateException)
+            assertTrue(outside.listFiles().isNullOrEmpty())
+        } finally {
+            link.delete()
+            appFiles.deleteRecursively()
+            outside.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun restoredAttachmentContainmentAcceptsOnlyDirectChildren() {
+        val root = createTempDir(prefix = "tracmio-restore-root-")
+        val child = File(root, "receipt.jpg")
+        val nested = File(root, "nested/receipt.jpg")
+        val sibling = File(root.parentFile, "${root.name}-outside/receipt.jpg")
+
+        try {
+            assertTrue(isRestoredAttachmentDirectChild(root, child))
+            assertFalse(isRestoredAttachmentDirectChild(root, nested))
+            assertFalse(isRestoredAttachmentDirectChild(root, sibling))
+        } finally {
+            root.deleteRecursively()
+            sibling.parentFile?.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun restoredAttachmentAllocationNeverOverwritesAnExistingFile() {
+        val root = createTempDir(prefix = "tracmio-restore-unique-")
+        val existing = File(root, "collision_receipt.jpg").apply {
+            writeBytes(byteArrayOf(9, 8, 7))
+        }
+        val ids = ArrayDeque(listOf("collision", "fresh"))
+
+        try {
+            val created = createUniqueRestoredAttachmentFile(root, "receipt.jpg") {
+                ids.removeFirst()
+            }
+            assertEquals("fresh_receipt.jpg", created.name)
+            assertTrue(existing.exists())
+            assertTrue(existing.readBytes().contentEquals(byteArrayOf(9, 8, 7)))
+            assertTrue(created.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun restoredAttachmentAllocationFailsAfterBoundedCollisionsWithoutOverwritingFiles() {
+        val root = createTempDir(prefix = "tracmio-restore-collisions-")
+        val ids = (0 until 10).map { "occupied$it" }
+        val originals = ids.associateWith { id ->
+            File(root, "${id}_receipt.jpg").apply { writeBytes(byteArrayOf(1, 3, 5)) }
+        }
+        val iterator = ids.iterator()
+
+        try {
+            val failure = runCatching {
+                createUniqueRestoredAttachmentFile(root, "receipt.jpg") {
+                    iterator.next()
+                }
+            }.exceptionOrNull()
+
+            assertTrue(failure is IllegalStateException)
+            assertTrue(originals.values.all { it.exists() && it.readBytes().contentEquals(byteArrayOf(1, 3, 5)) })
+            assertEquals(10, root.listFiles()?.size)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun cleanReplaceRejectsAppOnlyBackupWithoutClearingExistingData() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, TracmioDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = FinanceRepository(db)
+            repo.insertAccount(
+                AccountEntity(name = "Keep Me", accountType = "Bank", balance = 1250.0, balancePaise = 125_000L)
+            )
+
+            val failure = runCatching {
+                repo.restoreBackupJson(
+                    """{"app":"Tracmio"}""",
+                    FinanceRepository.BackupRestoreMode.CLEAN_REPLACE,
+                    context.filesDir
+                )
+            }.exceptionOrNull()
+
+            assertTrue(failure is IllegalArgumentException)
+            assertEquals("Keep Me", repo.accounts.first().single().name)
+            assertEquals(125_000L, repo.accounts.first().single().balancePaise)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun cleanReplaceRejectsMalformedEntityArrayWithoutClearingExistingData() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, TracmioDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = FinanceRepository(db)
+            repo.insertAccount(
+                AccountEntity(name = "Preserve Existing", accountType = "Bank", balance = 875.50, balancePaise = 87_550L)
+            )
+
+            val malformedBackups = listOf(
+                """{"accounts":[null]}""",
+                """{"accounts":"not-an-array"}""",
+                """{"accounts":[{"name":"partial"},false]}"""
+            )
+            malformedBackups.forEach { payload ->
+                val failure = runCatching {
+                    repo.restoreBackupJson(
+                        payload,
+                        FinanceRepository.BackupRestoreMode.CLEAN_REPLACE,
+                        context.filesDir
+                    )
+                }.exceptionOrNull()
+
+                assertTrue("Malformed backup must be rejected: $payload", failure is IllegalArgumentException)
+                val preserved = repo.accounts.first().single()
+                assertEquals("Preserve Existing", preserved.name)
+                assertEquals(87_550L, preserved.balancePaise)
+            }
+        } finally {
+            db.close()
         }
     }
 

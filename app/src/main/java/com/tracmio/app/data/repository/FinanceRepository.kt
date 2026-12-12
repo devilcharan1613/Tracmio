@@ -12,6 +12,79 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
+private val RESTORABLE_BACKUP_ARRAY_KEYS = listOf(
+    "accounts", "transactions", "budgets", "goals", "loans", "persons",
+    "categories", "customTrackers", "goalContributions", "loanPayments",
+    "trackerFolders", "trackerEntries", "subscriptions", "academicEvents",
+    "reminders", "khataEntries", "wishlistCooldowns", "cashbackRewards",
+    "pricePerUseItems"
+)
+
+/**
+ * Rejects malformed entity arrays before CLEAN_REPLACE can clear the database.
+ * Older backups may omit newer sections, but every supplied section must be an
+ * array of objects and at least one actual entity must be present.
+ */
+internal fun hasValidRestorableBackupEntities(obj: JSONObject): Boolean {
+    var entityCount = 0
+    for (key in RESTORABLE_BACKUP_ARRAY_KEYS) {
+        if (!obj.has(key)) continue
+        val entities = obj.optJSONArray(key) ?: return false
+        for (index in 0 until entities.length()) {
+            if (entities.optJSONObject(index) == null) return false
+            entityCount++
+        }
+    }
+    return entityCount > 0
+}
+
+internal fun ensureRestoredAttachmentRoot(appFilesDir: File): File {
+    val appRoot = appFilesDir.canonicalFile
+    check(appRoot.isDirectory) { "Application files directory is unavailable." }
+
+    val requestedRoot = File(appRoot, "restored_attachments")
+    if (!requestedRoot.exists() && !requestedRoot.mkdirs() && !requestedRoot.isDirectory) {
+        throw IllegalStateException("Unable to create the backup attachment directory.")
+    }
+
+    val canonicalRoot = requestedRoot.canonicalFile
+    check(canonicalRoot.parentFile == appRoot && canonicalRoot.isDirectory) {
+        "Backup attachment directory must remain inside application files."
+    }
+    return canonicalRoot
+}
+
+internal fun isRestoredAttachmentDirectChild(targetRoot: File, candidate: File): Boolean =
+    candidate.canonicalFile.parentFile == targetRoot.canonicalFile
+
+internal fun createUniqueRestoredAttachmentFile(
+    targetRoot: File,
+    safeName: String,
+    nextId: () -> String = { UUID.randomUUID().toString() }
+): File {
+    repeat(10) {
+        val candidate = File(targetRoot, "${nextId()}_$safeName")
+        // createNewFile is atomic and refuses to replace an existing user's file.
+        if (candidate.createNewFile()) return candidate
+    }
+    throw IllegalStateException("Unable to allocate a unique backup attachment destination.")
+}
+
+internal fun cleanupRestoredAttachmentFiles(files: Iterable<File>): List<File> {
+    val failures = mutableListOf<File>()
+    files.forEach { file ->
+        // The delete result alone is not sufficient: another writer can recreate
+        // the path immediately, and unusual filesystem providers may report a
+        // successful delete while the destination remains. Verify the postcondition.
+        runCatching { file.delete() }
+        // If metadata access is denied, conservatively report the destination as
+        // unresolved rather than hiding a possible orphaned attachment.
+        val remains = runCatching { file.exists() }.getOrDefault(true)
+        if (remains) failures += file
+    }
+    return failures
+}
+
 class FinanceRepository(private val db: TracmioDatabase) {
     private val accountDao = db.accountDao()
     private val financeDao = db.financeDao()
@@ -426,16 +499,16 @@ class FinanceRepository(private val db: TracmioDatabase) {
         appFilesDir: File? = null
     ): RestoreReport {
         val obj = JSONObject(jsonText)
-        val hasAnySection = obj.optString("app", "").isNotBlank() ||
-            obj.optJSONArray("accounts") != null ||
-            obj.optJSONArray("transactions") != null ||
-            obj.optJSONArray("budgets") != null ||
-            obj.optJSONArray("goals") != null ||
-            obj.optJSONArray("loans") != null ||
-            obj.optJSONArray("customTrackers") != null
-        require(hasAnySection) { "Invalid backup structure: missing Tracmio ledger arrays." }
+        // A display-name/version field is metadata, not restorable ledger data.
+        // In particular, CLEAN_REPLACE must never clear a populated database for
+        // an app-only JSON object with no recognized entity arrays.
+        require(hasValidRestorableBackupEntities(obj)) {
+            "Invalid backup structure: expected at least one valid Tracmio ledger entity."
+        }
 
-        return db.withTransaction {
+        val createdAttachmentFiles = mutableListOf<File>()
+        val report = try {
+            db.withTransaction {
             if (mode == BackupRestoreMode.CLEAN_REPLACE) {
                 db.clearAllTables()
             }
@@ -448,7 +521,7 @@ class FinanceRepository(private val db: TracmioDatabase) {
             val restoredAttachmentPaths = mutableMapOf<String, String>()
             val attachmentsArr = obj.optJSONArray("attachments")
             if (attachmentsArr != null && appFilesDir != null) {
-                val targetRoot = File(appFilesDir, "restored_attachments").apply { mkdirs() }
+                val targetRoot = ensureRestoredAttachmentRoot(appFilesDir)
                 val rootCanon = targetRoot.canonicalPath
                 var totalBytesRestored = 0L
                 for (i in 0 until attachmentsArr.length()) {
@@ -475,11 +548,15 @@ class FinanceRepository(private val db: TracmioDatabase) {
                         rejectedCount++
                         continue
                     }
-                    val safeName = "${UUID.randomUUID().toString().take(8)}_${relName.replace(Regex("[^A-Za-z0-9._-]"), "_")}"
-                    val destFile = File(targetRoot, safeName)
-                    if (!destFile.canonicalPath.startsWith(rootCanon + File.separator)) {
-                        rejectedCount++
-                        continue
+                    val safeName = relName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    val destFile = createUniqueRestoredAttachmentFile(targetRoot, safeName)
+                    // Register immediately after allocation so every failure after creation,
+                    // including a failed containment check, is covered by rollback cleanup.
+                    createdAttachmentFiles += destFile
+                    if (!isRestoredAttachmentDirectChild(targetRoot, destFile)) {
+                        throw IllegalStateException(
+                            "Restored attachment destination escaped its private storage directory."
+                        )
                     }
                     destFile.writeBytes(bytes)
                     totalBytesRestored += bytes.size
@@ -1244,7 +1321,16 @@ class FinanceRepository(private val db: TracmioDatabase) {
                 details = summary,
                 restoredAttachmentMap = restoredAttachmentPaths.toMap()
             )
+            }
+        } catch (error: Throwable) {
+            cleanupRestoredAttachmentFiles(createdAttachmentFiles).forEach {
+                error.addSuppressed(
+                    IllegalStateException("A restored attachment could not be removed after rollback.")
+                )
+            }
+            throw error
         }
+        return report
     }
 
     suspend fun importBackupJson(jsonText: String): Int {

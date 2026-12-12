@@ -810,6 +810,28 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    private suspend fun resolveTransactionPerson(repo: FinanceRepository, name: String): PersonEntity? {
+        val cleanName = TracmioSecurityEngine.sanitizeInput(name, 60).trim()
+        if (cleanName.isBlank()) return null
+        val existing = repo.persons.first().firstOrNull { it.name.equals(cleanName, ignoreCase = true) }
+        if (existing != null) return existing
+        val id = repo.insertPerson(PersonEntity(name = cleanName))
+        return PersonEntity(id = id, name = cleanName)
+    }
+
+    private suspend fun adjustPersonLedger(repo: FinanceRepository, person: PersonEntity?, type: String, amountPaise: Long) {
+        if (person == null || amountPaise == 0L) return
+        val direction = if (amountPaise < 0L) -1 else 1
+        val magnitude = kotlin.math.abs(amountPaise)
+        val next = PersonLedgerCalculator.tryApplyDelta(
+            person.netBalancePaise,
+            type,
+            magnitude,
+            direction
+        ) ?: throw ArithmeticException("Person balance exceeds the supported paise range")
+        repo.updatePerson(person.copy(netBalance = MoneyPaise.toRupees(next), netBalancePaise = next))
+    }
+
     fun saveTransaction(
         editingId: Long?,
         accountId: Long,
@@ -825,7 +847,8 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         cashPortion: Double,
         upiPortion: Double,
         attachmentUri: String? = null,
-        assignedTrackerId: Long? = null
+        assignedTrackerId: Long? = null,
+        personName: String = ""
     ) {
         if (!isValidPositiveAmount(amount) || !cashPortion.isFinite() || !upiPortion.isFinite() || cashPortion < 0.0 || upiPortion < 0.0) {
             statusMessageFlow.value = "Enter a valid positive transaction amount"
@@ -840,7 +863,8 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             val cleanSub = TracmioSecurityEngine.sanitizeInput(subcategory, 60)
             val cleanWarranty = TracmioSecurityEngine.sanitizeInput(warrantyDate, 30)
 
-            if (paymentMethod == "Half-Cash + Half-UPI Split" && editingId == null && (cashPortion > 0.0 || upiPortion > 0.0)) {
+            try {
+                if (paymentMethod == "Half-Cash + Half-UPI Split" && editingId == null && (cashPortion > 0.0 || upiPortion > 0.0)) {
                 val cashAmt = MoneyPaise.roundRupees(if (cashPortion > 0) cashPortion else cleanAmt / 2.0)
                 val upiAmt = MoneyPaise.roundRupees(if (upiPortion > 0) upiPortion else (cleanAmt - cashAmt).coerceAtLeast(0.0))
                 val accounts = repo.accounts.first()
@@ -885,9 +909,27 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                             if (revertedAcc != prevAcc) repo.updateAccount(revertedAcc)
                         }
                     }
+                    val oldPersonName = existing?.subcategory
+                        ?.takeIf { it.startsWith("Person: ", ignoreCase = true) }
+                        ?.substringAfter(": ")?.trim().orEmpty()
+                    val oldPerson = existing?.let { old ->
+                        old.personId?.let { id -> repo.persons.first().firstOrNull { it.id == id } }
+                            ?: oldPersonName.takeIf { it.isNotBlank() }?.let { name ->
+                                repo.persons.first().firstOrNull { it.name.equals(name, ignoreCase = true) }
+                            }
+                    }
+                    if (existing != null) adjustPersonLedger(
+                        repo, oldPerson, existing.type,
+                        -PersonLedgerCalculator.effectiveAmountPaise(existing.amountPaise, existing.amount)
+                    )
+                    val newPerson = if (type.equals("BORROW", true) || type.equals("LEND", true)) {
+                        resolveTransactionPerson(repo, personName.ifBlank { oldPerson?.name ?: oldPersonName })
+                    } else null
+                    if (newPerson != null) adjustPersonLedger(repo, newPerson, type, MoneyPaise.toPaise(cleanAmt))
                     val updated = if (existing != null) {
                         existing.copy(
                             accountId = accountId,
+                            personId = newPerson?.id,
                             type = type.uppercase(),
                             amount = cleanAmt,
                             amountPaise = MoneyPaise.toPaise(cleanAmt),
@@ -916,6 +958,7 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                             hashtags = hashtags,
                             warrantyDate = cleanWarranty,
                             allocationId = allocationId,
+                            personId = newPerson?.id,
                             attachmentUri = attachmentUri ?: ""
                         )
                     }
@@ -947,7 +990,11 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                     attachmentUri = attachmentUri ?: ""
                 )
                 repo.runInTransaction {
-                    repo.insertTransaction(tx)
+                    val linkedPerson = if (type.equals("BORROW", true) || type.equals("LEND", true)) {
+                        resolveTransactionPerson(repo, personName)
+                    } else null
+                    if (linkedPerson != null) adjustPersonLedger(repo, linkedPerson, type, tx.amountPaise)
+                    repo.insertTransaction(tx.copy(personId = linkedPerson?.id))
                     val acc = repo.getAccountById(accountId)
                     if (acc != null) {
                         if (type.equals("INCOME", true)) {
@@ -974,6 +1021,11 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                     }
                 }
                 statusMessageFlow.value = "Saved ${type.lowercase()} (${settingsFlow.value.currencySymbol}${"%,.0f".format(cleanAmt)})"
+                }
+            } catch (error: ArithmeticException) {
+                statusMessageFlow.value = error.message ?: "The person balance exceeds the supported limit. Nothing was saved."
+            } catch (error: IllegalStateException) {
+                statusMessageFlow.value = error.message ?: "The transaction could not be saved. Nothing was changed."
             }
         }
     }
@@ -1179,7 +1231,14 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                 timestamp = System.currentTimeMillis()
             )
             repo.runInTransaction {
-                repo.insertTransaction(repeated)
+                val personName = repeated.subcategory.takeIf { it.startsWith("Person: ", true) }?.substringAfter(": ")?.trim().orEmpty()
+                val linkedPerson = repeated.personId?.let { id -> repo.persons.first().firstOrNull { it.id == id } }
+                    ?: personName.takeIf { it.isNotBlank() }?.let { name -> repo.persons.first().firstOrNull { it.name.equals(name, true) } }
+                if (linkedPerson != null) adjustPersonLedger(
+                    repo, linkedPerson, repeated.type,
+                    PersonLedgerCalculator.effectiveAmountPaise(repeated.amountPaise, repeated.amount)
+                )
+                repo.insertTransaction(repeated.copy(personId = linkedPerson?.id))
                 val acc = repo.getAccountById(repeated.accountId)
                 if (acc != null) {
                     if (repeated.type.equals("INCOME", true)) {
@@ -1218,6 +1277,13 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             deletedPairTxFlow.value = emptyList()
             deletedTxFlow.value = tx
             repo.runInTransaction {
+                val legacyPersonName = tx.subcategory.takeIf { it.startsWith("Person: ", true) }?.substringAfter(": ")?.trim().orEmpty()
+                val linkedPerson = tx.personId?.let { id -> repo.persons.first().firstOrNull { it.id == id } }
+                    ?: legacyPersonName.takeIf { it.isNotBlank() }?.let { name -> repo.persons.first().firstOrNull { it.name.equals(name, true) } }
+                adjustPersonLedger(
+                    repo, linkedPerson, tx.type,
+                    -PersonLedgerCalculator.effectiveAmountPaise(tx.amountPaise, tx.amount)
+                )
                 if (tx.allocationId.isNotBlank() && !tx.type.equals("TRANSFER", true)) {
                     repo.getAccountById(tx.accountId)?.let { acc ->
                         val reverseType = if (tx.type.equals("INCOME", true)) "EXPENSE" else "INCOME"
@@ -1307,8 +1373,50 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
     fun settlePerson(person: PersonEntity) {
         val repo = requireRepo() ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            repo.updatePerson(person.copy(netBalance = 0.0, netBalancePaise = 0L))
-            statusMessageFlow.value = "Settled balance with ${person.name}"
+            try {
+                repo.runInTransaction {
+                    val current = repo.persons.first().firstOrNull { it.id == person.id }
+                        ?: throw IllegalStateException("Person no longer exists")
+                    val balancePaise = if (current.netBalancePaise != 0L) {
+                        current.netBalancePaise
+                    } else {
+                        MoneyPaise.toPaise(current.netBalance)
+                    }
+                    val settlementType = PersonLedgerCalculator.settlementTransactionType(balancePaise)
+                    if (settlementType == null) {
+                        repo.updatePerson(current.copy(netBalance = 0.0, netBalancePaise = 0L))
+                        return@runInTransaction
+                    }
+                    val amountPaise = PersonLedgerCalculator.settlementAmountPaise(balancePaise)
+                        ?: throw ArithmeticException("Person balance exceeds the supported paise range")
+                    val account = repo.accounts.first().firstOrNull { !it.isArchived }
+                        ?: throw IllegalStateException("Create an active account before settling a person")
+                    val amount = MoneyPaise.toRupees(amountPaise)
+                    repo.insertTransaction(
+                        TransactionEntity(
+                            accountId = account.id,
+                            type = settlementType,
+                            amount = amount,
+                            amountPaise = amountPaise,
+                            category = "Borrow/Lend Settlement",
+                            subcategory = "Person: ${current.name}",
+                            personId = current.id,
+                            paymentMethod = "Cash",
+                            note = if (settlementType == "INCOME") {
+                                "Received settlement from ${current.name}"
+                            } else {
+                                "Paid settlement to ${current.name}"
+                            }
+                        )
+                    )
+                    repo.updatePerson(current.copy(netBalance = 0.0, netBalancePaise = 0L))
+                }
+                statusMessageFlow.value = "Settled balance with ${person.name}"
+            } catch (error: ArithmeticException) {
+                statusMessageFlow.value = "Settlement was not saved because the balance exceeds the supported range"
+            } catch (error: IllegalStateException) {
+                statusMessageFlow.value = error.message ?: "Could not settle this person"
+            }
         }
     }
 
@@ -1337,46 +1445,41 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         val cleanTitle = TracmioSecurityEngine.sanitizeInput(splitNote, 80).ifBlank { "Smart Split" }
 
         viewModelScope.launch(Dispatchers.IO) {
-            val accId = repo.accounts.first().firstOrNull()?.id ?: 1L
-            val existingPeople = repo.persons.first()
             val perRecipient = if (cleanNames.isNotEmpty()) {
                 perPerson
             } else {
                 MoneyPaise.roundRupees(perPerson * shareCount)
             }
-            repo.runInTransaction {
-                resolvedNames.forEach { personName ->
-                    repo.insertTransaction(
-                        TransactionEntity(
-                            accountId = accId,
-                            type = "LEND",
-                            amount = perRecipient,
-                            amountPaise = MoneyPaise.toPaise(perRecipient),
-                            category = "Smart Split",
-                            subcategory = "Person: $personName",
-                            paymentMethod = "UPI",
-                            note = "⚡ $cleanTitle · Split with $personName"
-                        )
-                    )
-                    val matched = existingPeople.firstOrNull { it.name.equals(personName, ignoreCase = true) }
-                    if (matched != null) {
-                        val updatedBal = MoneyPaise.roundRupees(matched.netBalance + perRecipient)
-                        repo.updatePerson(
-                            matched.copy(
-                                netBalance = updatedBal,
-                                netBalancePaise = MoneyPaise.toPaise(updatedBal)
-                            )
-                        )
-                    } else {
-                        repo.insertPerson(
-                            PersonEntity(
-                                name = personName,
-                                netBalance = perRecipient,
-                                netBalancePaise = MoneyPaise.toPaise(perRecipient)
+            try {
+                repo.runInTransaction {
+                    val activeAccountId = PersonLedgerCalculator.firstActiveAccountId(repo.accounts.first())
+                        ?: throw IllegalStateException("Create an active account before saving Smart Split")
+                    resolvedNames.forEach { personName ->
+                        val person = resolveTransactionPerson(repo, personName)
+                            ?: throw IllegalStateException("Could not resolve split recipient")
+                        val amountPaise = MoneyPaise.toPaise(perRecipient)
+                        adjustPersonLedger(repo, person, "LEND", amountPaise)
+                        repo.insertTransaction(
+                            TransactionEntity(
+                                accountId = activeAccountId,
+                                type = "LEND",
+                                amount = perRecipient,
+                                amountPaise = amountPaise,
+                                category = "Smart Split",
+                                subcategory = "Person: $personName",
+                                personId = person.id,
+                                paymentMethod = "UPI",
+                                note = "⚡ $cleanTitle · Split with $personName"
                             )
                         )
                     }
                 }
+            } catch (_: ArithmeticException) {
+                statusMessageFlow.value = "Smart Split was not saved because a person's balance exceeds the supported range"
+                return@launch
+            } catch (error: IllegalStateException) {
+                statusMessageFlow.value = error.message ?: "Smart Split could not resolve a recipient"
+                return@launch
             }
             statusMessageFlow.value = "Saved Smart Split (${settingsFlow.value.currencySymbol}${"%,.0f".format(perRecipient * resolvedNames.size)} lent)"
         }

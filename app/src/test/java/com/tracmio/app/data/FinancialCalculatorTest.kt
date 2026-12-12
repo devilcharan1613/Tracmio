@@ -5,6 +5,7 @@ import com.tracmio.app.data.local.LoanEntity
 import com.tracmio.app.data.local.LoanPaymentEntity
 import com.tracmio.app.data.local.TransactionEntity
 import org.junit.Assert.assertEquals
+import com.tracmio.app.data.PersonLedgerCalculator
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -12,6 +13,69 @@ import org.junit.Test
 import java.util.Calendar
 
 class FinancialCalculatorTest {
+    @Test
+    fun smartSplitRequiresAnActiveAccountAndSkipsArchivedAccounts() {
+        val archived = AccountEntity(id = 1L, name = "Old", accountType = "Bank", isArchived = true)
+        val active = AccountEntity(id = 2L, name = "Current", accountType = "Bank", isArchived = false)
+        assertEquals(2L, PersonLedgerCalculator.firstActiveAccountId(listOf(archived, active)))
+        assertEquals(null, PersonLedgerCalculator.firstActiveAccountId(listOf(archived)))
+        assertEquals(null, PersonLedgerCalculator.firstActiveAccountId(emptyList()))
+    }
+
+    @Test
+    fun personLedgerUsesSignedPaiseAndReversesBorrowAndLend() {
+        val afterLend = PersonLedgerCalculator.applyDelta(0L, "LEND", 12_345L)
+        assertEquals(12_345L, afterLend)
+        assertEquals(0L, PersonLedgerCalculator.applyDelta(afterLend, "LEND", 12_345L, -1))
+
+        val afterBorrow = PersonLedgerCalculator.applyDelta(0L, "BORROW", 8_000L)
+        assertEquals(-8_000L, afterBorrow)
+        assertEquals(0L, PersonLedgerCalculator.applyDelta(afterBorrow, "BORROW", 8_000L, -1))
+
+        assertEquals(0L, PersonLedgerCalculator.deltaPaise("EXPENSE", 12_345L))
+        assertEquals(12_345L, PersonLedgerCalculator.applyDelta(12_345L, "LEND", 0L))
+    }
+
+    @Test
+    fun personLedgerUsesPaiseAuthorityWhenReversingAndLegacyFallbackWhenMissing() {
+        // A migrated row may retain a stale rupee mirror; reversal must use paise.
+        assertEquals(7_000L, PersonLedgerCalculator.effectiveAmountPaise(7_000L, 500.0))
+        // Pre-paise rows still need a deterministic fallback for edit/delete.
+        assertEquals(12_345L, PersonLedgerCalculator.effectiveAmountPaise(0L, 123.45))
+    }
+
+    @Test
+    fun smartSplitLedgerDeltasAccumulatePerPersonAndRejectOverflow() {
+        // Two Smart Split shares for the same person must be accumulated, not
+        // independently calculated from a stale pre-loop balance.
+        assertEquals(
+            20_000L,
+            PersonLedgerCalculator.tryApplyDeltas(
+                0L,
+                listOf(
+                    Triple("LEND", 10_000L, 1),
+                    Triple("LEND", 10_000L, 1)
+                )
+            )
+        )
+        assertEquals(
+            null,
+            PersonLedgerCalculator.tryApplyDeltas(
+                Long.MAX_VALUE - 5L,
+                listOf(Triple("LEND", 6L, 1))
+            )
+        )
+    }
+
+    @Test
+    fun personSettlementMapsSignedBalancesAndRejectsUnrepresentableMagnitude() {
+        assertEquals("INCOME", PersonLedgerCalculator.settlementTransactionType(25_000L))
+        assertEquals("EXPENSE", PersonLedgerCalculator.settlementTransactionType(-25_000L))
+        assertEquals(null, PersonLedgerCalculator.settlementTransactionType(0L))
+        assertEquals(25_000L, PersonLedgerCalculator.settlementAmountPaise(-25_000L))
+        assertEquals(null, PersonLedgerCalculator.settlementAmountPaise(Long.MIN_VALUE))
+    }
+
     @Test
     fun accountBalanceAndMathEvaluatorWork() {
         val acc = AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balance = 1000.0)
@@ -232,4 +296,46 @@ class FinancialCalculatorTest {
         val afterRevert = NativeLedgerCalculator.adjustAllocationsForTransaction(afterSpend, "a1", "INCOME", 450.0)
         assertEquals(2000.0, NativeLedgerCalculator.parseAllocations(afterRevert.allocationsJson).first().allocatedAmount, 0.01)
     }
+    @Test
+    fun personLedgerRepeatUsesLegacyRupeesWhenPaiseFieldIsMissing() {
+        assertEquals(12_345L, PersonLedgerCalculator.effectiveAmountPaise(12_345L, 999.99))
+        assertEquals(12_345L, PersonLedgerCalculator.effectiveAmountPaise(0L, 123.45))
+    }
+
+    @Test
+    fun personLedgerCheckedMutationRejectsOverflowWithoutChangingBalance() {
+        assertEquals(null, PersonLedgerCalculator.tryApplyDelta(Long.MAX_VALUE, "LEND", 1L))
+        assertEquals(null, PersonLedgerCalculator.tryApplyDelta(Long.MIN_VALUE, "BORROW", 1L))
+        assertEquals(Long.MAX_VALUE, PersonLedgerCalculator.tryApplyDelta(Long.MAX_VALUE - 1L, "LEND", 1L))
+        assertEquals(Long.MIN_VALUE, PersonLedgerCalculator.tryApplyDelta(Long.MIN_VALUE + 1L, "BORROW", 1L))
+    }
+
+    @Test
+    fun personLedgerPlansMultiStepEditsWithoutPersistingPartialBalance() {
+        val original = 5_000L
+        val planned = PersonLedgerCalculator.tryApplyDeltas(
+            original,
+            listOf(
+                Triple("LEND", 2_000L, -1),
+                Triple("BORROW", 1_000L, -1),
+                Triple("LEND", 3_000L, 1)
+            )
+        )
+        assertEquals(7_000L, planned)
+
+        val overflowed = PersonLedgerCalculator.tryApplyDeltas(
+            Long.MAX_VALUE,
+            listOf(Triple("LEND", 1L, 1), Triple("BORROW", 1L, 1))
+        )
+        assertEquals(null, overflowed)
+    }
+
+    @Test
+    fun personLedgerSaturatesAtBothLongBoundsAndCanReverseSafely() {
+        assertEquals(Long.MAX_VALUE, PersonLedgerCalculator.applyDelta(Long.MAX_VALUE, "LEND", 1L))
+        assertEquals(Long.MIN_VALUE, PersonLedgerCalculator.applyDelta(Long.MIN_VALUE, "BORROW", 1L))
+        assertEquals(Long.MAX_VALUE - 1L, PersonLedgerCalculator.applyDelta(Long.MAX_VALUE, "LEND", 1L, -1))
+        assertEquals(Long.MIN_VALUE + 1L, PersonLedgerCalculator.applyDelta(Long.MIN_VALUE, "BORROW", 1L, -1))
+    }
+
 }
