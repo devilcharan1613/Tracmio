@@ -820,12 +820,12 @@ private fun FloatingGlassBottomNav(
     onQuickAdd: () -> Unit
 ) {
     val leftTabs = listOf(
-        Triple("dashboard", "Home", Icons.Default.Home),
-        Triple("accounts", "Accounts", Icons.Default.AccountBalance)
+        Triple("dashboard", "Home", tracmioIconFor("home")),
+        Triple("accounts", "Accounts", tracmioIconFor("accounts"))
     )
     val rightTabs = listOf(
-        Triple("transactions", "Transactions", Icons.AutoMirrored.Filled.ReceiptLong),
-        Triple("more", "More", Icons.Default.GridView)
+        Triple("transactions", "Transactions", tracmioIconFor("transactions")),
+        Triple("more", "More", tracmioIconFor("more"))
     )
     val coreTabRoutes = remember { setOf("dashboard", "accounts", "transactions") }
 

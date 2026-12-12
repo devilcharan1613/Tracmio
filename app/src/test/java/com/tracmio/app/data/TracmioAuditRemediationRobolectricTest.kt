@@ -346,10 +346,11 @@ class TracmioAuditRemediationRobolectricTest {
     }
 
     @Test
-    fun all24ToolsCatalogAndThemeSafeBorderStylesAreComplete() {
+    fun all28ToolsCatalogAndThemeSafeBorderStylesAreComplete() {
         val catalog = com.tracmio.app.ui.nativeapp.ALL_TOOLS_CATALOG
-        assertEquals(24, catalog.size)
-        assertEquals(24, catalog.map { it.id }.distinct().size)
+        assertEquals(28, catalog.size)
+        assertEquals(28, catalog.map { it.id }.distinct().size)
+        assertEquals(28, catalog.map { it.route }.distinct().size)
         assertTrue(catalog.all { it.route.isNotBlank() && it.title.isNotBlank() && it.subtitle.isNotBlank() })
 
         val themes = com.tracmio.app.ui.nativeapp.ThemePresets.ALL_THEMES

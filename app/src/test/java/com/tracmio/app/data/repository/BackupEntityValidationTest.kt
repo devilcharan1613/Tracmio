@@ -7,6 +7,26 @@ import org.junit.Test
 
 class BackupEntityValidationTest {
     @Test
+    fun paiseValuesMustBeExactSignedLongNumbers() {
+        assertTrue(isExactBackupLong(12_345L))
+        assertTrue(isExactBackupLong(12_345.0))
+        assertFalse(isExactBackupLong(12_345.5))
+        assertFalse(isExactBackupLong(9.223372036854776E18))
+        assertFalse(isExactBackupLong(Double.NaN))
+        assertFalse(isExactBackupLong("12345"))
+    }
+
+    @Test
+    fun malformedPaiseFieldsRejectTheWholeBackupEntity() {
+        val malformed = listOf(
+            JSONObject().put("accounts", org.json.JSONArray().put(JSONObject().put("name", "Bank").put("balancePaise", 123.5))),
+            JSONObject().put("transactions", org.json.JSONArray().put(JSONObject().put("amount", 12.0).put("amountPaise", 1.2))),
+            JSONObject().put("loans", org.json.JSONArray().put(JSONObject().put("name", "Loan").put("principalPaise", 9.223372036854776E18)))
+        )
+        malformed.forEach { assertFalse(hasValidRestorableBackupEntities(it)) }
+    }
+
+    @Test
     fun everyRestorableSectionRequiresAnRecognizedEntityField() {
         val identityFields = mapOf(
             "accounts" to "name",

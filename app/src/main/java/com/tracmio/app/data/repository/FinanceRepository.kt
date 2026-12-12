@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.math.BigDecimal
 import java.util.UUID
 
 private val RESTORABLE_BACKUP_ARRAY_KEYS = listOf(
@@ -47,6 +48,17 @@ private val RESTORABLE_ENTITY_IDENTITY_KEYS = mapOf(
     "pricePerUseItems" to setOf("itemName")
 )
 
+/** Accept only JSON numbers that represent an exact signed 64-bit paise value. */
+internal fun isExactBackupLong(value: Any?): Boolean {
+    if (value !is Number) return false
+    return runCatching {
+        val decimal = BigDecimal(value.toString()).stripTrailingZeros()
+        decimal.scale() <= 0 &&
+            decimal >= BigDecimal.valueOf(Long.MIN_VALUE) &&
+            decimal <= BigDecimal.valueOf(Long.MAX_VALUE)
+    }.getOrDefault(false)
+}
+
 internal fun hasValidRestorableBackupEntities(obj: JSONObject): Boolean {
     var entityCount = 0
     for (key in RESTORABLE_BACKUP_ARRAY_KEYS) {
@@ -55,6 +67,8 @@ internal fun hasValidRestorableBackupEntities(obj: JSONObject): Boolean {
         val identityKeys = RESTORABLE_ENTITY_IDENTITY_KEYS.getValue(key)
         for (index in 0 until entities.length()) {
             val entity = entities.optJSONObject(index) ?: return false
+            val paiseFields = entity.keys().asSequence().filter { it.endsWith("Paise") }
+            if (paiseFields.any { field -> !isExactBackupLong(entity.opt(field)) }) return false
             if (entity.length() == 0 || identityKeys.none { identityKey ->
                     if (!entity.has(identityKey) || entity.isNull(identityKey)) {
                         false

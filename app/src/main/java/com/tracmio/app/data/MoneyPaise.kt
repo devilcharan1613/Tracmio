@@ -53,8 +53,26 @@ object MoneyPaise {
     }
 
     fun parsePaise(raw: String): Long {
-        val cleaned = raw.replace(Regex("[^0-9.-]"), "").trim()
-        val num = cleaned.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
-        return toPaise(num)
+        return parsePaiseOrNull(raw) ?: 0L
+    }
+
+    /** Parses a rupee amount exactly; malformed grouping, excess decimals, and overflow are rejected. */
+    fun parsePaiseOrNull(raw: String): Long? {
+        var input = raw.trim()
+        if (input.isEmpty()) return null
+        input = input
+            .replace(Regex("(?i)^(?:INR|USD|EUR|GBP|JPY|CAD|AUD|Rs\\.?)\\s*"), "")
+            .replace(Regex("^\\p{Sc}\\s*|\\s*\\p{Sc}$"), "")
+            .replace(Regex("\\s+"), "")
+
+        val integerPart = "(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3})"
+        if (!Regex("[+-]?$integerPart(?:\\.[0-9]{1,2})?").matches(input)) return null
+
+        return runCatching {
+            BigDecimal(input.replace(",", ""))
+                .multiply(BigDecimal(100))
+                .setScale(0, RoundingMode.HALF_UP)
+                .longValueExact()
+        }.getOrNull()
     }
 }

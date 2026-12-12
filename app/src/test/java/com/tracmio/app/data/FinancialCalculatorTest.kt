@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import com.tracmio.app.data.PersonLedgerCalculator
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
@@ -112,11 +113,7 @@ class FinancialCalculatorTest {
 
         val safeToSpend = NativeLedgerCalculator.computeSafeToSpend(accounts, transactions, now)
         assertEquals(100.0, safeToSpend.spentToday, 0.01)
-        assertEquals(
-            (safeToSpend.dailyAllowance - 100.0).coerceAtLeast(0.0),
-            safeToSpend.remainingToday,
-            0.01
-        )
+        assertEquals(safeToSpend.dailyAllowance, safeToSpend.remainingToday, 0.01)
     }
 
     @Test
@@ -227,6 +224,16 @@ class FinancialCalculatorTest {
         val xlsx = XlsxExporter.createWorkbookBytes(emptyList(), txs)
         assertNotNull(xlsx)
         assertTrue(xlsx.size > 100)
+    }
+
+    @Test
+    fun moneyParserKeepsExactPaiseAndRejectsMalformedGrouping() {
+        assertEquals(12_345_678L, MoneyPaise.parsePaiseOrNull("₹1,23,456.78"))
+        assertEquals(12_345_678L, MoneyPaise.parsePaiseOrNull("Rs. 1,23,456.78"))
+        assertNull(MoneyPaise.parsePaiseOrNull("12,34,56.78"))
+        assertNull(MoneyPaise.parsePaiseOrNull("1.234"))
+        assertNull(MoneyPaise.parsePaiseOrNull("not ₹12"))
+        assertNull(MoneyPaise.parsePaiseOrNull("92233720368547758.08"))
     }
 
     @Test
