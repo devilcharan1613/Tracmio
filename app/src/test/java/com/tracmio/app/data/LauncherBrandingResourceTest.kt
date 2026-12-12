@@ -2,6 +2,7 @@ package com.tracmio.app.data
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.test.core.app.ApplicationProvider
 import com.tracmio.app.R
