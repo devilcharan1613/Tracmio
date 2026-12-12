@@ -104,6 +104,17 @@ object TracmioSecurityEngine {
         return bytes.joinToString("") { "%02x".format(it) }
     }
 
+    private fun deriveBackupKey(password: CharArray, salt: ByteArray, iterations: Int): ByteArray {
+        val passwordCopy = password.copyOf()
+        val spec = PBEKeySpec(passwordCopy, salt, iterations, KEY_LENGTH_BITS)
+        return try {
+            SecretKeyFactory.getInstance(PBKDF2_ALGO).generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+            passwordCopy.fill('\u0000')
+        }
+    }
+
     fun encryptBackup(plainJson: String, password: CharArray): String {
         require(password.isNotEmpty()) { "Password must not be empty" }
         require(plainJson.length <= MAX_PLAIN_BACKUP_CHARS) { "Backup payload exceeds maximum size" }
@@ -111,12 +122,7 @@ object TracmioSecurityEngine {
         val salt = ByteArray(16).also { random.nextBytes(it) }
         val iv = ByteArray(12).also { random.nextBytes(it) }
 
-        val spec = PBEKeySpec(password.copyOf(), salt, BACKUP_ITERATIONS, KEY_LENGTH_BITS)
-        val secretKeyBytes = try {
-            SecretKeyFactory.getInstance(PBKDF2_ALGO).generateSecret(spec).encoded
-        } finally {
-            spec.clearPassword()
-        }
+        val secretKeyBytes = deriveBackupKey(password, salt, BACKUP_ITERATIONS)
 
         val cipherBytes = try {
             val keySpec = SecretKeySpec(secretKeyBytes, "AES")
@@ -155,12 +161,7 @@ object TracmioSecurityEngine {
         require(iv.size == 12) { "Invalid GCM IV length" }
         require(cipherBytes.size >= 16) { "Corrupted ciphertext payload" }
 
-        val spec = PBEKeySpec(password.copyOf(), salt, iterations, KEY_LENGTH_BITS)
-        val secretKeyBytes = try {
-            SecretKeyFactory.getInstance(PBKDF2_ALGO).generateSecret(spec).encoded
-        } finally {
-            spec.clearPassword()
-        }
+        val secretKeyBytes = deriveBackupKey(password, salt, iterations)
 
         val plainBytes = try {
             val keySpec = SecretKeySpec(secretKeyBytes, "AES")
