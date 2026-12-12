@@ -45,6 +45,12 @@ fun AccountEditDialog(
 
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
+    val balanceValue = balanceText.toDoubleOrNull()?.takeIf { it.isFinite() }
+    val creditLimitValue = creditLimitText.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+    val statementDayValue = statementDayText.toIntOrNull()?.takeIf { it in 1..28 }
+    val dueDayValue = dueDayText.toIntOrNull()?.takeIf { it in 1..28 }
+    val accountFormValid = balanceValue != null && (accountType != "Credit Card" || (creditLimitValue != null && statementDayValue != null && dueDayValue != null))
+
     BackHandler {
         if (showDeleteConfirm) showDeleteConfirm = false else onDismiss()
     }
@@ -164,7 +170,9 @@ fun AccountEditDialog(
                         onValueChange = { balanceText = it },
                         label = { Text(if (accountType == "Credit Card") "Current Used Balance (₹)" else "Opening Balance (₹)") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        isError = balanceValue == null,
+                        supportingText = if (balanceValue == null) ({ Text("Enter a valid finite amount") }) else null,
+                        modifier = Modifier.fillMaxWidth().testTag("account_balance_input")
                     )
                     if (accountType.equals("Credit Card", true)) {
                         OutlinedTextField(
@@ -211,12 +219,14 @@ fun AccountEditDialog(
                         Button(
                             onClick = {
                                 val cleanName = name.trim().ifBlank { "My $accountType" }
-                                val bal = balanceText.toDoubleOrNull() ?: 0.0
-                                val limit = creditLimitText.toDoubleOrNull() ?: 0.0
-                                val sDay = (statementDayText.toIntOrNull() ?: 5).coerceIn(1, 28)
-                                val dDay = (dueDayText.toIntOrNull() ?: 25).coerceIn(1, 28)
+                                val bal = balanceValue ?: return@Button
+                                val limit = if (accountType == "Credit Card") creditLimitValue ?: return@Button else 0.0
+                                val sDay = if (accountType == "Credit Card") statementDayValue ?: return@Button else 5
+                                val dDay = if (accountType == "Credit Card") dueDayValue ?: return@Button else 25
                                 onSave(cleanName, accountType, bal, limit, sDay, dDay)
                             },
+                            enabled = accountFormValid,
+                            modifier = Modifier.testTag("account_save_button"),
                             colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
                         ) {
                             Text("Save Account", color = palette.background, fontWeight = FontWeight.Bold)
