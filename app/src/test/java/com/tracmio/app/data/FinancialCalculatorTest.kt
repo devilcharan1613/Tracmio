@@ -237,6 +237,39 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun monthlyPaceUsesOnlyCurrentMonthBudgetsAndPaiseLimits() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.OCTOBER, 15, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val budgets = listOf(
+            com.tracmio.app.data.local.BudgetEntity(
+                category = "Food", monthlyLimit = 99999.0, limitPaise = 1_000_000L, month = "2026-10"
+            ),
+            com.tracmio.app.data.local.BudgetEntity(category = "Old", monthlyLimit = 50000.0, month = "2026-09"),
+            com.tracmio.app.data.local.BudgetEntity(category = "Future", monthlyLimit = 80000.0, month = "2026-11"),
+            com.tracmio.app.data.local.BudgetEntity(category = "Legacy", monthlyLimit = 70000.0, month = "")
+        )
+        val transactions = listOf(
+            TransactionEntity(
+                id = 1L, accountId = 1L, type = "EXPENSE", amount = 1000.0,
+                category = "Food", timestamp = now
+            )
+        )
+
+        val pace = NativeIntelligenceCalculators.computeMonthlyPace(
+            accounts = emptyList(),
+            transactions = transactions,
+            budgets = budgets,
+            nowMillis = now
+        )
+
+        assertEquals(10000.0, pace.totalBudget, 0.01)
+        assertEquals(1000.0, pace.spentSoFar, 0.01)
+        assertEquals(9000.0 / pace.remainingDays, pace.dailySafeLimit, 0.01)
+    }
+
+    @Test
     fun spendingDistributionWindowsAndCategoryMonthBoundsWork() {
         val cal = java.util.Calendar.getInstance().apply {
             set(2025, java.util.Calendar.MAY, 15, 14, 0, 0)
