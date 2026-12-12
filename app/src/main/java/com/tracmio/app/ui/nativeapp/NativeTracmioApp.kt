@@ -28,9 +28,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -61,6 +65,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tracmio.app.data.local.TransactionEntity
 import com.tracmio.app.data.security.TracmioSecurityEngine
 import java.util.Calendar
+
+internal val PLANNING_AND_PEOPLE_ROUTES = setOf(
+    "people", "khata", "planning", "budgets", "runway", "goals",
+    "wishlist", "cashback", "price_per_use", "round_up",
+    "loans", "debt_planner"
+)
 
 @Composable
 fun NativeTracmioApp(
@@ -272,11 +282,8 @@ fun NativeTracmioApp(
                                     if (!settings.stealthModeActive) "Stealth Mode Activated" else "Stealth Mode Off"
                                 )
                             },
-                            onQuickAdd = {
-                                editingTransaction = null
-                                addTxInitialType = "EXPENSE"
-                                showAddTxSheet = true
-                            }
+                            onNavigate = { route -> navigateTo(route) },
+                            hasPendingNotifications = state.reminders.any { !it.isCompleted }
                         )
                     },
                     bottomBar = {
@@ -323,7 +330,14 @@ fun NativeTracmioApp(
                                 viewModel = viewModel,
                                 onQuickAdd = {
                                     editingTransaction = null
+                                    addTxInitialAccountId = null
                                     addTxInitialType = "EXPENSE"
+                                    showAddTxSheet = true
+                                },
+                                onQuickTransfer = {
+                                    editingTransaction = null
+                                    addTxInitialAccountId = null
+                                    addTxInitialType = "TRANSFER"
                                     showAddTxSheet = true
                                 },
                                 onOpenTransactionReceipt = { receiptTransaction = it },
@@ -402,7 +416,7 @@ fun NativeTracmioApp(
                             "people", "khata",
                             "planning", "budgets", "runway",
                             "goals", "wishlist", "cashback", "price_per_use", "round_up",
-                            "loans", "debt_planner" -> PlanningAndPeopleScreens(
+                            in PLANNING_AND_PEOPLE_ROUTES -> PlanningAndPeopleScreens(
                                 subRoute = route,
                                 state = state,
                                 settings = settings,
@@ -639,7 +653,8 @@ fun TracmioTopBar(
     palette: ThemePalette,
     onSingleTapPrivacy: () -> Unit,
     onTripleTapStealth: () -> Unit,
-    onQuickAdd: () -> Unit,
+    onNavigate: (String) -> Unit = {},
+    hasPendingNotifications: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var tapCount by remember { mutableIntStateOf(0) }
@@ -654,125 +669,126 @@ fun TracmioTopBar(
     }
     val userName = settings.userName.ifBlank { "Charan" }
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
             .testTag("tracmio_topbar"),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 TracmioBrandBadge(sizeDp = 42.dp, accent = palette.primary)
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(
-                            SpanStyle(
-                                color = palette.textPrimary,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontStyle = FontStyle.Italic
-                            )
-                        ) {
-                            append("Trac")
-                        }
-                        withStyle(
-                            SpanStyle(
-                                color = if (palette.isLight) palette.primary else Color(0xFF10E89A),
-                                fontWeight = FontWeight.ExtraBold,
-                                fontStyle = FontStyle.Italic
-                            )
-                        ) {
-                            append("mio")
-                        }
-                    },
-                    fontFamily = SpaceGroteskFontFamily,
-                    fontSize = 24.sp,
-                    letterSpacing = (-0.5).sp
-                )
+                TracmioWordmark(fontSize = 24.sp)
             }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TopBarActionIcon(
+                    icon = Icons.Default.Search,
+                    contentDescription = "Search",
+                    testTag = "topbar_search_button",
+                    palette = palette,
+                    onClick = { onNavigate("global_search") }
+                )
+                TopBarActionIcon(
+                    icon = Icons.Default.Notifications,
+                    contentDescription = "Notifications and reminders",
+                    testTag = "topbar_notifications_button",
+                    palette = palette,
+                    showBadge = hasPendingNotifications,
+                    onClick = { onNavigate("reminders") }
+                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(if (palette.isLight) palette.surfaceElevated else Color(0xCC111D28))
+                        .border(1.2.dp, if (palette.isLight) palette.surfaceBorder else Color(0x4DFFFFFF), CircleShape)
+                        .clickable {
+                            val now = System.currentTimeMillis()
+                            tapCount = if (now - lastTapMs <= 750L) tapCount + 1 else 1
+                            lastTapMs = now
+                            if (tapCount >= 3) {
+                                tapCount = 0
+                                onTripleTapStealth()
+                            } else {
+                                onSingleTapPrivacy()
+                            }
+                        }
+                        .testTag("privacy_eye_button")
+                ) {
+                    Icon(
+                        imageVector = if (settings.privacyMaskActive || settings.stealthModeActive) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        contentDescription = "Toggle Amount Privacy",
+                        tint = palette.textPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = if (settings.stealthModeActive) "Stealth Mode Active 🕶️" else "$greeting, $userName 👋",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = palette.textPrimary.copy(alpha = 0.92f),
+                color = palette.textPrimary.copy(alpha = 0.96f),
+                maxLines = 1
+            )
+            Text(
+                text = "Track  •  Plan  •  Save  •  Grow",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.textSecondary,
                 maxLines = 1
             )
         }
+    }
+}
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+@Composable
+private fun TopBarActionIcon(
+    icon: ImageVector,
+    contentDescription: String,
+    testTag: String,
+    palette: ThemePalette,
+    showBadge: Boolean = false,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .clip(CircleShape)
+            .background(if (palette.isLight) palette.surfaceElevated else Color(0xCC111D28))
+            .border(1.2.dp, if (palette.isLight) palette.surfaceBorder else Color(0x4DFFFFFF), CircleShape)
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = palette.textPrimary,
+            modifier = Modifier.size(20.dp)
+        )
+        if (showBadge) {
             Box(
-                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(44.dp)
+                    .align(Alignment.TopEnd)
+                    .padding(top = 5.dp, end = 5.dp)
+                    .size(7.dp)
                     .clip(CircleShape)
-                    .background(if (palette.isLight) palette.surfaceElevated else Color(0xCC111D28))
-                    .border(1.2.dp, if (palette.isLight) palette.surfaceBorder else Color(0x4DFFFFFF), CircleShape)
-                    .clickable {
-                        val now = System.currentTimeMillis()
-                        if (now - lastTapMs <= 750L) {
-                            tapCount += 1
-                        } else {
-                            tapCount = 1
-                        }
-                        lastTapMs = now
-                        if (tapCount >= 3) {
-                            tapCount = 0
-                            onTripleTapStealth()
-                        } else {
-                            onSingleTapPrivacy()
-                        }
-                    }
-                    .testTag("privacy_eye_button")
-            ) {
-                Icon(
-                    imageVector = if (settings.privacyMaskActive || settings.stealthModeActive) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                    contentDescription = "Toggle Amount Privacy",
-                    tint = palette.textPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .shadow(
-                        elevation = 10.dp,
-                        shape = RoundedCornerShape(999.dp),
-                        ambientColor = palette.primary.copy(alpha = 0.55f),
-                        spotColor = palette.primary.copy(alpha = 0.65f)
-                    )
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            if (palette.isLight) {
-                                listOf(palette.primary.copy(alpha = 0.22f), palette.secondary.copy(alpha = 0.14f))
-                            } else {
-                                listOf(Color(0xE0092A2D), Color(0xE00C3C3D))
-                            }
-                        )
-                    )
-                    .border(1.6.dp, palette.primary, RoundedCornerShape(999.dp))
-                    .clickable(onClick = onQuickAdd)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .testTag("topbar_quick_add_button")
-            ) {
-                Text(
-                    text = "+ Add",
-                    color = if (palette.isLight) palette.primary else Color.White,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 14.sp
-                )
-            }
+                    .background(Color(0xFFFB7185))
+            )
         }
     }
 }
@@ -786,11 +802,11 @@ private fun FloatingGlassBottomNav(
 ) {
     val leftTabs = listOf(
         Triple("dashboard", "Home", Icons.Default.Home),
-        Triple("accounts", "Accounts", Icons.Default.CreditCard)
+        Triple("accounts", "Accounts", Icons.Default.AccountBalance)
     )
     val rightTabs = listOf(
         Triple("transactions", "Transactions", Icons.AutoMirrored.Filled.ReceiptLong),
-        Triple("more", "More", Icons.Default.Menu)
+        Triple("more", "More", Icons.Default.GridView)
     )
     val coreTabRoutes = remember { setOf("dashboard", "accounts", "transactions") }
 
@@ -952,11 +968,11 @@ private fun BottomNavTabItem(
             .padding(horizontal = 2.dp, vertical = 4.dp)
             .testTag("bottom_nav_$route")
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (selected) palette.primary else palette.textSecondary,
-            modifier = Modifier.size(21.dp)
+        NeonNavigationGlyph(
+            icon = icon,
+            selected = selected,
+            accent = palette.primary,
+            contentDescription = label
         )
         Spacer(Modifier.height(2.dp))
         Text(

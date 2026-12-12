@@ -183,31 +183,7 @@ fun OnboardingDialog(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = buildAnnotatedString {
-                            withStyle(
-                                SpanStyle(
-                                    color = palette.textPrimary,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontStyle = FontStyle.Italic
-                                )
-                            ) {
-                                append("Trac")
-                            }
-                            withStyle(
-                                SpanStyle(
-                                    color = if (palette.isLight) palette.primary else Color(0xFF10E89A),
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontStyle = FontStyle.Italic
-                                )
-                            ) {
-                                append("mio")
-                            }
-                        },
-                        fontFamily = SpaceGroteskFontFamily,
-                        fontSize = 34.sp,
-                        letterSpacing = (-0.6).sp
-                    )
+                    TracmioWordmark(fontSize = 34.sp)
                     Text(
                         text = "Track smart. Spend wise.",
                         style = MaterialTheme.typography.titleMedium,

@@ -62,7 +62,12 @@ enum class DashboardCardId(val defaultTitle: String, val description: String) {
     ACCOUNTS_STRIP("Accounts & Wallets Strip", "Horizontal wallet quick overview"),
     QUICK_SPEND_CHIPS("1-Tap Quick Spend", "Instant one-tap expense chips"),
     QUICK_INTELLIGENCE("Quick Intelligence", "Financial X-Ray, Story, Spending DNA & Calendar"),
-    SMS_QUICK_LOG("UPI / SMS Quick-Log", "Offline UPI & bank alert parser")
+    SMS_QUICK_LOG("UPI / SMS Quick-Log", "Offline UPI & bank alert parser"),
+    MONTHLY_SPENDING("Monthly Spending", "Current-month expense total and category view"),
+    QUICK_ACTIONS("Quick Actions", "Shortcuts for common finance tasks"),
+    SAVINGS_GOALS("Savings Goals", "Progress on active savings targets"),
+    UPCOMING_BILLS("Upcoming Bills", "Active subscriptions and scheduled reminders"),
+    CASH_FLOW("Cash Flow", "Current-month income versus expense")
 }
 
 data class DashboardCardConfig(
@@ -72,11 +77,16 @@ data class DashboardCardConfig(
 
 val DEFAULT_DASHBOARD_CARDS: List<DashboardCardConfig> = listOf(
     DashboardCardConfig(DashboardCardId.TOTAL_BALANCE, true),
-    DashboardCardConfig(DashboardCardId.SAFE_TO_SPEND, true),
+    DashboardCardConfig(DashboardCardId.MONTHLY_SPENDING, true),
+    DashboardCardConfig(DashboardCardId.CASH_FLOW, true),
     DashboardCardConfig(DashboardCardId.MONTHLY_PACE, true),
-    DashboardCardConfig(DashboardCardId.QUICK_STATS, true),
+    DashboardCardConfig(DashboardCardId.SAFE_TO_SPEND, true),
+    DashboardCardConfig(DashboardCardId.QUICK_ACTIONS, true),
     DashboardCardConfig(DashboardCardId.RECENT_TRANSACTIONS, true),
-    DashboardCardConfig(DashboardCardId.ACCOUNTS_STRIP, true),
+    DashboardCardConfig(DashboardCardId.QUICK_STATS, false),
+    DashboardCardConfig(DashboardCardId.SAVINGS_GOALS, true),
+    DashboardCardConfig(DashboardCardId.UPCOMING_BILLS, true),
+    DashboardCardConfig(DashboardCardId.ACCOUNTS_STRIP, false),
     DashboardCardConfig(DashboardCardId.QUICK_SPEND_CHIPS, false),
     DashboardCardConfig(DashboardCardId.QUICK_INTELLIGENCE, false),
     DashboardCardConfig(DashboardCardId.SMS_QUICK_LOG, false)

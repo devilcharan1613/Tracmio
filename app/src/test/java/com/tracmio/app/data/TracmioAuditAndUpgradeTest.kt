@@ -225,19 +225,22 @@ class TracmioAuditAndUpgradeTest {
 
         val initial = store.getDashboardCards()
         assertEquals(
-            listOf(
-                DashboardCardId.TOTAL_BALANCE,
-                DashboardCardId.SAFE_TO_SPEND,
-                DashboardCardId.MONTHLY_PACE,
-                DashboardCardId.QUICK_STATS,
-                DashboardCardId.RECENT_TRANSACTIONS,
-                DashboardCardId.ACCOUNTS_STRIP
-            ),
+            DEFAULT_DASHBOARD_CARDS.filter { it.visible }.map { it.id },
             initial.filter { it.visible }.map { it.id }
         )
+        assertFalse(initial.first { it.id == DashboardCardId.QUICK_STATS }.visible)
+        assertTrue(initial.first { it.id == DashboardCardId.SAVINGS_GOALS }.visible)
+        assertTrue(initial.first { it.id == DashboardCardId.UPCOMING_BILLS }.visible)
+        assertFalse(initial.first { it.id == DashboardCardId.ACCOUNTS_STRIP }.visible)
         assertFalse(initial.first { it.id == DashboardCardId.QUICK_SPEND_CHIPS }.visible)
         assertFalse(initial.first { it.id == DashboardCardId.QUICK_INTELLIGENCE }.visible)
         assertFalse(initial.first { it.id == DashboardCardId.SMS_QUICK_LOG }.visible)
+
+        store.updateSettings { it.copy(themePreset = "dark", dashboardDensity = "expanded") }
+        val customizedSettings = store.getInitialSettings()
+        assertEquals("dark", customizedSettings.themePreset)
+        assertEquals("expanded", customizedSettings.dashboardDensity)
+        store.updateSettings { it.copy(themePreset = "emerald", dashboardDensity = "compact") }
 
         val toggled = initial.map {
             when (it.id) {

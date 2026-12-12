@@ -542,7 +542,9 @@ fun ToolsHubFolderScreen(
             cards = state.dashboardCards.ifEmpty { com.tracmio.app.data.DEFAULT_DASHBOARD_CARDS },
             palette = palette,
             onSave = { updated -> viewModel.commitDashboardCustomization(updated) },
-            onDismiss = { showCustomizeDashboardDialog = false }
+            onDismiss = { showCustomizeDashboardDialog = false },
+            dashboardDensity = settings.dashboardDensity,
+            onDensitySave = { density -> viewModel.updateSettings { it.copy(dashboardDensity = density) } }
         )
     }
 }

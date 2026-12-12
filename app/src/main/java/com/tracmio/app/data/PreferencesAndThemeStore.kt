@@ -22,7 +22,7 @@ class PreferencesAndThemeStore(context: Context) {
 
     fun getInitialSettings(): LiquidGlassSettings {
         return LiquidGlassSettings(
-            themePreset = prefs.getString("theme", "dark") ?: "dark",
+            themePreset = prefs.getString("theme", "emerald") ?: "emerald",
             glassUiStyle = prefs.getString("ui_style", "ui1") ?: "ui1",
             wallpaperPreset = prefs.getString("wallpaper", "wp1") ?: "wp1",
             backgroundVisibility = prefs.getFloat("bg_visibility", 0.45f),
@@ -40,7 +40,8 @@ class PreferencesAndThemeStore(context: Context) {
             userName = prefs.getString("user_name", "Charan") ?: "Charan",
             currencySymbol = prefs.getString("currency", "₹") ?: "₹",
             hasCompletedOnboarding = prefs.getBoolean("onboarding", false),
-            roundUpEnabled = prefs.getBoolean("round_up", false)
+            roundUpEnabled = prefs.getBoolean("round_up", false),
+            dashboardDensity = prefs.getString("dashboard_density", "compact") ?: "compact"
         )
     }
 
@@ -65,6 +66,7 @@ class PreferencesAndThemeStore(context: Context) {
             .putString("currency", next.currencySymbol)
             .putBoolean("onboarding", next.hasCompletedOnboarding)
             .putBoolean("round_up", next.roundUpEnabled)
+            .putString("dashboard_density", next.dashboardDensity)
             .apply()
         _settingsFlow.value = next
     }

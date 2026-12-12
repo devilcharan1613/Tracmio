@@ -38,6 +38,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,6 +75,42 @@ fun LiquidGlassComponents(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             content = content
         )
+    }
+}
+
+@Composable
+fun TracmioWordmark(fontSize: androidx.compose.ui.unit.TextUnit = 24.sp) {
+    val leafColor = Color(0xFF4ADE80)
+    Row(
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Tracmio" },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Trac", color = Color.White, fontSize = fontSize, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, letterSpacing = (-0.8).sp)
+        Text("m", color = leafColor, fontSize = fontSize, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, letterSpacing = (-0.8).sp)
+        Box {
+            Text("ı", color = leafColor, fontSize = fontSize, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, letterSpacing = (-0.8).sp)
+            Canvas(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(x = 1.dp, y = (-2).dp)
+                    .size(width = 10.dp, height = 7.dp)
+            ) {
+                val leaf = Path().apply {
+                    moveTo(size.width * 0.08f, size.height * 0.88f)
+                    cubicTo(size.width * 0.12f, size.height * 0.30f, size.width * 0.52f, size.height * 0.02f, size.width * 0.96f, size.height * 0.08f)
+                    cubicTo(size.width * 0.90f, size.height * 0.62f, size.width * 0.52f, size.height * 0.98f, size.width * 0.08f, size.height * 0.88f)
+                    close()
+                }
+                drawPath(path = leaf, color = leafColor)
+                drawLine(
+                    color = Color(0xFFBBF7D0),
+                    start = Offset(size.width * 0.18f, size.height * 0.82f),
+                    end = Offset(size.width * 0.78f, size.height * 0.24f),
+                    strokeWidth = 0.8.dp.toPx()
+                )
+            }
+        }
+        Text("o", color = leafColor, fontSize = fontSize, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, letterSpacing = (-0.8).sp)
     }
 }
 

@@ -61,38 +61,51 @@ class TracmioRestoredUiRobolectricTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun topBarHasLogoGreetingPrivacyAddAndNoSearchButton() {
+    fun topBarShowsBrandSearchNotificationsAndPrivacyWithoutProfileOrAdd() {
         val settings = LiquidGlassSettings(userName = "Charan")
         val palette = ThemePresets.getPalette(settings.themePreset)
+        val navigatedRoutes = mutableListOf<String>()
+        var privacyToggleCount = 0
+        var stealthToggleCount = 0
 
         composeRule.setContent {
             TracmioNativeTheme(settings = settings) {
                 TracmioTopBar(
                     settings = settings,
                     palette = palette,
-                    onSingleTapPrivacy = {},
-                    onTripleTapStealth = {},
-                    onQuickAdd = {}
+                    onSingleTapPrivacy = { privacyToggleCount++ },
+                    onTripleTapStealth = { stealthToggleCount++ },
+                    onNavigate = { navigatedRoutes += it }
                 )
             }
         }
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("tracmio_topbar").assertIsDisplayed()
-        composeRule.onNodeWithText("Tracmio").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Tracmio").assertIsDisplayed()
         composeRule.onNodeWithText("Charan", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("topbar_search_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("topbar_notifications_button").assertIsDisplayed()
         composeRule.onNodeWithTag("privacy_eye_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("topbar_quick_add_button").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Search").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("Global Search").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Toggle Amount Privacy").assertExists()
+        composeRule.onNodeWithTag("topbar_quick_add_button").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Profile").assertDoesNotExist()
+        composeRule.onNodeWithTag("privacy_eye_button").performClick()
+        assertEquals("A single eye tap must invoke balance privacy masking", 1, privacyToggleCount)
+        assertEquals("A single eye tap must not activate stealth mode", 0, stealthToggleCount)
+        composeRule.onNodeWithTag("topbar_search_button").performClick()
+        composeRule.onNodeWithTag("topbar_notifications_button").performClick()
+        assertEquals(listOf("global_search", "reminders"), navigatedRoutes)
     }
 
     @Test
-    fun dashboardRendersRestoredHeroPaceQuickStatsAndV1613Widgets() {
+    fun dashboardCombinesNetWorthIncomeExpensesSavingsAndKeepsCoreCardsClean() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val viewModel = NativeTracmioViewModel(app)
         val settings = LiquidGlassSettings(userName = "Charan", hasCompletedOnboarding = true)
         val palette = ThemePresets.getPalette(settings.themePreset)
+        var quickTransferCount = 0
+        val navigatedRoutes = mutableListOf<String>()
         val now = System.currentTimeMillis()
         val state = NativeTracmioUiState(
             accounts = listOf(AccountEntity(id = 1L, name = "Main Bank", accountType = "Bank", balance = 10000.0)),
@@ -116,6 +129,24 @@ class TracmioRestoredUiRobolectricTest {
                     category = "Other",
                     note = "Friend lend",
                     timestamp = now
+                ),
+                TransactionEntity(
+                    id = 3L,
+                    accountId = 1L,
+                    type = "INCOME",
+                    amount = 15000.0,
+                    amountPaise = 1_500_000L,
+                    category = "Salary",
+                    timestamp = now
+                ),
+                TransactionEntity(
+                    id = 4L,
+                    accountId = 1L,
+                    type = "EXPENSE",
+                    amount = 5000.0,
+                    amountPaise = 500_000L,
+                    category = "Bills",
+                    timestamp = now
                 )
             ),
             totalBalance = 10000.0,
@@ -132,41 +163,63 @@ class TracmioRestoredUiRobolectricTest {
                     viewModel = viewModel,
                     onQuickAdd = {},
                     onOpenTransactionReceipt = {},
-                    onNavigate = {}
+                    onNavigate = { navigatedRoutes += it },
+                    onQuickTransfer = { quickTransferCount++ }
                 )
             }
         }
         composeRule.waitForIdle()
 
-        // Restored v2.5 Top Section
+        // One hero card combines net worth with income, expenses and monthly savings.
         composeRule.onNodeWithTag("dashboard_hero_balance_card").assertIsDisplayed()
-        composeRule.onNodeWithText("TOTAL BALANCE").assertIsDisplayed()
-        composeRule.onNodeWithText("₹10,000").assertIsDisplayed()
-        composeRule.onNodeWithText("Income").assertIsDisplayed()
-        composeRule.onNodeWithText("₹15,000").assertIsDisplayed()
-        composeRule.onNodeWithText("Expense").assertIsDisplayed()
-        composeRule.onNodeWithText("₹5,000").assertIsDisplayed()
+        composeRule.onNodeWithText("NET WORTH").assertIsDisplayed()
+        composeRule.onNodeWithText("₹10,700").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_hero_income_label").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_hero_expenses_label").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_hero_savings_label").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_hero_income_value").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_hero_expense_value").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_hero_savings_value").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Income").assertExists()
+        composeRule.onNodeWithContentDescription("Expenses").assertExists()
+        composeRule.onNodeWithContentDescription("Savings").assertExists()
 
         composeRule.onNodeWithTag("dashboard_monthly_pace_card").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Monthly Pace").assertExists()
         composeRule.onNodeWithText("MONTHLY PACE").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasText("Transactions"))
-        composeRule.onNodeWithTag("dashboard_quick_stats_section").assertIsDisplayed()
-        composeRule.onNodeWithText("QUICK STATS").assertIsDisplayed()
-        composeRule.onNodeWithText("Borrowed").assertIsDisplayed()
-        composeRule.onNodeWithText("₹500").assertIsDisplayed()
-        composeRule.onNodeWithText("Lent").assertIsDisplayed()
-        composeRule.onNodeWithText("₹1,200").assertIsDisplayed()
-        composeRule.onNodeWithText("Net Worth").assertIsDisplayed()
-        composeRule.onNodeWithText("₹10,700").assertIsDisplayed()
-        composeRule.onNodeWithText("Transactions").assertIsDisplayed()
-        composeRule.onNodeWithText("2").assertIsDisplayed()
+        // Net Worth now lives in the single hero card, not a duplicate Quick Stats tile.
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_monthly_spending"))
+        composeRule.onNodeWithTag("dashboard_quick_stats_section").assertDoesNotExist()
+        composeRule.onNodeWithTag("quick_stat_net_worth").assertDoesNotExist()
 
-        // Core 6 cards are ON by default; optional 3 widgets are OFF by default
-        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasText("SAFE-TO-SPEND TODAY"))
-        composeRule.onNodeWithText("SAFE-TO-SPEND TODAY").assertIsDisplayed()
+        // All nine requested compact Home cards are ON by default; unrelated optional cards remain OFF
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_safe_to_spend_card"))
+        composeRule.onNodeWithTag("dashboard_safe_to_spend_card").assertIsDisplayed()
+        composeRule.onNodeWithText("SAFE TO SPEND").assertIsDisplayed()
         composeRule.onNodeWithText("1-TAP QUICK SPEND").assertDoesNotExist()
         composeRule.onNodeWithText("PASTE UPI / BANK ALERT QUICK-LOG").assertDoesNotExist()
+
+        // Requested Home modules, including Savings Goals and Upcoming Bills, stay visible.
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_monthly_spending"))
+        composeRule.onNodeWithTag("dashboard_monthly_spending").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_monthly_spending_chart").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_cash_flow"))
+        composeRule.onNodeWithTag("dashboard_cash_flow").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_quick_actions"))
+        composeRule.onNodeWithTag("dashboard_quick_actions").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_action_add").assertIsDisplayed()
+        listOf("Add", "Transfer", "Accounts", "Budgets", "Goals", "Reports").forEach { label ->
+            composeRule.onNodeWithContentDescription(label).assertExists()
+        }
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_savings_goals"))
+        composeRule.onNodeWithTag("dashboard_savings_goals").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("dashboard_upcoming_bills"))
+        composeRule.onNodeWithTag("dashboard_upcoming_bills").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_action_transfer_button").performClick()
+        assertEquals("Transfer quick action must open the transfer form callback", 1, quickTransferCount)
+        assertFalse("Transfer must not navigate to a missing route", navigatedRoutes.contains("transfer"))
+
     }
 
     @Test
@@ -501,6 +554,7 @@ class TracmioRestoredUiRobolectricTest {
         // 1. Open Customize Dialog, toggle QUICK_SPEND_CHIPS, then Cancel -> draft discarded
         composeRule.onNodeWithTag("dashboard_customize_button").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("customize_dashboard_fullscreen").assertIsDisplayed()
         composeRule.onNodeWithTag("customize_dashboard_dialog_list").assertIsDisplayed()
         composeRule.onNodeWithTag("customize_toggle_quick_spend_chips").performScrollTo().performClick()
         composeRule.onNodeWithTag("customize_cancel_button").performClick()
@@ -658,6 +712,7 @@ class TracmioRestoredUiRobolectricTest {
         // Tools Hub has Customize Dashboard card that opens CustomizeDashboardDialog
         composeRule.onNodeWithTag("tools_hub_customize_dashboard_button").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("customize_dashboard_fullscreen").assertIsDisplayed()
         composeRule.onNodeWithTag("customize_dashboard_dialog_list").assertIsDisplayed()
         composeRule.onNodeWithTag("customize_cancel_button").performClick()
         composeRule.waitForIdle()
