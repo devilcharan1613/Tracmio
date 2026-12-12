@@ -62,7 +62,9 @@ object NativeLedgerCalculator {
 
         val todaySummary = computeTodayExpenseSummary(accounts, transactions, nowMillis)
         val dailyAllowance = MoneyPaise.roundRupees(unallocatedTotal / remainingDays.toDouble())
-        val remainingToday = MoneyPaise.roundRupees((dailyAllowance - todaySummary.todayExpense).coerceAtLeast(0.0))
+        // The live account balance already includes today's posted expenses. Subtracting
+        // todaySummary.todayExpense here would count those transactions twice.
+        val remainingToday = dailyAllowance
 
         return SafeToSpendResult(
             remainingToday = remainingToday,
