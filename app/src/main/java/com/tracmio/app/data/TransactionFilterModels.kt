@@ -4,6 +4,7 @@ import com.tracmio.app.data.local.TransactionEntity
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.text.ParsePosition
 
 enum class TransactionSortOrder(val label: String) {
     NEWEST("Newest first"),
@@ -249,12 +250,21 @@ object TransactionFilterEngine {
         if (clean.length != 10) return null
         return runCatching {
             val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
-            sdf.parse(clean)?.time
+            val position = ParsePosition(0)
+            val parsed = sdf.parse(clean, position) ?: return@runCatching null
+            if (position.index != clean.length || sdf.format(parsed) != clean) {
+                return@runCatching null
+            }
+            parsed.time
         }.getOrNull()
     }
 
     fun parseDateEndMillis(dateStr: String): Long? {
         val start = parseDateStartMillis(dateStr) ?: return null
-        return start + 86_399_999L
+        return Calendar.getInstance().run {
+            timeInMillis = start
+            add(Calendar.DAY_OF_MONTH, 1)
+            timeInMillis - 1L
+        }
     }
 }
