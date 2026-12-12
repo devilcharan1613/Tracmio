@@ -46,9 +46,33 @@ object MoneyPaise {
         }
     }
 
-    fun parsePaise(raw: String): Long {
-        val cleaned = raw.replace(Regex("[^0-9.-]"), "").trim()
-        val num = cleaned.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
-        return toPaise(num)
+    /**
+     * Parses user-entered rupees without silently converting malformed input to zero.
+     * Accepts an optional ₹/Rs prefix and correctly grouped thousands separators.
+     * Returns null for empty, malformed, over-precision, or out-of-range values.
+     */
+    fun parsePaiseOrNull(raw: String): Long? {
+        val normalized = raw.trim()
+            .replace(Regex("(?i)^rs\\.?\\s*"), "")
+            .removePrefix("₹")
+            .replace(Regex("\\s+"), "")
+        if (normalized.isEmpty()) return null
+
+        val validAmount = Regex("[+-]?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3})(?:\\.[0-9]{1,2})?")
+        if (!validAmount.matches(normalized)) return null
+
+        return runCatching {
+            val paise = BigDecimal(normalized.replace(",", ""))
+                .movePointRight(2)
+                .setScale(0, RoundingMode.UNNECESSARY)
+                .longValueExact()
+            paise
+        }.getOrNull()
     }
+
+    /**
+     * Legacy fallback retained for existing callers. New form validation should use
+     * [parsePaiseOrNull] so invalid input cannot be mistaken for a legitimate zero.
+     */
+    fun parsePaise(raw: String): Long = parsePaiseOrNull(raw) ?: 0L
 }
