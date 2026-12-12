@@ -35,6 +35,7 @@ class LauncherBrandingResourceTest {
         val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.tracmio_brand_lockup)
         assertNotNull("The onboarding logo must be bundled with the app", bitmap)
         assertTrue("The onboarding logo must have a positive width", bitmap.width > 0)
+        assertEquals("The lockup drawable should keep its source pixel density", Bitmap.DENSITY_NONE, bitmap.density)
         assertEquals("The onboarding lockup should retain its square artwork", bitmap.width, bitmap.height)
     }
 }
