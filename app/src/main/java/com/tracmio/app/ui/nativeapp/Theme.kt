@@ -732,23 +732,27 @@ fun GlassBadge3D(
     accent: Color,
     sizeDp: Dp
 ) {
-    val shape = RoundedCornerShape(13.dp)
+    val shape = RoundedCornerShape(14.dp)
     Box(
         modifier = Modifier
             .size(sizeDp)
+            .shadow(9.dp, shape, ambientColor = accent.copy(alpha = 0.48f), spotColor = accent.copy(alpha = 0.58f))
             .clip(shape)
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        accent.copy(alpha = 0.42f),
-                        accent.copy(alpha = 0.16f),
-                        accent.copy(alpha = 0.28f)
+                        Color.White.copy(alpha = 0.20f),
+                        accent.copy(alpha = 0.38f),
+                        accent.copy(alpha = 0.12f),
+                        Color(0xFF031923).copy(alpha = 0.78f)
                     )
                 )
             )
             .border(
-                1.2.dp,
-                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), accent.copy(alpha = 0.65f))),
+                1.35.dp,
+                Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = 0.82f), accent.copy(alpha = 0.92f), accent.copy(alpha = 0.48f))
+                ),
                 shape
             ),
         contentAlignment = Alignment.Center
@@ -756,15 +760,20 @@ fun GlassBadge3D(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(sizeDp * 0.42f)
+                .height(sizeDp * 0.46f)
                 .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.26f), Color.Transparent)
-                    )
-                )
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.Transparent)))
         )
-        androidx.compose.material3.Text(text = emoji)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(3.dp)
+                .border(0.7.dp, accent.copy(alpha = 0.52f), RoundedCornerShape(11.dp))
+        )
+        androidx.compose.material3.Text(
+            text = emoji,
+            fontSize = (sizeDp.value * 0.46f).sp
+        )
     }
 }
 

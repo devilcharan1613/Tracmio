@@ -9,6 +9,14 @@ import org.json.JSONObject
 import java.util.Calendar
 
 object NativeLedgerCalculator {
+    // Financial totals must never wrap negative when importing extreme legacy values.
+    private fun addPaiseSaturated(total: Long, amount: Long): Long {
+        if (amount <= 0L) return total
+        return if (total > Long.MAX_VALUE - amount) Long.MAX_VALUE else total + amount
+    }
+
+    private fun sumPaiseSaturated(values: Iterable<Long>): Long =
+        values.fold(0L, ::addPaiseSaturated)
     data class SafeToSpendResult(
         val remainingToday: Double,
         val dailyAllowance: Double,
@@ -51,18 +59,22 @@ object NativeLedgerCalculator {
         val currentDay = cal.get(Calendar.DAY_OF_MONTH)
         val remainingDays = (daysInMonth - currentDay + 1).coerceAtLeast(1)
 
-        var unallocatedTotalPaise = 0L
-        for (acc in accounts) {
-            if (acc.isArchived || acc.accountType.equals("Credit Card", true)) continue
-            val balPaise = MoneyPaise.toPaise(FinancialCalculator.balance(acc, transactions).coerceAtLeast(0.0))
-            val allocatedPaise = parseAllocations(acc.allocationsJson).sumOf { MoneyPaise.toPaise(it.allocatedAmount) }
-            unallocatedTotalPaise += (balPaise - allocatedPaise).coerceAtLeast(0L)
-        }
+        val unallocatedTotalPaise = sumPaiseSaturated(accounts.asSequence().filter { acc ->
+            !acc.isArchived && !acc.accountType.equals("Credit Card", true)
+        }.map { acc ->
+            val balancePaise = MoneyPaise.toPaise(FinancialCalculator.balance(acc, transactions).coerceAtLeast(0.0))
+            val allocatedPaise = sumPaiseSaturated(parseAllocations(acc.allocationsJson).map {
+                MoneyPaise.toPaise(it.allocatedAmount)
+            })
+            (balancePaise - allocatedPaise).coerceAtLeast(0L)
+        }.asIterable())
         val unallocatedTotal = MoneyPaise.toRupees(unallocatedTotalPaise)
 
         val todaySummary = computeTodayExpenseSummary(accounts, transactions, nowMillis)
         val dailyAllowance = MoneyPaise.roundRupees(unallocatedTotal / remainingDays.toDouble())
-        val remainingToday = MoneyPaise.roundRupees((dailyAllowance - todaySummary.todayExpense).coerceAtLeast(0.0))
+        // The live account balance already includes today's posted expenses. Subtracting
+        // todaySummary.todayExpense here would count those transactions twice.
+        val remainingToday = dailyAllowance
 
         return SafeToSpendResult(
             remainingToday = remainingToday,
@@ -79,10 +91,22 @@ object NativeLedgerCalculator {
         nowMillis: Long = System.currentTimeMillis()
     ): TodaySummary {
         val todayKey = dayKey(nowMillis)
+        // Safe-to-Spend represents liquid cash, so card purchases and archived
+        // account activity must not reduce the cash allowance.
+        val eligibleAccountIds = accounts.asSequence()
+            .filter { !it.isArchived && !it.accountType.equals("Credit Card", ignoreCase = true) }
+            .map { it.id }
+            .toSet()
         val todayExpenses = transactions.filter {
-            it.type.equals("EXPENSE", true) && dayKey(it.timestamp) == todayKey && it.amount.isFinite() && it.amount > 0.0
+            it.accountId in eligibleAccountIds &&
+                it.type.equals("EXPENSE", true) &&
+                dayKey(it.timestamp) == todayKey &&
+                it.amount.isFinite() &&
+                it.amount > 0.0
         }
-        val sumPaise = todayExpenses.sumOf { if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount) }
+        val sumPaise = sumPaiseSaturated(todayExpenses.map {
+            if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount)
+        })
         return TodaySummary(
             todayTxCount = todayExpenses.size,
             todayExpense = MoneyPaise.toRupees(sumPaise)
@@ -96,9 +120,9 @@ object NativeLedgerCalculator {
         nowMillis: Long = System.currentTimeMillis()
     ): EmergencyRunwayResult {
         val safeLookback = lookbackMonths.coerceIn(1, 12)
-        val liquidSavingsPaise = accounts.filter {
+        val liquidSavingsPaise = sumPaiseSaturated(accounts.asSequence().filter {
             !it.isArchived && !it.accountType.equals("Credit Card", true)
-        }.sumOf { MoneyPaise.toPaise(FinancialCalculator.balance(it, transactions).coerceAtLeast(0.0)) }
+        }.map { MoneyPaise.toPaise(FinancialCalculator.balance(it, transactions).coerceAtLeast(0.0)) }.asIterable())
         val liquidSavings = MoneyPaise.toRupees(liquidSavingsPaise)
 
         val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
@@ -144,7 +168,10 @@ object NativeLedgerCalculator {
             val monthIndex = txCal.get(Calendar.YEAR) * 12 + txCal.get(Calendar.MONTH)
             if (monthIndex < earliestMonthIndex) earliestMonthIndex = monthIndex
             distinctMonthKeys.add(monthIndex)
-            totalWindowExpensePaise += if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+            totalWindowExpensePaise = addPaiseSaturated(
+                totalWindowExpensePaise,
+                if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
+            )
         }
 
         val currentMonthIndex = nowYear * 12 + nowMonth
@@ -176,9 +203,9 @@ object NativeLedgerCalculator {
 
     fun loanRemainingPaise(loan: LoanEntity, payments: List<LoanPaymentEntity>): Long {
         val principalPaise = if (loan.principalPaise > 0L) loan.principalPaise else MoneyPaise.toPaise(loan.principal)
-        val paid = payments.filter { it.loanId == loan.id }.sumOf {
+        val paid = sumPaiseSaturated(payments.asSequence().filter { it.loanId == loan.id }.map {
             if (it.amountPaise > 0L) it.amountPaise else MoneyPaise.toPaise(it.amount)
-        }
+        }.asIterable())
         return (principalPaise - paid).coerceAtLeast(0L)
     }
 
@@ -220,7 +247,7 @@ object NativeLedgerCalculator {
             }
         }.forEach { tx ->
             val txPaise = if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
-            paiseMap[tx.category] = (paiseMap[tx.category] ?: 0L) + txPaise
+            paiseMap[tx.category] = addPaiseSaturated(paiseMap[tx.category] ?: 0L, txPaise)
         }
         return paiseMap.mapValues { (_, p) -> MoneyPaise.toRupees(p) }
     }
@@ -238,8 +265,8 @@ object NativeLedgerCalculator {
             val amtPaise = if (tx.amountPaise > 0L) tx.amountPaise else MoneyPaise.toPaise(tx.amount)
             for (tag in tags) {
                 val cur = map[tag] ?: Triple(0L, 0L, 0)
-                val exp = if (tx.type.equals("EXPENSE", true)) cur.first + amtPaise else cur.first
-                val inc = if (tx.type.equals("INCOME", true)) cur.second + amtPaise else cur.second
+                val exp = if (tx.type.equals("EXPENSE", true)) addPaiseSaturated(cur.first, amtPaise) else cur.first
+                val inc = if (tx.type.equals("INCOME", true)) addPaiseSaturated(cur.second, amtPaise) else cur.second
                 map[tag] = Triple(exp, inc, cur.third + 1)
             }
         }
@@ -369,7 +396,10 @@ object NativeLedgerCalculator {
 
         val extraPaise = if (extraMonthlyPayment.isFinite() && extraMonthlyPayment > 0.0) MoneyPaise.toPaise(extraMonthlyPayment) else 0L
         // Total monthly debt budget remains constant as smaller/higher-APR debts are paid off (minimum payment rollover).
-        val totalMonthlyBudgetPaise = active.sumOf { it.minPaymentPaise } + extraPaise
+        val totalMonthlyBudgetPaise = addPaiseSaturated(
+            sumPaiseSaturated(active.map { it.minPaymentPaise }),
+            extraPaise
+        )
 
         var months = 0
         var totalInterestPaise = 0L
@@ -377,7 +407,7 @@ object NativeLedgerCalculator {
         var nonAmortizing = false
 
         while (active.any { it.balancePaise > 0L } && months < 600) {
-            val prevTotalPaise = active.sumOf { it.balancePaise }
+            val prevTotalPaise = sumPaiseSaturated(active.map { it.balancePaise })
             months++
 
             // 1. Accrue monthly interest on remaining active balances
@@ -385,8 +415,8 @@ object NativeLedgerCalculator {
                 if (l.balancePaise <= 0L) continue
                 val interestPaise = Math.round(l.balancePaise * l.monthlyRate)
                 if (interestPaise > 0L) {
-                    totalInterestPaise += interestPaise
-                    l.balancePaise += interestPaise
+                    totalInterestPaise = addPaiseSaturated(totalInterestPaise, interestPaise)
+                    l.balancePaise = addPaiseSaturated(l.balancePaise, interestPaise)
                 }
             }
 
@@ -396,7 +426,7 @@ object NativeLedgerCalculator {
                 if (l.balancePaise <= 0L) continue
                 val minPay = l.minPaymentPaise.coerceAtMost(l.balancePaise)
                 l.balancePaise -= minPay
-                spentThisMonthPaise += minPay
+                spentThisMonthPaise = addPaiseSaturated(spentThisMonthPaise, minPay)
                 if (l.balancePaise == 0L && l.name !in order) {
                     order.add(l.name)
                 }
@@ -415,7 +445,7 @@ object NativeLedgerCalculator {
                 }
             }
 
-            val afterTotalPaise = active.sumOf { it.balancePaise }
+            val afterTotalPaise = sumPaiseSaturated(active.map { it.balancePaise })
             if (afterTotalPaise >= prevTotalPaise && months >= 12) {
                 nonAmortizing = true
                 break

@@ -155,27 +155,29 @@ fun OnboardingDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Animated Sonar Pulse Rings + Floating Brand Badge
+                // Animated sonar pulse rings around the supplied Tracmio logo lockup.
                 Box(
-                    modifier = Modifier.size(128.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(176.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(84.dp)
+                            .size(146.dp)
                             .scale(pulse1)
                             .alpha(pulse1Alpha)
                             .border(1.8.dp, palette.primary, CircleShape)
                     )
                     Box(
                         modifier = Modifier
-                            .size(84.dp)
+                            .size(146.dp)
                             .scale(pulse2)
                             .alpha(pulse2Alpha)
                             .border(1.5.dp, palette.secondary, CircleShape)
                     )
                     Box(modifier = Modifier.offset(y = badgeFloatY.dp)) {
-                        TracmioBrandBadge(sizeDp = 76.dp, accent = palette.primary)
+                        TracmioBrandLockup(Modifier.size(172.dp))
                     }
                 }
 
@@ -183,7 +185,6 @@ fun OnboardingDialog(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    TracmioWordmark(fontSize = 34.sp)
                     Text(
                         text = "Track smart. Spend wise.",
                         style = MaterialTheme.typography.titleMedium,

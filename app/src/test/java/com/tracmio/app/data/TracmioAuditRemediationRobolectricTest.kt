@@ -346,10 +346,11 @@ class TracmioAuditRemediationRobolectricTest {
     }
 
     @Test
-    fun all24ToolsCatalogAndThemeSafeBorderStylesAreComplete() {
+    fun all28ToolsCatalogAndThemeSafeBorderStylesAreComplete() {
         val catalog = com.tracmio.app.ui.nativeapp.ALL_TOOLS_CATALOG
-        assertEquals(24, catalog.size)
-        assertEquals(24, catalog.map { it.id }.distinct().size)
+        assertEquals(28, catalog.size)
+        assertEquals(28, catalog.map { it.id }.distinct().size)
+        assertEquals(28, catalog.map { it.route }.distinct().size)
         assertTrue(catalog.all { it.route.isNotBlank() && it.title.isNotBlank() && it.subtitle.isNotBlank() })
 
         val themes = com.tracmio.app.ui.nativeapp.ThemePresets.ALL_THEMES
@@ -388,6 +389,27 @@ class TracmioAuditRemediationRobolectricTest {
         )
         assertEquals(expected, com.tracmio.app.ui.nativeapp.PLANNING_AND_PEOPLE_ROUTES)
         val catalogRoutes = com.tracmio.app.ui.nativeapp.ALL_TOOLS_CATALOG.map { it.route }.toSet()
-        assertEquals(setOf("khata", "wishlist", "cashback", "price_per_use", "round_up", "runway", "debt_planner"), catalogRoutes.intersect(expected))
+        assertEquals(
+            setOf("people", "budgets", "khata", "wishlist", "cashback", "price_per_use", "round_up", "runway", "debt_planner"),
+            catalogRoutes.intersect(expected)
+        )
+    }
+
+    @Test
+    fun everyFirstPartyTracmioModuleHasANeonVectorIcon() {
+        val catalogIds = com.tracmio.app.ui.nativeapp.ALL_TOOLS_CATALOG.map { it.id }.toSet()
+        val requiredIds = com.tracmio.app.ui.nativeapp.TRACMIO_ICON_CATALOG_IDS
+        assertTrue("Every Tools Hub item must have a catalog icon", catalogIds.all { it in requiredIds })
+        assertTrue("Every catalog icon must resolve to a visual key", requiredIds.all {
+            com.tracmio.app.ui.nativeapp.tracmioIconKeyFor(it) != "default"
+        })
+
+        val sharedNeonSurfaceIds = setOf(
+            "income", "expense", "trackers", "add", "tools_hub", "settings",
+            "budgets", "people", "cash_counter", "guide"
+        )
+        assertTrue("Dashboard and More screen badges must use catalog-backed icons", sharedNeonSurfaceIds.all {
+            it in requiredIds && com.tracmio.app.ui.nativeapp.tracmioIconKeyFor(it) != "default"
+        })
     }
 }

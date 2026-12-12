@@ -416,7 +416,10 @@ class TracmioVaultRobolectricTest {
                 """{"accounts":[{},{"name":"Valid"}]}""",
                 """{"accounts":[]}""",
                 """{"accounts":"not-an-array"}""",
-                """{"accounts":[{"name":"partial"},false]}"""
+                """{"accounts":[{"name":"partial"},false]}""",
+                """{"accounts":[{"name":"Fractional balance","balancePaise":123.5}]}""",
+                """{"transactions":[{"amount":12.0,"amountPaise":12.5}]}""",
+                """{"accounts":[{"name":"Out of range","balancePaise":9.223372036854776E18}]}"""
             )
             malformedBackups.forEach { payload ->
                 val failure = runCatching {

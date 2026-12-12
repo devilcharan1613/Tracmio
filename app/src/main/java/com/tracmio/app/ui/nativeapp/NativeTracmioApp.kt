@@ -637,7 +637,7 @@ fun NativeTracmioApp(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            GlassBadge3D("🛡️", Color(0xFFFB7185), 52.dp)
+                            GlassBadge3D(icon = tracmioIconFor("security"), accent = Color(0xFFFB7185), sizeDp = 52.dp, contentDescription = "Security")
                             Text(
                                 vaultErr.title,
                                 style = MaterialTheme.typography.titleLarge,
@@ -820,12 +820,12 @@ private fun FloatingGlassBottomNav(
     onQuickAdd: () -> Unit
 ) {
     val leftTabs = listOf(
-        Triple("dashboard", "Home", Icons.Default.Home),
-        Triple("accounts", "Accounts", Icons.Default.AccountBalance)
+        Triple("dashboard", "Home", tracmioIconFor("home")),
+        Triple("accounts", "Accounts", tracmioIconFor("accounts"))
     )
     val rightTabs = listOf(
-        Triple("transactions", "Transactions", Icons.AutoMirrored.Filled.ReceiptLong),
-        Triple("more", "More", Icons.Default.GridView)
+        Triple("transactions", "Transactions", tracmioIconFor("transactions")),
+        Triple("more", "More", tracmioIconFor("more"))
     )
     val coreTabRoutes = remember { setOf("dashboard", "accounts", "transactions") }
 

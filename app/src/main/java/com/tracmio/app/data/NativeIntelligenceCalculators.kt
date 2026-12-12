@@ -89,13 +89,20 @@ object NativeIntelligenceCalculators {
         budgets: List<BudgetEntity>,
         nowMillis: Long = System.currentTimeMillis()
     ): MonthlyPaceResult {
-        val totalBudget = budgets.sumOf {
-            if (it.monthlyLimit > 0.0) it.monthlyLimit else MoneyPaise.toRupees(it.limitPaise)
-        }.let { if (it <= 0.0) 15000.0 else it }
-
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
         val curYear = cal.get(Calendar.YEAR)
         val curMonth = cal.get(Calendar.MONTH)
+        val currentMonthKey = "%04d-%02d".format(curYear, curMonth + 1)
+        // Budgets are month-scoped. Blank legacy keys and other months must not
+        // inflate the current month's allowance.
+        val totalBudgetPaise = budgets.asSequence()
+            .filter { it.month == currentMonthKey }
+            .sumOf { budget ->
+                if (budget.limitPaise > 0L) budget.limitPaise
+                else MoneyPaise.toPaise(budget.monthlyLimit)
+            }
+        val totalBudget = MoneyPaise.toRupees(totalBudgetPaise)
+            .let { if (it <= 0.0) 15000.0 else it }
         val txCal = Calendar.getInstance()
         val spentSoFar = transactions.filter { tx ->
             if (!tx.type.equals("EXPENSE", true)) return@filter false

@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
@@ -1145,7 +1146,7 @@ private fun DashboardHeroBalanceCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                GlassBadge3D(Icons.Default.ArrowDownward, Color(0xFF34D399), 26.dp, "Income")
+                GlassBadge3D(tracmioIconFor("income"), Color(0xFF34D399), 26.dp, "Income")
                 Text("Income", modifier = Modifier.testTag("dashboard_hero_income_label"), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
                 AnimatedCurrencyText(
                     targetValue = monthlyIncome,
@@ -1166,7 +1167,7 @@ private fun DashboardHeroBalanceCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                GlassBadge3D(Icons.Default.ArrowUpward, Color(0xFFFB7185), 26.dp, "Expenses")
+                GlassBadge3D(tracmioIconFor("expense"), Color(0xFFFB7185), 26.dp, "Expenses")
                 Text("Expenses", modifier = Modifier.testTag("dashboard_hero_expenses_label"), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
                 AnimatedCurrencyText(
                     targetValue = monthlyExpense,
@@ -1187,7 +1188,7 @@ private fun DashboardHeroBalanceCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                GlassBadge3D(Icons.Default.AccountBalanceWallet, Color(0xFF38BDF8), 26.dp, "Savings")
+                GlassBadge3D(tracmioIconFor("round_up"), Color(0xFF38BDF8), 26.dp, "Savings")
                 Text("Savings", modifier = Modifier.testTag("dashboard_hero_savings_label"), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
                 AnimatedCurrencyText(
                     targetValue = monthlySavings,
@@ -1250,7 +1251,7 @@ private fun DashboardMonthlyPaceCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     GlassBadge3D(
-                        icon = Icons.Outlined.Schedule,
+                        icon = tracmioIconFor("trackers"),
                         accent = palette.primary,
                         sizeDp = 28.dp,
                         contentDescription = "Monthly Pace"

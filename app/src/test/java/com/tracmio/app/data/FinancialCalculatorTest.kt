@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import com.tracmio.app.data.PersonLedgerCalculator
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
@@ -87,6 +88,32 @@ class FinancialCalculatorTest {
         assertEquals(250.0, FinancialCalculator.netCashFlow(txs), 0.01)
         assertEquals(195.0, FinancialCalculator.evaluateMathExpression("120 + 45 + 30")!!, 0.01)
         assertEquals(150.0, FinancialCalculator.evaluateMathExpression("₹300 / 2")!!, 0.01)
+    }
+
+    @Test
+    fun safeToSpendCountsOnlyTodayExpensesFromActiveLiquidAccounts() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.DECEMBER, 5, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val accounts = listOf(
+            AccountEntity(id = 1L, name = "Bank", accountType = "Bank", balancePaise = 1_000_000L),
+            AccountEntity(id = 2L, name = "Card", accountType = "Credit Card", balancePaise = 0L),
+            AccountEntity(id = 3L, name = "Archived Cash", accountType = "Cash", balancePaise = 500_000L, isArchived = true)
+        )
+        val transactions = listOf(
+            TransactionEntity(id = 1L, accountId = 1L, type = "EXPENSE", amount = 100.0, category = "Food", timestamp = now),
+            TransactionEntity(id = 2L, accountId = 2L, type = "EXPENSE", amount = 500.0, category = "Shopping", timestamp = now),
+            TransactionEntity(id = 3L, accountId = 3L, type = "EXPENSE", amount = 700.0, category = "Travel", timestamp = now)
+        )
+
+        val summary = NativeLedgerCalculator.computeTodayExpenseSummary(accounts, transactions, now)
+        assertEquals(1, summary.todayTxCount)
+        assertEquals(100.0, summary.todayExpense, 0.01)
+
+        val safeToSpend = NativeLedgerCalculator.computeSafeToSpend(accounts, transactions, now)
+        assertEquals(100.0, safeToSpend.spentToday, 0.01)
+        assertEquals(safeToSpend.dailyAllowance, safeToSpend.remainingToday, 0.01)
     }
 
     @Test
@@ -200,6 +227,16 @@ class FinancialCalculatorTest {
     }
 
     @Test
+    fun moneyParserKeepsExactPaiseAndRejectsMalformedGrouping() {
+        assertEquals(12_345_678L, MoneyPaise.parsePaiseOrNull("₹1,23,456.78"))
+        assertEquals(12_345_678L, MoneyPaise.parsePaiseOrNull("Rs. 1,23,456.78"))
+        assertNull(MoneyPaise.parsePaiseOrNull("12,34,56.78"))
+        assertNull(MoneyPaise.parsePaiseOrNull("1.234"))
+        assertNull(MoneyPaise.parsePaiseOrNull("not ₹12"))
+        assertNull(MoneyPaise.parsePaiseOrNull("92233720368547758.08"))
+    }
+
+    @Test
     fun monthlyPaceFiltersCurrentMonthAndTransfersPreserveTotalBalance() {
         val now = 1_760_500_000_000L // mid-month timestamp
         val lastMonth = now - 35L * 86_400_000L
@@ -234,6 +271,39 @@ class FinancialCalculatorTest {
         val story = NativeIntelligenceCalculators.computeMoneyStory(txs, now)
         assertEquals("Food & Chai", story.topCategory)
         assertEquals("GPay", story.topPaymentMethod)
+    }
+
+    @Test
+    fun monthlyPaceUsesOnlyCurrentMonthBudgetsAndPaiseLimits() {
+        val now = Calendar.getInstance().apply {
+            set(2026, Calendar.OCTOBER, 15, 12, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val budgets = listOf(
+            com.tracmio.app.data.local.BudgetEntity(
+                category = "Food", monthlyLimit = 99999.0, limitPaise = 1_000_000L, month = "2026-10"
+            ),
+            com.tracmio.app.data.local.BudgetEntity(category = "Old", monthlyLimit = 50000.0, month = "2026-09"),
+            com.tracmio.app.data.local.BudgetEntity(category = "Future", monthlyLimit = 80000.0, month = "2026-11"),
+            com.tracmio.app.data.local.BudgetEntity(category = "Legacy", monthlyLimit = 70000.0, month = "")
+        )
+        val transactions = listOf(
+            TransactionEntity(
+                id = 1L, accountId = 1L, type = "EXPENSE", amount = 1000.0,
+                category = "Food", timestamp = now
+            )
+        )
+
+        val pace = NativeIntelligenceCalculators.computeMonthlyPace(
+            accounts = emptyList(),
+            transactions = transactions,
+            budgets = budgets,
+            nowMillis = now
+        )
+
+        assertEquals(10000.0, pace.totalBudget, 0.01)
+        assertEquals(1000.0, pace.spentSoFar, 0.01)
+        assertEquals(9000.0 / pace.remainingDays, pace.dailySafeLimit, 0.01)
     }
 
     @Test

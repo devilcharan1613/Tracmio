@@ -346,7 +346,19 @@ fun GlobalSearchScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("${tool.emoji} ${tool.title}", fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            GlassBadge3D(
+                                icon = tracmioIconFor(tool.id),
+                                accent = tool.accent,
+                                sizeDp = 34.dp,
+                                contentDescription = tool.title
+                            )
+                            Text(tool.title, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                        }
                         Text("Open →", color = palette.primary, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -1247,7 +1259,7 @@ fun AppLockOverlayScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                GlassBadge3D("🔐", palette.primary, 52.dp)
+                GlassBadge3D(icon = tracmioIconFor("app_lock"), accent = palette.primary, sizeDp = 52.dp, contentDescription = "App Lock")
                 Text("Tracmio Vault Locked", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
 
                 if (!showRecovery) {
