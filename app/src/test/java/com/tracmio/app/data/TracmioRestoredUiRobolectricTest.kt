@@ -484,7 +484,11 @@ class TracmioRestoredUiRobolectricTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("welcome_splash_overlay").assertIsDisplayed()
-        composeRule.onNodeWithText("Track smart. Spend wise.").assertIsDisplayed()
+        composeRule.onNodeWithText("FINANCE & EXPENSES TRACKER").assertIsDisplayed()
+        composeRule.onNodeWithText("100% Offline & Private").assertIsDisplayed()
+        composeRule.onNodeWithText("UPI, Bank & UPI (Bharat)").assertIsDisplayed()
+        composeRule.onNodeWithText("Multi-Theme Reports").assertIsDisplayed()
+        composeRule.onNodeWithTag("welcome_currency_selector").assertIsDisplayed()
         composeRule.onNodeWithTag("welcome_get_started_button").performClick()
         assertTrue(completed)
     }
