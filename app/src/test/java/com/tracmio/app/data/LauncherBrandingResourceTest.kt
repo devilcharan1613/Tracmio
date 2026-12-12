@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.tracmio.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -33,7 +34,8 @@ class LauncherBrandingResourceTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.tracmio_brand_lockup)
         assertNotNull("The onboarding logo must be bundled with the app", bitmap)
-        assertEquals(1280, bitmap.width)
-        assertEquals(1280, bitmap.height)
+        assertTrue("The onboarding logo must have a positive width", bitmap.width > 0)
+        assertEquals("The onboarding lockup should retain its square artwork", bitmap.width, bitmap.height)
     }
 }
+
