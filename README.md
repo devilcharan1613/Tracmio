@@ -1,6 +1,6 @@
 # Tracmio
 
-**Version 16.13 (`versionCode 30`)**
+**Version 16.13 (`versionCode 31`)**
 
 **Tracmio — Finance & Expenses Tracker** is a 100% offline-first native Kotlin + Jetpack Compose personal finance, ledger, and planning application.
 
@@ -27,10 +27,10 @@
 Use JDK 17 and Android SDK Platform 35:
 
 ```bash
-gradle :app:testDebugUnitTest assembleDebug
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-Single APK output: `app/build/outputs/apk/debug/Tracmio-16.13.apk`
+Debug APK output: `app/build/outputs/apk/debug/Tracmio-16.13.apk`
 
 ## Application Identity
 
