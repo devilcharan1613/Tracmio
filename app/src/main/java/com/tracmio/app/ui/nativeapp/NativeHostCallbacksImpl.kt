@@ -30,6 +30,7 @@ import com.tracmio.app.data.local.AccountEntity
 import com.tracmio.app.data.local.TransactionEntity
 import com.tracmio.app.data.security.DeviceSecurityCapability
 import com.tracmio.app.data.security.TracmioSecurityEngine
+import com.tracmio.app.data.services.AtomicLocalImageImport
 import com.tracmio.app.data.services.NativeStatementPdf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -47,35 +48,18 @@ class NativeHostCallbacksImpl(
 ) : NativeHostCallbacks {
 
     private fun saveUriImageLocally(uri: Uri, folderName: String, fileName: String): Triple<String, String, Long>? {
-        val dir = File(activity.filesDir, folderName).apply { mkdirs() }
-        val outFile = File(dir, fileName)
-        val copied = runCatching {
-            var totalBytes = 0L
-            activity.contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(outFile).use { output ->
-                    val buf = ByteArray(8192)
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n <= 0) break
-                        totalBytes += n
-                        if (totalBytes > MAX_IMAGE_IMPORT_BYTES) {
-                            throw IllegalArgumentException("Image exceeds 10 MB limit")
-                        }
-                        output.write(buf, 0, n)
-                    }
-                    output.flush()
-                }
-            } ?: throw IllegalStateException("Cannot open selected image stream")
-            totalBytes
-        }.getOrElse {
-            runCatching { outFile.delete() }
-            return null
-        }
-        if (copied <= 0L) {
-            runCatching { outFile.delete() }
-            return null
-        }
-        return Triple(outFile.name, outFile.absolutePath, outFile.length())
+        return runCatching {
+            val dir = File(activity.filesDir, folderName)
+            val input = activity.contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("Cannot open selected image stream")
+            val savedFile = AtomicLocalImageImport.copy(
+                input = input,
+                directory = dir,
+                requestedName = fileName,
+                maxBytes = MAX_IMAGE_IMPORT_BYTES
+            )
+            Triple(savedFile.name, savedFile.absolutePath, savedFile.length())
+        }.getOrNull()
     }
 
     override fun chooseWallpaperImage() {
