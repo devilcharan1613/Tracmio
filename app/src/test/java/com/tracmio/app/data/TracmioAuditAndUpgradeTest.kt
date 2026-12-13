@@ -454,4 +454,63 @@ class TracmioAuditAndUpgradeTest {
         assertEquals(1, incMap.size)
         assertEquals(4000.0, incMap["Family & Income"] ?: 0.0, 0.01)
     }
+
+
+    @Test
+    fun manifestKeepsOfflinePrivacyAndDisablesPlatformBackup() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val packageInfo = context.packageManager.getPackageInfo(
+            context.packageName,
+            android.content.pm.PackageManager.GET_PERMISSIONS
+        )
+        val requestedPermissions = packageInfo.requestedPermissions.orEmpty().toSet()
+
+        assertFalse("Tracmio must not request network access", requestedPermissions.contains("android.permission.INTERNET"))
+        assertFalse("Tracmio must not request network-state access", requestedPermissions.contains("android.permission.ACCESS_NETWORK_STATE"))
+
+        val applicationInfo = context.packageManager.getApplicationInfo(context.packageName, 0)
+        assertEquals(
+            "Financial records must not be included in Android's automatic app backup",
+            0,
+            applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP
+        )
+    }
+
+    @Test
+    fun appReceiversAndFileProviderKeepExplicitExportBoundaries() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val packageManager = context.packageManager
+        val packageInfo = packageManager.getPackageInfo(
+            context.packageName,
+            android.content.pm.PackageManager.GET_RECEIVERS
+        )
+        val receivers = packageInfo.receivers.orEmpty().associateBy { it.name }
+
+        fun receiver(name: String) = receivers["${context.packageName}.$name"]
+            ?: fail("Expected receiver ${context.packageName}.$name to be declared")
+
+        // Read the public Android framework field reflectively to remain compatible
+        // with the compile-time stubs used by the project's Robolectric test target.
+        fun isExported(componentInfo: Any): Boolean =
+            componentInfo.javaClass.getField("exported").getBoolean(componentInfo)
+
+        assertFalse("Daily reminders are app-internal", isExported(receiver("DailyReminderReceiver")))
+        assertFalse("Notification actions are app-internal", isExported(receiver("ReminderNotificationActionReceiver")))
+        assertFalse("Event reminders are app-internal", isExported(receiver("EventReminderReceiver")))
+        assertTrue(
+            "Boot receiver must remain exported for protected system broadcasts",
+            isExported(receiver("ReminderBootReceiver"))
+        )
+
+        val provider = packageManager.getProviderInfo(
+            android.content.ComponentName(
+                context.packageName,
+                "androidx.core.content.FileProvider"
+            ),
+            0
+        )
+        assertFalse("Shared files must be exposed only through temporary URI grants", isExported(provider))
+        assertTrue("FileProvider must grant URI permissions", provider.grantUriPermissions)
+    }
+
 }
