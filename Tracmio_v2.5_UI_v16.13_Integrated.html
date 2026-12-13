@@ -5984,7 +5984,7 @@ function exportTrackerFolderReport(trackerId){
 </style>
 <div id="tracmio-v16-feature-overlay" aria-hidden="true">
  <button id="tracmio-v16-feature-close" type="button">← Back to Tracmio v2.5</button>
- <iframe id="tracmio-v16-feature-frame" title="Tracmio v16.13 advanced feature workspace" loading="lazy" srcdoc="&lt;!DOCTYPE html&gt;
+ <iframe id="tracmio-v16-feature-frame" title="Tracmio v16.13 advanced feature workspace" loading="eager" srcdoc="&lt;!DOCTYPE html&gt;
 &lt;html lang=&quot;en&quot; data-theme=&quot;dark&quot; data-glass-ui=&quot;ui1&quot;&gt;
 &lt;head&gt;
 &lt;meta charset=&quot;UTF-8&quot; /&gt;
@@ -15560,10 +15560,11 @@ function removeManagedSubcat(cat, sc) {
  const frame=document.getElementById('tracmio-v16-feature-frame');
  const close=document.getElementById('tracmio-v16-feature-close');
  let featureReady=false;
- function show(){overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';}
+ function show(){frame.setAttribute('loading','eager');overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';requestAnimationFrame(()=>{try{frame.contentWindow&&frame.contentWindow.dispatchEvent(new Event('resize'));}catch(e){}});}
  function hide(){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');document.body.style.overflow='';}
  close.addEventListener('click',hide);
- frame.addEventListener('load',()=>{featureReady=true;});
+ frame.addEventListener('load',()=>{featureReady=true;frame.dataset.ready='true';});
+ frame.addEventListener('error',()=>{featureReady=false;console.error('Tracmio v16.13 feature workspace failed to load');if(typeof window.showToast==='function')window.showToast('Feature Centre failed to load. Reopen this HTML in Chrome.');});
  window.TracmioV16Bridge={
   show,hide,
   get ready(){return featureReady},
