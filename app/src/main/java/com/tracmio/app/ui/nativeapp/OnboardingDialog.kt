@@ -42,6 +42,7 @@ fun OnboardingDialog(
     var name by remember(settings.userName) { mutableStateOf(settings.userName.ifBlank { "Charan" }) }
     var selectedCurrency by remember(settings.currencySymbol) { mutableStateOf(settings.currencySymbol.ifBlank { "₹" }) }
     var customCurrency by remember { mutableStateOf("") }
+    var currencyMenuExpanded by remember { mutableStateOf(false) }
     var showCustomCurrency by remember {
         mutableStateOf(settings.currencySymbol !in LiquidGlassSettings.ALLOWED_CURRENCIES)
     }
@@ -185,10 +186,10 @@ fun OnboardingDialog(
                 ) {
                     TracmioWordmark(fontSize = 34.sp)
                     Text(
-                        text = "Track smart. Spend wise.",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.primary,
+                        text = "FINANCE & EXPENSES TRACKER",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = palette.textSecondary,
                         textAlign = TextAlign.Center
                     )
                     Surface(
@@ -207,12 +208,15 @@ fun OnboardingDialog(
                     }
                 }
 
-                Text(
-                    text = "Aurora Teal Liquid Glass interface powered by local SQLCipher AES storage. Zero cloud tracking or internet permissions.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textSecondary,
-                    textAlign = TextAlign.Center
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    WelcomeFeaturePill("🔒", "100% Offline & Private", palette)
+                    WelcomeFeaturePill("⚡", "UPI, Bank & UPI (Bharat)", palette)
+                    WelcomeFeaturePill("📊", "Multi-Theme Reports", palette)
+                }
 
                 OutlinedTextField(
                     value = name,
@@ -228,52 +232,56 @@ fun OnboardingDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        "Primary Currency Symbol",
+                        "DEFAULT CURRENCY",
                         style = MaterialTheme.typography.labelMedium,
                         color = palette.textSecondary,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        LiquidGlassSettings.ALLOWED_CURRENCIES.forEach { curr ->
-                            val isSelected = !showCustomCurrency && selectedCurrency == curr
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isSelected) palette.primary.copy(alpha = 0.26f) else palette.surface)
-                                    .border(1.3.dp, if (isSelected) palette.primary else palette.surfaceBorder, RoundedCornerShape(14.dp))
-                                    .clickable {
-                                        showCustomCurrency = false
-                                        selectedCurrency = curr
-                                    }
-                                    .padding(vertical = 11.dp)
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = palette.surface.copy(alpha = 0.92f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.4.dp, palette.primary.copy(alpha = 0.75f), RoundedCornerShape(16.dp))
+                                .clickable { currencyMenuExpanded = true }
+                                .testTag("welcome_currency_selector")
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    curr,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (isSelected) palette.primary else palette.textPrimary
+                                    if (showCustomCurrency) customCurrency.ifBlank { "Other" } else currencyLabel(selectedCurrency),
+                                    color = palette.textPrimary,
+                                    fontWeight = FontWeight.Bold
                                 )
+                                Text("⌄", color = palette.primary, fontSize = 22.sp)
                             }
                         }
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1.2f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (showCustomCurrency) palette.primary.copy(alpha = 0.26f) else palette.surface)
-                                .border(1.3.dp, if (showCustomCurrency) palette.primary else palette.surfaceBorder, RoundedCornerShape(14.dp))
-                                .clickable { showCustomCurrency = !showCustomCurrency }
-                                .padding(vertical = 11.dp)
+                        DropdownMenu(
+                            expanded = currencyMenuExpanded,
+                            onDismissRequest = { currencyMenuExpanded = false },
+                            modifier = Modifier.background(palette.surfaceElevated)
                         ) {
-                            Text(
-                                "Other",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (showCustomCurrency) palette.primary else palette.textPrimary
+                            LiquidGlassSettings.ALLOWED_CURRENCIES.forEach { curr ->
+                                DropdownMenuItem(
+                                    text = { Text(currencyLabel(curr), color = palette.textPrimary) },
+                                    onClick = {
+                                        selectedCurrency = curr
+                                        showCustomCurrency = false
+                                        currencyMenuExpanded = false
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Other / Custom symbol", color = palette.textPrimary) },
+                                onClick = {
+                                    showCustomCurrency = true
+                                    currencyMenuExpanded = false
+                                }
                             )
                         }
                     }
@@ -284,7 +292,7 @@ fun OnboardingDialog(
                             label = { Text("Custom Symbol (e.g. ¥, AED, RM)") },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().testTag("welcome_custom_currency_input")
                         )
                     }
                 }
@@ -326,4 +334,34 @@ fun OnboardingDialog(
             }
         }
     }
+}
+
+
+@Composable
+private fun WelcomeFeaturePill(icon: String, label: String, palette: ThemePalette) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = palette.surface.copy(alpha = 0.78f),
+        modifier = Modifier
+            .fillMaxWidth(0.92f)
+            .border(1.dp, palette.primary.copy(alpha = 0.62f), RoundedCornerShape(999.dp))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(icon, fontSize = 17.sp)
+            Spacer(Modifier.width(10.dp))
+            Text(label, color = palette.textPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+private fun currencyLabel(symbol: String): String = when (symbol) {
+    "₹" -> "₹ — Indian Rupee (INR)"
+    "$" -> "$ — US Dollar (USD)"
+    "€" -> "€ — Euro (EUR)"
+    "£" -> "£ — British Pound (GBP)"
+    else -> symbol
 }
