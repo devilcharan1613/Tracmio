@@ -11,6 +11,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -271,20 +273,15 @@ fun AccountDetailsSheet(
             if (accountTransactions.isEmpty()) {
                 item {
                     LiquidGlassComponents(settings = settings, palette = palette) {
-                        Text(
-                            "No transactions recorded for ${account.name} yet.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.textSecondary
+                        TracmioEmptyStateCard(
+                            icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                            title = "Fresh slate for ${account.name}",
+                            subtitle = "Every deposit, transfer, or spend on this account will show up right here.",
+                            palette = palette,
+                            actionLabel = if (onAddTransaction != null) "+ Log First Entry" else null,
+                            onAction = onAddTransaction,
+                            compact = true
                         )
-                        if (onAddTransaction != null) {
-                            Button(
-                                onClick = onAddTransaction,
-                                colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("+ Log First Transaction", color = palette.background, fontWeight = FontWeight.ExtraBold)
-                            }
-                        }
                     }
                 }
             } else {

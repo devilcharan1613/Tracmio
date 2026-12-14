@@ -4,6 +4,7 @@ import android.util.Base64
 import com.tracmio.app.data.MoneyPaise
 import com.tracmio.app.data.NativeLedgerCalculator
 import com.tracmio.app.data.NativeTracmioUiState
+import com.tracmio.app.data.StudioPrefsCodec
 import com.tracmio.app.data.local.CategoryEntity
 import com.tracmio.app.data.security.TracmioSecurityEngine
 import com.tracmio.app.ui.nativeapp.LiquidGlassSettings
@@ -54,6 +55,21 @@ object NativeBackupService {
             put("customSecondaryHex", settings.customSecondaryHex)
             put("roundUpEnabled", settings.roundUpEnabled)
             put("customWallpaperPath", settings.customWallpaperPath ?: JSONObject.NULL)
+            put("activeCustomThemeId", settings.activeCustomThemeId ?: JSONObject.NULL)
+            put("customThemes", StudioPrefsCodec.encodeCustomThemes(settings.customThemes))
+            put("moneyStyle", StudioPrefsCodec.encodeMoneyStyle(settings.moneyStyle))
+            put("personalPhoto", StudioPrefsCodec.encodePersonalPhoto(settings.personalPhoto))
+            put("iconScalePct", settings.iconScalePct)
+            put("iconFrameStyle", settings.iconFrameStyle)
+            put("iconGlowPct", settings.iconGlowPct)
+            put("cardSize", settings.cardSize)
+            put("cardShape", settings.cardShape)
+            put("cardRadiusPx", settings.cardRadiusPx)
+            put("cardBorderWidthPx", settings.cardBorderWidthPx.toDouble())
+            put("cardBorderOpacity", settings.cardBorderOpacity)
+            put("uiScaleLevel", settings.uiScaleLevel.toDouble())
+            put("parallaxIntensity", settings.parallaxIntensity)
+            put("liquidGlass", StudioPrefsCodec.encodeLiquidGlass(settings.liquidGlass))
             put("dailyReminderEnabled", state.dailyReminderEnabled)
             put("monthlyBackupEnabled", state.monthlyBackupEnabled)
             put("dashboardCards", dashArr)
@@ -391,6 +407,7 @@ object NativeBackupService {
                 state.transactions.mapNotNull { it.attachmentUri.takeIf { p -> p.isNotBlank() } }.forEach(::add)
                 state.trackerEntries.mapNotNull { it.attachmentPath.takeIf { p -> p.isNotBlank() } }.forEach(::add)
                 settings.customWallpaperPath?.takeIf { it.isNotBlank() }?.let(::add)
+                settings.personalPhoto.localPath?.takeIf { it.isNotBlank() }?.let(::add)
             }
             var totalBytes = 0L
             for (path in candidatePaths) {

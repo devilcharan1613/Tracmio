@@ -15,6 +15,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
@@ -315,28 +316,8 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
 
                         LegacyMigrationGuard.runOneTimeLegacyMigrationIfNeeded(appContext, repo)
                         pendingLegacyMigrationFlow.value = LegacyMigrationGuard.hasPendingLegacyMigration(appContext)
-                        val existingAccounts = repo.accounts.first()
-                        if (existingAccounts.isEmpty() && !prefsStore.hasSeededDefaults()) {
-                            repo.insertAccount(
-                                AccountEntity(
-                                    name = "Cash Wallet",
-                                    accountType = "Wallet",
-                                    balance = 0.0,
-                                    balancePaise = 0L,
-                                    colorHex = "#00F5D4"
-                                )
-                            )
-                            repo.insertAccount(
-                                AccountEntity(
-                                    name = "Primary Bank",
-                                    accountType = "Bank",
-                                    balance = 0.0,
-                                    balancePaise = 0L,
-                                    colorHex = "#38BDF8"
-                                )
-                            )
-                            prefsStore.markSeededDefaults()
-                        }
+                        // Clean onboarding: zero fake accounts are auto-seeded on fresh install;
+                        // existing user accounts remain untouched.
                     }
                     is VaultOpenResult.Failure -> {
                         repositoryFlow.value = null
@@ -361,6 +342,12 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         return repo
     }
 
+    @androidx.annotation.VisibleForTesting
+    internal fun attachRepositoryForTesting(repo: FinanceRepository) {
+        repositoryFlow.value = repo
+        vaultStateFlow.value = TracmioSecurityEngine.VaultInitState.Ready
+    }
+
     private fun isValidPositiveAmount(v: Double): Boolean = v.isFinite() && v > 0.0
     private fun isValidNonNegativeAmount(v: Double): Boolean = v.isFinite() && v >= 0.0
 
@@ -369,12 +356,143 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         prefsStore.updateSettings { it.copy(customWallpaperPath = null) }
         statusMessageFlow.value = "Removed custom wallpaper photo"
     }
+    fun removePersonalPhoto() {
+        prefsStore.updateSettings { it.copy(personalPhoto = it.personalPhoto.copy(localPath = null)) }
+        statusMessageFlow.value = "Removed personal photo"
+    }
+    fun applyCustomThemeDesign(design: CustomThemeDesign) {
+        prefsStore.updateSettings { cur ->
+            val exists = cur.customThemes.any { it.id == design.id }
+            val list = if (exists) cur.customThemes else (cur.customThemes + design)
+            cur.copy(
+                activeCustomThemeId = design.id,
+                customThemes = list,
+                cardRadiusPx = design.cardRadiusPx,
+                cardBorderWidthPx = design.borderWidthPx,
+                cardBorderOpacity = design.borderOpacity,
+                liquidGlass = cur.liquidGlass.copy(
+                    blurPx = design.glassBlurPx,
+                    tintOpacity = design.glassOpacity
+                )
+            )
+        }
+        statusMessageFlow.value = "Applied custom theme: ${design.name}"
+    }
+    fun saveCustomThemeDesign(design: CustomThemeDesign) {
+        val cleanName = TracmioSecurityEngine.sanitizeInput(design.name, 48).ifBlank { "Custom Theme" }
+        val normalized = design.copy(name = cleanName)
+        prefsStore.updateSettings { cur ->
+            val updated = if (cur.customThemes.any { it.id == normalized.id }) {
+                cur.customThemes.map { if (it.id == normalized.id) normalized else it }
+            } else {
+                cur.customThemes + normalized
+            }
+            cur.copy(
+                customThemes = updated,
+                activeCustomThemeId = normalized.id,
+                cardRadiusPx = normalized.cardRadiusPx,
+                cardBorderWidthPx = normalized.borderWidthPx,
+                cardBorderOpacity = normalized.borderOpacity,
+                liquidGlass = cur.liquidGlass.copy(
+                    blurPx = normalized.glassBlurPx,
+                    tintOpacity = normalized.glassOpacity
+                )
+            )
+        }
+        statusMessageFlow.value = "Saved custom theme: $cleanName"
+    }
+    fun deleteCustomThemeDesign(themeId: String) {
+        prefsStore.updateSettings { cur ->
+            cur.copy(
+                customThemes = cur.customThemes.filterNot { it.id == themeId },
+                activeCustomThemeId = if (cur.activeCustomThemeId == themeId) null else cur.activeCustomThemeId
+            )
+        }
+        statusMessageFlow.value = "Deleted custom theme"
+    }
+    fun duplicateCustomThemeDesign(design: CustomThemeDesign) {
+        val copyId = "custom_${System.currentTimeMillis()}"
+        val duplicated = design.copy(id = copyId, name = "${design.name.take(36)} Copy")
+        saveCustomThemeDesign(duplicated)
+    }
+    fun exportCustomThemesJson(): String {
+        return StudioPrefsCodec.encodeCustomThemes(settingsFlow.value.customThemes).toString(2)
+    }
+    fun importCustomThemesJson(rawJson: String): Int {
+        val trimmed = rawJson.trim()
+        if (trimmed.isBlank()) {
+            statusMessageFlow.value = "Paste custom theme JSON first"
+            return 0
+        }
+        val imported = runCatching {
+            when {
+                trimmed.startsWith("[") -> StudioPrefsCodec.decodeCustomThemesArray(JSONArray(trimmed))
+                trimmed.startsWith("{") -> {
+                    val obj = JSONObject(trimmed)
+                    if (obj.has("customThemes")) {
+                        StudioPrefsCodec.decodeCustomThemesArray(obj.optJSONArray("customThemes"))
+                    } else {
+                        StudioPrefsCodec.decodeCustomThemesArray(JSONArray().put(obj))
+                    }
+                }
+                else -> emptyList()
+            }
+        }.getOrDefault(emptyList())
+        if (imported.isEmpty()) {
+            statusMessageFlow.value = "No valid custom themes found in JSON"
+            return 0
+        }
+        prefsStore.updateSettings { cur ->
+            val merged = LinkedHashMap<String, CustomThemeDesign>()
+            cur.customThemes.forEach { merged[it.id] = it }
+            imported.forEach { t ->
+                val uniqueId = if (merged.containsKey(t.id)) "${t.id}_${System.currentTimeMillis()}" else t.id
+                merged[uniqueId] = t.copy(id = uniqueId)
+            }
+            cur.copy(customThemes = merged.values.toList())
+        }
+        statusMessageFlow.value = "Imported ${imported.size} custom theme(s)"
+        return imported.size
+    }
     fun triggerReplayWelcome() { replayWelcomeFlow.value = true }
     fun dismissReplayWelcome() { replayWelcomeFlow.value = false }
     fun togglePrivacyMask() = prefsStore.updatePrivacyMask(!settingsFlow.value.privacyMaskActive)
     fun toggleStealthMode() = prefsStore.updateStealthMode(!settingsFlow.value.stealthModeActive)
     fun toggleRoundUp(enabled: Boolean) = prefsStore.updateSettings { it.copy(roundUpEnabled = enabled) }
-    fun completeOnboarding(name: String, currency: String) = prefsStore.completeOnboarding(name, currency)
+    fun completeOnboarding(name: String, currency: String, starterWallets: Set<String> = emptySet()) {
+        val cleanName = TracmioSecurityEngine.sanitizeInput(name, 40).trim()
+        val cleanCurrency = TracmioSecurityEngine.sanitizeInput(currency, 6).ifBlank { "₹" }
+        prefsStore.completeOnboarding(cleanName, cleanCurrency)
+        if (starterWallets.isNotEmpty()) {
+            val repo = repositoryFlow.value ?: return
+            viewModelScope.launch(Dispatchers.IO) {
+                if (repo.accounts.first().isEmpty()) {
+                    if ("cash" in starterWallets) {
+                        repo.insertAccount(
+                            AccountEntity(
+                                name = "Cash Wallet",
+                                accountType = "Wallet",
+                                balance = 0.0,
+                                balancePaise = 0L,
+                                colorHex = "#00F5D4"
+                            )
+                        )
+                    }
+                    if ("bank" in starterWallets) {
+                        repo.insertAccount(
+                            AccountEntity(
+                                name = "Primary Bank",
+                                accountType = "Bank",
+                                balance = 0.0,
+                                balancePaise = 0L,
+                                colorHex = "#38BDF8"
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
     fun triggerNotificationAction(action: String) { pendingNotificationActionFlow.value = action }
     fun consumePendingNotificationAction() { pendingNotificationActionFlow.value = null }
     fun clearStatusMessage() { statusMessageFlow.value = null }
@@ -394,7 +512,10 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             val accounts = repo.accounts.first()
             val targetAcc = accounts.firstOrNull { it.accountType.equals("Wallet", true) || it.accountType.equals("Cash", true) }
                 ?: accounts.firstOrNull()
-                ?: return@launch
+                ?: run {
+                    statusMessageFlow.value = "Create an account or wallet first to use Quick Spend"
+                    return@launch
+                }
             val cleanAmt = MoneyPaise.roundRupees(chip.amount)
             val tx = TransactionEntity(
                 accountId = targetAcc.id,
@@ -649,9 +770,14 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         val repo = requireRepo() ?: return false
         val cleanAmt = MoneyPaise.roundRupees(parsedAmount)
         viewModelScope.launch(Dispatchers.IO) {
-            val defaultAcc = repo.accounts.first().firstOrNull { !it.accountType.equals("Cash", true) }
-                ?: repo.accounts.first().firstOrNull()
-            val accId = defaultAcc?.id ?: 1L
+            val accounts = repo.accounts.first()
+            val defaultAcc = accounts.firstOrNull { !it.accountType.equals("Cash", true) }
+                ?: accounts.firstOrNull()
+                ?: run {
+                    statusMessageFlow.value = "Create an account or wallet first before logging SMS alerts"
+                    return@launch
+                }
+            val accId = defaultAcc.id
             repo.runInTransaction {
                 repo.insertTransaction(
                     TransactionEntity(
@@ -974,8 +1100,14 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                 }
                 statusMessageFlow.value = "Updated transaction"
             } else {
+                val targetAccountId = repo.getAccountById(accountId)?.id
+                    ?: repo.accounts.first().firstOrNull()?.id
+                    ?: run {
+                        statusMessageFlow.value = "Create an account or wallet first"
+                        return@launch
+                    }
                 val tx = TransactionEntity(
-                    accountId = accountId,
+                    accountId = targetAccountId,
                     type = type.uppercase(),
                     amount = cleanAmt,
                     amountPaise = MoneyPaise.toPaise(cleanAmt),
@@ -995,7 +1127,7 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                     } else null
                     if (linkedPerson != null) adjustPersonLedger(repo, linkedPerson, type, tx.amountPaise)
                     repo.insertTransaction(tx.copy(personId = linkedPerson?.id))
-                    val acc = repo.getAccountById(accountId)
+                    val acc = repo.getAccountById(targetAccountId)
                     if (acc != null) {
                         if (type.equals("INCOME", true)) {
                             val splitAcc = NativeLedgerCalculator.applyAutoSplitToAllocations(acc, cleanAmt)
@@ -1661,7 +1793,10 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         val repo = requireRepo() ?: return
         val cleanPrice = MoneyPaise.roundRupees(item.price)
         viewModelScope.launch(Dispatchers.IO) {
-            val accId = repo.accounts.first().firstOrNull()?.id ?: 1L
+            val accId = repo.accounts.first().firstOrNull()?.id ?: run {
+                statusMessageFlow.value = "Create an account or wallet first before logging purchases"
+                return@launch
+            }
             repo.runInTransaction {
                 repo.updateWishlistCooldown(item.copy(status = "PURCHASED"))
                 repo.insertTransaction(
@@ -1751,7 +1886,10 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
         val repo = requireRepo() ?: return
         val cleanAmt = MoneyPaise.roundRupees(sub.amount)
         viewModelScope.launch(Dispatchers.IO) {
-            val accId = repo.accounts.first().firstOrNull()?.id ?: 1L
+            val accId = repo.accounts.first().firstOrNull()?.id ?: run {
+                statusMessageFlow.value = "Create an account or wallet first before paying subscriptions"
+                return@launch
+            }
             val stepMillis = sub.validityDays.coerceAtLeast(1).toLong() * 86_400_000L
             val nextBase = maxOf(System.currentTimeMillis(), sub.nextDueDateMillis)
             val nextDue = nextBase + stepMillis
@@ -1875,24 +2013,6 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
             deletedTxFlow.value = null
             deletedPairTxFlow.value = emptyList()
             deletedChipFlow.value = null
-            repo.insertAccount(
-                AccountEntity(
-                    name = "Cash Wallet",
-                    accountType = "Wallet",
-                    balance = 0.0,
-                    balancePaise = 0L,
-                    colorHex = "#00F5D4"
-                )
-            )
-            repo.insertAccount(
-                AccountEntity(
-                    name = "Primary Bank",
-                    accountType = "Bank",
-                    balance = 0.0,
-                    balancePaise = 0L,
-                    colorHex = "#38BDF8"
-                )
-            )
             statusMessageFlow.value = "All vault data cleared cleanly"
             withContext(Dispatchers.Main) {
                 onComplete()
@@ -2204,9 +2324,57 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                     }.getOrNull()
                 }
 
+                val rawPhotoObj = p.optJSONObject("personalPhoto")
+                val decodedPhoto = StudioPrefsCodec.decodePersonalPhotoObj(rawPhotoObj)
+                val mappedPhotoPath = decodedPhoto.localPath?.let { attachmentMap[it] ?: it }
+                val validatedPhotoPath = mappedPhotoPath?.let { candidate ->
+                    runCatching {
+                        val f = File(candidate)
+                        val canon = f.canonicalPath
+                        if (f.exists() && f.isFile && canon.startsWith(rootCanon + File.separator)) canon else null
+                    }.getOrNull()
+                }
+
                 prefsStore.updateSettings { cur ->
+                    val restoredCustomThemes = if (p.has("customThemes")) {
+                        StudioPrefsCodec.decodeCustomThemesArray(p.optJSONArray("customThemes"))
+                    } else {
+                        cur.customThemes
+                    }
+                    val restoredActiveCustomId = if (p.has("activeCustomThemeId") && !p.isNull("activeCustomThemeId")) {
+                        p.optString("activeCustomThemeId", "").takeIf { it.isNotBlank() }
+                    } else if (p.has("activeCustomThemeId")) {
+                        null
+                    } else {
+                        cur.activeCustomThemeId
+                    }
+                    val restoredMoney = if (p.has("moneyStyle")) {
+                        StudioPrefsCodec.decodeMoneyStyleObj(p.optJSONObject("moneyStyle"))
+                    } else {
+                        cur.moneyStyle
+                    }
+                    val restoredPhoto = if (rawPhotoObj != null) {
+                        decodedPhoto.copy(localPath = validatedPhotoPath ?: cur.personalPhoto.localPath)
+                    } else {
+                        cur.personalPhoto
+                    }
+                    val restoredLiquidGlass = if (p.has("liquidGlass")) {
+                        StudioPrefsCodec.decodeLiquidGlassObj(p.optJSONObject("liquidGlass"))
+                    } else {
+                        cur.liquidGlass
+                    }
+                    val uiScaleLevel = p.optDouble("uiScaleLevel", cur.uiScaleLevel.toDouble()).toFloat().coerceIn(3.0f, 7.0f)
+                    val uiScale = if (p.has("uiScaleLevel")) uiScaleFromLevel(uiScaleLevel) else {
+                        p.optDouble("uiScale", cur.uiScale.toDouble()).toFloat().coerceIn(0.8f, 1.3f)
+                    }
+                    val importedName = if (p.has("userName")) {
+                        TracmioSecurityEngine.sanitizeInput(p.optString("userName", ""), 40)
+                    } else {
+                        cur.userName
+                    }
+
                     cur.copy(
-                        userName = TracmioSecurityEngine.sanitizeInput(p.optString("userName", cur.userName), 40).ifBlank { cur.userName },
+                        userName = importedName,
                         currencySymbol = TracmioSecurityEngine.sanitizeInput(p.optString("currencySymbol", cur.currencySymbol), 6).ifBlank { cur.currencySymbol },
                         themePreset = p.optString("themePreset", cur.themePreset),
                         glassUiStyle = p.optString("glassUiStyle", cur.glassUiStyle),
@@ -2214,13 +2382,28 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
                         backgroundVisibility = p.optDouble("backgroundVisibility", cur.backgroundVisibility.toDouble()).toFloat().coerceIn(0.05f, 1.0f),
                         wallpaperBlurDp = p.optDouble("wallpaperBlurDp", cur.wallpaperBlurDp.toDouble()).toFloat().coerceIn(0f, 30f),
                         glowIntensity = p.optDouble("glowIntensity", cur.glowIntensity.toDouble()).toFloat().coerceIn(0.1f, 1.2f),
-                        uiScale = p.optDouble("uiScale", cur.uiScale.toDouble()).toFloat().coerceIn(0.8f, 1.3f),
+                        uiScale = uiScale,
+                        uiScaleLevel = uiScaleLevel,
                         deviceMotionEnabled = p.optBoolean("deviceMotionEnabled", cur.deviceMotionEnabled),
                         animationStyle = p.optInt("animationStyle", cur.animationStyle),
                         customPrimaryHex = TracmioSecurityEngine.sanitizeInput(p.optString("customPrimaryHex", cur.customPrimaryHex), 16).ifBlank { cur.customPrimaryHex },
                         customSecondaryHex = TracmioSecurityEngine.sanitizeInput(p.optString("customSecondaryHex", cur.customSecondaryHex), 16).ifBlank { cur.customSecondaryHex },
                         customWallpaperPath = validatedWallpaper ?: cur.customWallpaperPath,
-                        roundUpEnabled = p.optBoolean("roundUpEnabled", cur.roundUpEnabled)
+                        roundUpEnabled = p.optBoolean("roundUpEnabled", cur.roundUpEnabled),
+                        activeCustomThemeId = restoredActiveCustomId,
+                        customThemes = restoredCustomThemes,
+                        moneyStyle = restoredMoney,
+                        personalPhoto = restoredPhoto,
+                        iconScalePct = p.optInt("iconScalePct", cur.iconScalePct).coerceIn(80, 120),
+                        iconFrameStyle = p.optString("iconFrameStyle", cur.iconFrameStyle),
+                        iconGlowPct = p.optInt("iconGlowPct", cur.iconGlowPct).coerceIn(0, 150),
+                        cardSize = p.optString("cardSize", cur.cardSize),
+                        cardShape = p.optString("cardShape", cur.cardShape),
+                        cardRadiusPx = p.optInt("cardRadiusPx", cur.cardRadiusPx).coerceIn(8, 32),
+                        cardBorderWidthPx = p.optDouble("cardBorderWidthPx", cur.cardBorderWidthPx.toDouble()).toFloat().coerceIn(0.8f, 3.0f),
+                        cardBorderOpacity = p.optInt("cardBorderOpacity", cur.cardBorderOpacity).coerceIn(10, 90),
+                        parallaxIntensity = p.optInt("parallaxIntensity", cur.parallaxIntensity).coerceIn(0, 150),
+                        liquidGlass = restoredLiquidGlass
                     )
                 }
                 if (p.has("dailyReminderEnabled")) {
@@ -2282,7 +2465,10 @@ class NativeTracmioViewModel(application: Application) : AndroidViewModel(applic
     fun importCsvText(csvText: String) {
         val repo = requireRepo() ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val defaultAccId = repo.accounts.first().firstOrNull()?.id ?: 1L
+            val defaultAccId = repo.accounts.first().firstOrNull()?.id ?: run {
+                statusMessageFlow.value = "Create an account or wallet first before importing CSV transactions"
+                return@launch
+            }
             val parsed = CsvParser.parseCsvTransactions(csvText, defaultAccId)
             repo.runInTransaction {
                 parsed.forEach { repo.insertTransaction(it) }

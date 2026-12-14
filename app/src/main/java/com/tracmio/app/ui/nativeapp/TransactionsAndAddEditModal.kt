@@ -11,12 +11,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -511,36 +513,25 @@ fun TransactionsListScreen(
 
             if (filteredList.isEmpty()) {
                 item {
+                    val hasFilters = activeFilterCount > 0 || criteria.searchQuery.isNotBlank()
                     LiquidGlassComponents(settings = settings, palette = palette) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            horizontalAlignment = Alignment.Start
-                        ) {
-                            Text(
-                                "No transactions found for current filters.",
-                                fontWeight = FontWeight.Bold,
-                                color = palette.textPrimary
-                            )
-                            Text(
-                                "Adjust your search or filters, or log a new transaction right away.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textSecondary
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (activeFilterCount > 0 || criteria.searchQuery.isNotBlank()) {
-                                    OutlinedButton(onClick = { clearAllFilters() }) {
-                                        Text("Clear All Filters", color = Color(0xFFFB7185), fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                Button(
-                                    onClick = onQuickAdd,
-                                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary)
-                                ) {
-                                    Text("+ Add Transaction", color = palette.background, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
+                        TracmioEmptyStateCard(
+                            icon = if (hasFilters) Icons.Rounded.SearchOff else Icons.AutoMirrored.Rounded.ReceiptLong,
+                            title = if (hasFilters) "Nothing matches right now" else "Your ledger is fresh & ready",
+                            subtitle = if (hasFilters) {
+                                "Try loosening a filter or clearing your search to see everything again."
+                            } else {
+                                "Log your first coffee, salary, or UPI split — it only takes a few seconds."
+                            },
+                            palette = palette,
+                            accent = if (hasFilters) Color(0xFFF59E0B) else palette.primary,
+                            actionLabel = if (hasFilters) "Clear Filters" else "+ Add First Entry",
+                            onAction = {
+                                if (hasFilters) clearAllFilters() else onQuickAdd()
+                            },
+                            secondaryActionLabel = if (hasFilters) "+ Add Entry" else null,
+                            onSecondaryAction = if (hasFilters) onQuickAdd else null
+                        )
                     }
                 }
             } else {
@@ -709,11 +700,12 @@ private fun TransactionLedgerRow(
     StaggeredRowEntrance(index = rowIndex) {
         GlassCard(
             settings = settings,
+            isTransactionCard = true,
             onClick = onClick,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                modifier = Modifier.fillMaxWidth().padding(when (settings.cardSize) { "compact" -> 11.dp; "large" -> 17.dp; else -> 14.dp }),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {

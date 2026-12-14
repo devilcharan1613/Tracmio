@@ -292,6 +292,49 @@ fun MoreScreen(
                 }
             }
         }
+
+        // Studio Hub Quick Pills (15 Themes + 48 Icon Studio)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                GlassCard(
+                    settings = settings,
+                    onClick = { onNavigate("themes") },
+                    modifier = Modifier.weight(1f).testTag("more_open_themes_studio_card")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        TracmioIconBadge("theme_studio", settings, Color(0xFFFBBF24), sizeDp = 36.dp, contentDescription = "Themes Studio")
+                        Column {
+                            Text("Themes Studio", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+                            Text("15 Themes & Glass", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                        }
+                    }
+                }
+                GlassCard(
+                    settings = settings,
+                    onClick = { onNavigate("icon_studio") },
+                    modifier = Modifier.weight(1f).testTag("more_open_icon_studio_card")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        TracmioIconBadge("icon_studio", settings, palette.primary, sizeDp = 36.dp, contentDescription = "Icon Studio")
+                        Column {
+                            Text("Icon Studio", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+                            Text("48 Neon Icons", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

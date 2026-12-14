@@ -41,7 +41,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -50,14 +52,20 @@ fun LiquidGlassComponents(
     settings: LiquidGlassSettings,
     palette: ThemePalette,
     modifier: Modifier = Modifier,
+    isTransactionCard: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val cardPadding = when (settings.cardSize) {
+        "compact" -> 12.dp
+        "large" -> 20.dp
+        else -> 16.dp
+    }
     GlassCard(
         settings = settings,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
         backgroundColor = palette.surface.copy(alpha = 0.84f),
-        borderColor = palette.primary.copy(alpha = 0.36f)
+        borderColor = palette.primary.copy(alpha = 0.36f),
+        isTransactionCard = isTransactionCard
     ) {
         Column(
             modifier = Modifier
@@ -71,8 +79,8 @@ fun LiquidGlassComponents(
                         }
                     )
                 )
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(cardPadding),
+            verticalArrangement = Arrangement.spacedBy(if (settings.cardSize == "compact") 8.dp else 10.dp),
             content = content
         )
     }
@@ -687,8 +695,10 @@ fun AnimatedCurrencyText(
     style: androidx.compose.ui.text.TextStyle,
     color: Color,
     fontWeight: FontWeight = FontWeight.ExtraBold,
-    fontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
+    fontSize: TextUnit = TextUnit.Unspecified,
     maxLines: Int = 1,
+    settings: LiquidGlassSettings? = null,
+    role: MoneyDisplayRole? = null,
     modifier: Modifier = Modifier
 ) {
     val animatedVal by androidx.compose.animation.core.animateFloatAsState(
@@ -700,12 +710,63 @@ fun AnimatedCurrencyText(
         label = "currency_count_up"
     )
     val displayValue = if (kotlin.math.abs(animatedVal - targetValue.toFloat()) < 1f) targetValue else animatedVal.toDouble()
+    val moneyStyle = settings?.moneyStyle
+
+    val resolvedFontFamily = when (moneyStyle?.fontFamily) {
+        "editorial" -> PlusJakartaFontFamily
+        "mono" -> JetBrainsMonoFontFamily
+        else -> SpaceGroteskFontFamily
+    }
+    val resolvedWeight = when {
+        moneyStyle == null -> fontWeight
+        moneyStyle.fontWeight >= 800 -> FontWeight.ExtraBold
+        moneyStyle.fontWeight >= 700 -> FontWeight.Bold
+        else -> FontWeight.SemiBold
+    }
+    val sizeScale = (moneyStyle?.sizeScalePct ?: 100).coerceIn(85, 120) / 100f
+    val baseSize = if (fontSize != TextUnit.Unspecified) fontSize else style.fontSize
+    val resolvedSize = if (baseSize != TextUnit.Unspecified && moneyStyle != null && moneyStyle.sizeScalePct != 100) {
+        (baseSize.value * sizeScale).sp
+    } else {
+        fontSize
+    }
+    val resolvedLetterSpacing = when (moneyStyle?.letterSpacing) {
+        "tight" -> (-0.5).sp
+        "wide" -> 0.8.sp
+        else -> style.letterSpacing
+    }
+    val roleOverrideHex = when (role) {
+        MoneyDisplayRole.NET_WORTH -> moneyStyle?.netWorthColorHex
+        MoneyDisplayRole.INCOME -> moneyStyle?.incomeColorHex
+        MoneyDisplayRole.EXPENSE -> moneyStyle?.expenseColorHex
+        MoneyDisplayRole.SAVINGS -> moneyStyle?.savingsColorHex
+        MoneyDisplayRole.BALANCE -> moneyStyle?.balanceColorHex
+        null -> null
+    }
+    val resolvedColor = if (!roleOverrideHex.isNullOrBlank()) {
+        parseHexColorOrDefault(roleOverrideHex, color)
+    } else {
+        color
+    }
+
+    val effectiveStyle = style.copy(
+        fontFeatureSettings = "tnum",
+        fontFamily = if (moneyStyle != null) resolvedFontFamily else style.fontFamily,
+        letterSpacing = resolvedLetterSpacing,
+        brush = if (moneyStyle?.treatment == "gradient") {
+            Brush.horizontalGradient(listOf(resolvedColor, resolvedColor.copy(alpha = 0.72f), Color.White.copy(alpha = 0.85f)))
+        } else null,
+        shadow = if (moneyStyle?.treatment == "glass_glow") {
+            Shadow(color = resolvedColor.copy(alpha = 0.45f), offset = Offset(0f, 2f), blurRadius = 12f)
+        } else style.shadow
+    )
+
     Text(
         text = com.tracmio.app.data.MoneyPaise.formatCurrency(displayValue, currencySymbol, stealth, mask),
-        style = style.copy(fontFeatureSettings = "tnum"),
-        fontWeight = fontWeight,
-        fontSize = fontSize,
-        color = color,
+        style = effectiveStyle,
+        fontWeight = resolvedWeight,
+        fontSize = resolvedSize,
+        color = resolvedColor,
         maxLines = maxLines,
         modifier = modifier
     )

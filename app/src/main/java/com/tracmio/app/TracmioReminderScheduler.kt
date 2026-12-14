@@ -32,7 +32,7 @@ object TracmioReminderScheduler {
         context: Context,
         hour: Int = 21,
         minute: Int = 0,
-        userName: String = "Charan"
+        userName: String = "Friend"
     ) {
         ensureChannel(context)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return

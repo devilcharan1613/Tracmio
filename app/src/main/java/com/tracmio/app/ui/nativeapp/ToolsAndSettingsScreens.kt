@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -84,7 +86,14 @@ fun PendingRefundsScreen(
         if (state.pendingRefunds.isEmpty()) {
             item {
                 LiquidGlassComponents(settings = settings, palette = palette) {
-                    Text("No pending refunds right now. Add returns or cancelled UPI orders to credit them when received.", color = palette.textSecondary)
+                    TracmioEmptyStateCard(
+                        icon = Icons.Rounded.CheckCircleOutline,
+                        title = "You're all caught up",
+                        subtitle = "No refunds waiting right now. Add any returns or cancelled UPI orders above to track them back to your wallet.",
+                        palette = palette,
+                        accent = Color(0xFF34D399),
+                        compact = true
+                    )
                 }
             }
         } else {
@@ -1380,7 +1389,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onNavigate: (String) -> Unit
 ) {
-    var editName by remember(settings.userName) { mutableStateOf(settings.userName.ifBlank { "Charan" }) }
+    var editName by remember(settings.userName) { mutableStateOf(settings.userName) }
     var editCurrency by remember(settings.currencySymbol) { mutableStateOf(settings.currencySymbol.ifBlank { "₹" }) }
     var remHour by remember(state.dailyReminderHour) { mutableIntStateOf(state.dailyReminderHour) }
     var remMinute by remember(state.dailyReminderMinute) { mutableIntStateOf(state.dailyReminderMinute) }
@@ -1456,7 +1465,7 @@ fun SettingsScreen(
                     onClick = {
                         viewModel.updateSettings {
                             it.copy(
-                                userName = editName.trim().ifBlank { "Charan" },
+                                userName = editName.trim(),
                                 currencySymbol = editCurrency.trim().ifBlank { "₹" }
                             )
                         }
@@ -1484,7 +1493,9 @@ fun SettingsScreen(
                             .background(if (!isLightMode) palette.primary else palette.surface)
                             .border(1.dp, if (!isLightMode) palette.primary else palette.surfaceBorder, RoundedCornerShape(12.dp))
                             .clickable {
-                                if (isLightMode) viewModel.updateSettings { it.copy(themePreset = "dark") }
+                                if (isLightMode || !settings.activeCustomThemeId.isNullOrBlank()) {
+                                    viewModel.updateSettings { it.copy(themePreset = "dark", activeCustomThemeId = null) }
+                                }
                             }
                             .padding(vertical = 8.dp)
                             .testTag("settings_mode_dark_button")
@@ -1499,7 +1510,7 @@ fun SettingsScreen(
                             .background(if (isLightMode) palette.primary else palette.surface)
                             .border(1.dp, if (isLightMode) palette.primary else palette.surfaceBorder, RoundedCornerShape(12.dp))
                             .clickable {
-                                viewModel.updateSettings { it.copy(themePreset = "light") }
+                                viewModel.updateSettings { it.copy(themePreset = "light", activeCustomThemeId = null) }
                             }
                             .padding(vertical = 8.dp)
                             .testTag("settings_mode_light_button")
@@ -1811,7 +1822,7 @@ fun SettingsScreen(
             title = { Text("🚨 Final Confirmation", fontWeight = FontWeight.ExtraBold, color = Color(0xFFFB7185)) },
             text = {
                 Text(
-                    "Are you completely sure? All encrypted records will be wiped and starter Cash & Bank accounts restored.",
+                    "Are you completely sure? All encrypted records will be wiped cleanly to an empty vault.",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textPrimary
                 )
@@ -1911,10 +1922,13 @@ fun ThemesStudioScreen(
     palette: ThemePalette,
     viewModel: NativeTracmioViewModel,
     hostCallbacks: NativeHostCallbacks,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenIconStudio: () -> Unit = {}
 ) {
     var primaryHexInput by remember(settings.customPrimaryHex) { mutableStateOf(settings.customPrimaryHex) }
     var secondaryHexInput by remember(settings.customSecondaryHex) { mutableStateOf(settings.customSecondaryHex) }
+    var showMoneyStudio by remember { mutableStateOf(false) }
+    var showPersonalPhotoStudio by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("themes_studio_screen"),
@@ -1971,18 +1985,22 @@ fun ThemesStudioScreen(
                                 )
                             }
                         }
-                        Text(
-                            "${settings.currencySymbol}42,850",
-                            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                            fontWeight = FontWeight.ExtraBold,
-                            color = palette.textPrimary
+                        AnimatedCurrencyText(
+                            targetValue = 42850.0,
+                            currencySymbol = settings.currencySymbol,
+                            stealth = false,
+                            mask = false,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = palette.textPrimary,
+                            settings = settings,
+                            role = MoneyDisplayRole.NET_WORTH
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(shape = RoundedCornerShape(12.dp), color = palette.surfaceElevated) {
                                 Text("+ Income", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, color = palette.primary, fontWeight = FontWeight.Bold)
                             }
                             Surface(shape = RoundedCornerShape(12.dp), color = palette.surfaceElevated) {
-                                Text("Scale ${(settings.uiScale * 100).toInt()}%", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, color = palette.textPrimary, fontWeight = FontWeight.Bold)
+                                Text("UI ${"%.1f".format(settings.uiScaleLevel)} (${(settings.uiScale * 100).toInt()}%)", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, color = palette.textPrimary, fontWeight = FontWeight.Bold)
                             }
                             Surface(shape = RoundedCornerShape(12.dp), color = palette.surfaceElevated) {
                                 Text("Blur ${settings.wallpaperBlurDp.toInt()}px", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall, color = palette.secondary, fontWeight = FontWeight.Bold)
@@ -1993,7 +2011,37 @@ fun ThemesStudioScreen(
             }
         }
 
-        // 11 Themes (10 Presets + Custom Neon) + Quick Dark/Light Toggle
+        // Studio Quick Launchers (Money Typography, Personal Photo, 48-Icon Studio)
+        item {
+            LiquidGlassComponents(settings = settings, palette = palette) {
+                Text("✨ Design & Identity Studios", fontWeight = FontWeight.ExtraBold, color = palette.primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { showMoneyStudio = true },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).testTag("themes_open_money_studio_button")
+                    ) {
+                        Text("Money Fonts", color = palette.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = { showPersonalPhotoStudio = true },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).testTag("themes_open_photo_studio_button")
+                    ) {
+                        Text("Photo Avatar", color = palette.secondary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = onOpenIconStudio,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).testTag("themes_open_icon_studio_button")
+                    ) {
+                        Text("48 Icons", color = palette.textPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        // 15 Themes (11 Tracmio Original + 4 Apple Liquid Glass) + Quick Dark/Light Toggle
         item {
             LiquidGlassComponents(settings = settings, palette = palette) {
                 Text("🎨 Color Themes (${ThemePresets.ALL_THEMES.size} Presets)", fontWeight = FontWeight.ExtraBold, color = palette.primary)
@@ -2007,7 +2055,7 @@ fun ThemesStudioScreen(
                             .background(if (!isLightMode) palette.primary else palette.surface)
                             .border(1.dp, if (!isLightMode) palette.primary else palette.surfaceBorder, RoundedCornerShape(12.dp))
                             .clickable {
-                                if (isLightMode) viewModel.updateSettings { it.copy(themePreset = "dark") }
+                                if (isLightMode) viewModel.updateSettings { it.copy(themePreset = "dark", activeCustomThemeId = null) }
                             }
                             .padding(vertical = 8.dp)
                             .testTag("themes_mode_dark_button")
@@ -2022,7 +2070,7 @@ fun ThemesStudioScreen(
                             .background(if (isLightMode) palette.primary else palette.surface)
                             .border(1.dp, if (isLightMode) palette.primary else palette.surfaceBorder, RoundedCornerShape(12.dp))
                             .clickable {
-                                viewModel.updateSettings { it.copy(themePreset = "light") }
+                                viewModel.updateSettings { it.copy(themePreset = "light", activeCustomThemeId = null) }
                             }
                             .padding(vertical = 8.dp)
                             .testTag("themes_mode_light_button")
@@ -2030,15 +2078,44 @@ fun ThemesStudioScreen(
                         Text("☀️ Light Mode", style = MaterialTheme.typography.labelSmall, color = if (isLightMode) palette.background else palette.textPrimary, fontWeight = FontWeight.ExtraBold)
                     }
                 }
+                Text("Tracmio Original (${ThemePresets.ORIGINAL_THEMES.size})", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.Bold)
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemePresets.ALL_THEMES.forEach { t ->
-                        val sel = settings.themePreset == t.id
+                    ThemePresets.ORIGINAL_THEMES.forEach { t ->
+                        val sel = settings.activeCustomThemeId == null && settings.themePreset == t.id
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(t.backgroundMid)
                                 .border(if (sel) 2.dp else 1.dp, if (sel) t.primary else t.surfaceBorder, RoundedCornerShape(14.dp))
-                                .clickable { viewModel.updateSettings { it.copy(themePreset = t.id) } }
+                                .clickable { viewModel.updateSettings { it.copy(themePreset = t.id, activeCustomThemeId = null) } }
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                .testTag("theme_preset_${t.id}")
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(t.primary))
+                                Text(t.displayName, style = MaterialTheme.typography.labelSmall, color = t.textPrimary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+                Text("Apple Liquid Glass (${ThemePresets.APPLE_THEMES.size})", style = MaterialTheme.typography.labelSmall, color = palette.secondary, fontWeight = FontWeight.Bold)
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemePresets.APPLE_THEMES.forEach { t ->
+                        val sel = settings.activeCustomThemeId == null && settings.themePreset == t.id
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(t.backgroundMid)
+                                .border(if (sel) 2.dp else 1.dp, if (sel) t.primary else t.surfaceBorder, RoundedCornerShape(14.dp))
+                                .clickable {
+                                    viewModel.updateSettings {
+                                        it.copy(
+                                            themePreset = t.id,
+                                            activeCustomThemeId = null,
+                                            liquidGlass = it.liquidGlass.copy(enabled = true)
+                                        )
+                                    }
+                                }
                                 .padding(horizontal = 12.dp, vertical = 10.dp)
                                 .testTag("theme_preset_${t.id}")
                         ) {
@@ -2193,10 +2270,148 @@ fun ThemesStudioScreen(
                         Text("✕ Remove Custom Photo", color = Color(0xFFFB7185), fontWeight = FontWeight.Bold)
                     }
                 }
+                // Saved Custom Themes Studio (Starers + Edit + Duplicate + Import/Export JSON)
+                SavedCustomThemesCard(
+                    settings = settings,
+                    palette = palette,
+                    viewModel = viewModel,
+                    hostCallbacks = hostCallbacks
+                )
             }
         }
 
-        // Apple-style Capsule Sliders +1/-1 + Sensor Parallax + Replay Welcome
+        // Apple Liquid Glass Selective Engine
+        item {
+            val lg = settings.liquidGlass
+            LiquidGlassComponents(settings = settings, palette = palette) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("🫧 Apple Liquid Glass Engine", fontWeight = FontWeight.ExtraBold, color = palette.primary)
+                        Text("Selective surface glass speculars, blur & tint opacity", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                    }
+                    Switch(
+                        checked = lg.enabled,
+                        onCheckedChange = { enabled ->
+                            viewModel.updateSettings { it.copy(liquidGlass = it.liquidGlass.copy(enabled = enabled)) }
+                        },
+                        modifier = Modifier.testTag("themes_liquid_glass_switch")
+                    )
+                }
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        Triple("Icons", lg.icons) { b: Boolean -> viewModel.updateSettings { it.copy(liquidGlass = it.liquidGlass.copy(icons = b)) } },
+                        Triple("Dashboard", lg.dashboardCards) { b: Boolean -> viewModel.updateSettings { it.copy(liquidGlass = it.liquidGlass.copy(dashboardCards = b)) } },
+                        Triple("Transactions", lg.transactionCards) { b: Boolean -> viewModel.updateSettings { it.copy(liquidGlass = it.liquidGlass.copy(transactionCards = b)) } },
+                        Triple("Nav Dock", lg.navigation) { b: Boolean -> viewModel.updateSettings { it.copy(liquidGlass = it.liquidGlass.copy(navigation = b)) } },
+                        Triple("Surfaces", lg.surfaces) { b: Boolean -> viewModel.updateSettings { it.copy(liquidGlass = it.liquidGlass.copy(surfaces = b)) } }
+                    ).forEach { (label, active, onToggle) ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (active) palette.primary.copy(alpha = 0.22f) else palette.surface)
+                                .border(1.dp, if (active) palette.primary else palette.surfaceBorder, RoundedCornerShape(12.dp))
+                                .clickable { onToggle(!active) }
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Text("${if (active) "✓ " else ""}$label", style = MaterialTheme.typography.labelSmall, color = if (active) palette.primary else palette.textSecondary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                LiquidCapsuleSlider(
+                    label = "Liquid Glass Blur",
+                    value = lg.blurPx.toFloat(),
+                    valueRange = 0f..32f,
+                    displayText = "${lg.blurPx}px",
+                    palette = palette,
+                    onValueChange = { v -> viewModel.updateSettings { it.copy(liquidGlass = it.liquidGlass.copy(blurPx = v.toInt().coerceIn(0, 32))) } },
+                    onStepMinus = { viewModel.updateSettings { it.copy(liquidGlass = it.liquidGlass.copy(blurPx = (it.liquidGlass.blurPx - 2).coerceAtLeast(0))) } },
+                    onStepPlus = { viewModel.updateSettings { it.copy(liquidGlass = it.liquidGlass.copy(blurPx = (it.liquidGlass.blurPx + 2).coerceAtMost(32))) } }
+                )
+                LiquidCapsuleSlider(
+                    label = "Liquid Glass Tint Opacity",
+                    value = lg.tintOpacity.toFloat(),
+                    valueRange = 40f..96f,
+                    displayText = "${lg.tintOpacity}%",
+                    palette = palette,
+                    onValueChange = { v -> viewModel.updateSettings { it.copy(liquidGlass = it.liquidGlass.copy(tintOpacity = v.toInt().coerceIn(40, 96))) } },
+                    onStepMinus = { viewModel.updateSettings { it.copy(liquidGlass = it.liquidGlass.copy(tintOpacity = (it.liquidGlass.tintOpacity - 4).coerceAtLeast(40))) } },
+                    onStepPlus = { viewModel.updateSettings { it.copy(liquidGlass = it.liquidGlass.copy(tintOpacity = (it.liquidGlass.tintOpacity + 4).coerceAtMost(96))) } }
+                )
+            }
+        }
+
+        // Card Geometry (Size, Shape, Radius, Border Width, Border Opacity)
+        item {
+            LiquidGlassComponents(settings = settings, palette = palette) {
+                Text("📐 Card Geometry & Borders", fontWeight = FontWeight.ExtraBold, color = palette.primary)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("compact" to "Compact", "standard" to "Standard", "large" to "Large").forEach { (id, label) ->
+                        val sel = settings.cardSize == id
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                .background(if (sel) palette.primary else palette.surface)
+                                .clickable { viewModel.updateSettings { it.copy(cardSize = id) } }
+                                .padding(vertical = 8.dp)
+                        ) {
+                            Text(label, style = MaterialTheme.typography.labelSmall, color = if (sel) palette.background else palette.textPrimary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("squircle" to "Squircle", "rounded" to "Rounded", "pill" to "Soft Pill").forEach { (id, label) ->
+                        val sel = settings.cardShape == id
+                        val presetRadius = when (id) {
+                            "rounded" -> 14
+                            "pill" -> 28
+                            else -> 22
+                        }
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                .background(if (sel) palette.secondary.copy(alpha = 0.24f) else palette.surface)
+                                .border(1.dp, if (sel) palette.secondary else palette.surfaceBorder, RoundedCornerShape(12.dp))
+                                .clickable { viewModel.updateSettings { it.copy(cardShape = id, cardRadiusPx = presetRadius) } }
+                                .padding(vertical = 8.dp)
+                        ) {
+                            Text(label, style = MaterialTheme.typography.labelSmall, color = if (sel) palette.secondary else palette.textPrimary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                LiquidCapsuleSlider(
+                    label = "Corner Radius",
+                    value = settings.cardRadiusPx.toFloat(),
+                    valueRange = 8f..32f,
+                    displayText = "${settings.cardRadiusPx}px",
+                    palette = palette,
+                    onValueChange = { v -> viewModel.updateSettings { it.copy(cardRadiusPx = v.toInt().coerceIn(8, 32)) } },
+                    onStepMinus = { viewModel.updateSettings { it.copy(cardRadiusPx = (it.cardRadiusPx - 2).coerceAtLeast(8)) } },
+                    onStepPlus = { viewModel.updateSettings { it.copy(cardRadiusPx = (it.cardRadiusPx + 2).coerceAtMost(32)) } }
+                )
+                LiquidCapsuleSlider(
+                    label = "Border Thickness",
+                    value = settings.cardBorderWidthPx,
+                    valueRange = 0.8f..3.0f,
+                    displayText = "${"%.1f".format(settings.cardBorderWidthPx)}px",
+                    palette = palette,
+                    onValueChange = { v -> viewModel.updateSettings { it.copy(cardBorderWidthPx = v.coerceIn(0.8f, 3.0f)) } },
+                    onStepMinus = { viewModel.updateSettings { it.copy(cardBorderWidthPx = (it.cardBorderWidthPx - 0.2f).coerceAtLeast(0.8f)) } },
+                    onStepPlus = { viewModel.updateSettings { it.copy(cardBorderWidthPx = (it.cardBorderWidthPx + 0.2f).coerceAtMost(3.0f)) } }
+                )
+                LiquidCapsuleSlider(
+                    label = "Border Opacity",
+                    value = settings.cardBorderOpacity.toFloat(),
+                    valueRange = 10f..90f,
+                    displayText = "${settings.cardBorderOpacity}%",
+                    palette = palette,
+                    onValueChange = { v -> viewModel.updateSettings { it.copy(cardBorderOpacity = v.toInt().coerceIn(10, 90)) } },
+                    onStepMinus = { viewModel.updateSettings { it.copy(cardBorderOpacity = (it.cardBorderOpacity - 5).coerceAtLeast(10)) } },
+                    onStepPlus = { viewModel.updateSettings { it.copy(cardBorderOpacity = (it.cardBorderOpacity + 5).coerceAtMost(90)) } }
+                )
+            }
+        }
+
+        // Apple-style Capsule Sliders + UI Scale 3.0..7.0 + Sensor Parallax + Replay Welcome
         item {
             LiquidGlassComponents(settings = settings, palette = palette) {
                 Text("🎛️ Glass Optics & UI Scale", fontWeight = FontWeight.ExtraBold, color = palette.primary)
@@ -2233,14 +2448,51 @@ fun ThemesStudioScreen(
                     onStepPlus = { viewModel.updateSettings { it.copy(glowIntensity = (it.glowIntensity + 0.01f).coerceAtMost(1.2f)) } }
                 )
                 LiquidCapsuleSlider(
-                    label = "UI Scale",
-                    value = settings.uiScale,
-                    valueRange = 0.8f..1.3f,
-                    displayText = "${(settings.uiScale * 100).toInt()}%",
+                    label = "UI Scale Level (3.0 - 7.0)",
+                    value = settings.uiScaleLevel,
+                    valueRange = 3.0f..7.0f,
+                    displayText = "${"%.1f".format(settings.uiScaleLevel)} (${(uiScaleFromLevel(settings.uiScaleLevel) * 100).toInt()}%)",
                     palette = palette,
-                    onValueChange = { v -> viewModel.updateSettings { it.copy(uiScale = v) } },
-                    onStepMinus = { viewModel.updateSettings { it.copy(uiScale = (it.uiScale - 0.01f).coerceAtLeast(0.8f)) } },
-                    onStepPlus = { viewModel.updateSettings { it.copy(uiScale = (it.uiScale + 0.01f).coerceAtMost(1.3f)) } }
+                    onValueChange = { level ->
+                        val clamped = level.coerceIn(3.0f, 7.0f)
+                        viewModel.updateSettings { it.copy(uiScaleLevel = clamped, uiScale = uiScaleFromLevel(clamped)) }
+                    },
+                    onStepMinus = {
+                        viewModel.updateSettings {
+                            val next = (it.uiScaleLevel - 0.5f).coerceAtLeast(3.0f)
+                            it.copy(uiScaleLevel = next, uiScale = uiScaleFromLevel(next))
+                        }
+                    },
+                    onStepPlus = {
+                        viewModel.updateSettings {
+                            val next = (it.uiScaleLevel + 0.5f).coerceAtMost(7.0f)
+                            it.copy(uiScaleLevel = next, uiScale = uiScaleFromLevel(next))
+                        }
+                    }
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { viewModel.updateSettings { it.copy(uiScaleLevel = 5.5f, uiScale = uiScaleFromLevel(5.5f)) } },
+                        modifier = Modifier.weight(1f).testTag("themes_ui_scale_55_button")
+                    ) {
+                        Text("5.5 Cozy", color = palette.primary, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedButton(
+                        onClick = { viewModel.updateSettings { it.copy(uiScaleLevel = 5.0f, uiScale = uiScaleFromLevel(5.0f)) } },
+                        modifier = Modifier.weight(1f).testTag("themes_ui_scale_reset_button")
+                    ) {
+                        Text("Reset (5.0)", color = palette.textSecondary, fontWeight = FontWeight.Bold)
+                    }
+                }
+                LiquidCapsuleSlider(
+                    label = "Aurora Parallax Depth",
+                    value = settings.parallaxIntensity.toFloat(),
+                    valueRange = 0f..150f,
+                    displayText = "${settings.parallaxIntensity}%",
+                    palette = palette,
+                    onValueChange = { v -> viewModel.updateSettings { it.copy(parallaxIntensity = v.toInt().coerceIn(0, 150)) } },
+                    onStepMinus = { viewModel.updateSettings { it.copy(parallaxIntensity = (it.parallaxIntensity - 10).coerceAtLeast(0)) } },
+                    onStepPlus = { viewModel.updateSettings { it.copy(parallaxIntensity = (it.parallaxIntensity + 10).coerceAtMost(150)) } }
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -2261,6 +2513,28 @@ fun ThemesStudioScreen(
                 }
             }
         }
+    }
+
+    if (showMoneyStudio) {
+        MoneyTypographyDialog(
+            settings = settings,
+            palette = palette,
+            onUpdate = { nextStyle ->
+                viewModel.updateSettings { it.copy(moneyStyle = nextStyle) }
+                viewModel.postStatus("Money typography style updated")
+            },
+            onDismiss = { showMoneyStudio = false }
+        )
+    }
+
+    if (showPersonalPhotoStudio) {
+        PersonalPhotoDialog(
+            settings = settings,
+            palette = palette,
+            hostCallbacks = hostCallbacks,
+            viewModel = viewModel,
+            onDismiss = { showPersonalPhotoStudio = false }
+        )
     }
 }
 

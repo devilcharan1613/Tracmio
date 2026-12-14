@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -13,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
@@ -25,6 +27,10 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.DashboardCustomize
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -108,6 +114,7 @@ fun DashboardScreen(
     val curr = settings.currencySymbol
     val mask = settings.privacyMaskActive
     val stealth = settings.stealthModeActive
+    val haptics = rememberTracmioHaptics()
 
     val pace = remember(state.accounts, state.transactions, state.budgets) {
         NativeIntelligenceCalculators.computeMonthlyPace(state.accounts, state.transactions, state.budgets)
@@ -269,15 +276,14 @@ fun DashboardScreen(
         if (visibleCards.isEmpty()) {
             item(key = "dashboard_empty_customized") {
                 LiquidGlassComponents(settings = settings, palette = palette) {
-                    Text("All dashboard cards are hidden.", fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
-                    Text("Tap Customize or Restore Default Layout to show cards again.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
-                    Button(
-                        onClick = { viewModel.resetDashboardCustomization() },
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Restore Default Dashboard", color = palette.background, fontWeight = FontWeight.ExtraBold)
-                    }
+                    TracmioEmptyStateCard(
+                        icon = Icons.Rounded.DashboardCustomize,
+                        title = "Your home screen is clear",
+                        subtitle = "Turn on the cards you love to craft your personal money hub.",
+                        palette = palette,
+                        actionLabel = "Restore Default Layout",
+                        onAction = { viewModel.resetDashboardCustomization() }
+                    )
                 }
             }
         }
@@ -299,6 +305,7 @@ fun DashboardScreen(
                         monthlyIncome = MoneyPaise.toRupees(monthlyIncomePaise),
                         monthlyExpense = MoneyPaise.toRupees(monthlyExpensePaise),
                         monthlySavings = MoneyPaise.toRupees(monthlyIncomePaise - monthlyExpensePaise),
+                        settings = settings,
                         palette = palette,
                         curr = curr,
                         stealth = stealth,
@@ -318,12 +325,17 @@ fun DashboardScreen(
                                     Text("🛡️", fontSize = 15.sp)
                                     Text("SAFE TO SPEND", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                                 }
-                                Text(
-                                    MoneyPaise.formatCurrency(safeToSpend.dailyAllowance, curr, stealth, mask),
+                                AnimatedCurrencyText(
+                                    targetValue = safeToSpend.dailyAllowance,
+                                    currencySymbol = curr,
+                                    stealth = stealth,
+                                    mask = mask,
                                     style = MaterialTheme.typography.titleMedium,
                                     color = palette.primary,
                                     fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    settings = settings,
+                                    role = MoneyDisplayRole.BALANCE
                                 )
                                 Text("Per day · ${safeToSpend.remainingDaysInMonth} days left", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
                             }
@@ -400,12 +412,17 @@ fun DashboardScreen(
                     )
                     LiquidGlassComponents(settings = settings, palette = palette, modifier = Modifier.testTag("dashboard_monthly_spending")) {
                         Text("MONTHLY SPENDING", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                        Text(
-                            MoneyPaise.formatCurrency(MoneyPaise.toRupees(monthlyExpensePaise), curr, stealth, mask),
+                        AnimatedCurrencyText(
+                            targetValue = MoneyPaise.toRupees(monthlyExpensePaise),
+                            currencySymbol = curr,
+                            stealth = stealth,
+                            mask = mask,
                             style = MaterialTheme.typography.titleLarge,
                             color = palette.textPrimary,
                             fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1
+                            maxLines = 1,
+                            settings = settings,
+                            role = MoneyDisplayRole.EXPENSE
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -459,7 +476,8 @@ fun DashboardScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 if (monthlyCategoryTotals.isEmpty()) {
-                                    Text("No expenses this month", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                    Text("Quiet month so far ✨", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                                    Text("Your category mix appears here as you log expenses.", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                                 } else {
                                     monthlyCategoryTotals.forEachIndexed { index, entry ->
                                         val percent = if (monthlyExpensePaise > 0L) {
@@ -494,7 +512,18 @@ fun DashboardScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(MoneyPaise.formatCurrency(income, curr, stealth, mask), style = MaterialTheme.typography.labelSmall, color = palette.textPrimary, fontWeight = FontWeight.Bold, maxLines = 1)
+                                AnimatedCurrencyText(
+                                    targetValue = income,
+                                    currencySymbol = curr,
+                                    stealth = stealth,
+                                    mask = mask,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    settings = settings,
+                                    role = MoneyDisplayRole.INCOME
+                                )
                                 Box(
                                     modifier = Modifier.fillMaxWidth().height(64.dp),
                                     contentAlignment = Alignment.BottomCenter
@@ -510,7 +539,18 @@ fun DashboardScreen(
                                 Text("Inflow", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                             }
                             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(MoneyPaise.formatCurrency(expense, curr, stealth, mask), style = MaterialTheme.typography.labelSmall, color = palette.textPrimary, fontWeight = FontWeight.Bold, maxLines = 1)
+                                AnimatedCurrencyText(
+                                    targetValue = expense,
+                                    currencySymbol = curr,
+                                    stealth = stealth,
+                                    mask = mask,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    settings = settings,
+                                    role = MoneyDisplayRole.EXPENSE
+                                )
                                 Box(
                                     modifier = Modifier.fillMaxWidth().height(64.dp),
                                     contentAlignment = Alignment.BottomCenter
@@ -538,7 +578,7 @@ fun DashboardScreen(
                         ) {
                             Text("QUICK ACTIONS", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary, fontWeight = FontWeight.ExtraBold)
                             TextButton(onClick = { onNavigate("tools_hub") }) {
-                                Text("See All (28)  ›", color = palette.primary, style = MaterialTheme.typography.labelSmall)
+                                Text("See All (${ALL_TOOLS_CATALOG.size})  ›", color = palette.primary, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                         val actions = listOf(
@@ -562,13 +602,18 @@ fun DashboardScreen(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             actions.forEachIndexed { index, (label, route, icon) ->
+                                val actionInteraction = remember { MutableInteractionSource() }
                                 Column(
-                                    modifier = Modifier.weight(1f).testTag("dashboard_action_$route"),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .tactilePressScale(actionInteraction, pressedScale = 0.90f)
+                                        .testTag("dashboard_action_$route"),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Box(
-                                        modifier = Modifier.clickable {
+                                        modifier = Modifier.clickable(interactionSource = actionInteraction, indication = null) {
+                                            haptics.tap()
                                             when (route) {
                                                 "add" -> onQuickAdd()
                                                 "transfer" -> onQuickTransfer()
@@ -577,12 +622,22 @@ fun DashboardScreen(
                                         }.testTag("dashboard_action_${route}_button"),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        GlassBadge3D(
-                                            icon = icon,
-                                            accent = actionColors[index].first(),
-                                            sizeDp = 42.dp,
-                                            contentDescription = label
-                                        )
+                                        if (settings.liquidGlass.icons) {
+                                            TracmioIconBadge(
+                                                iconId = route,
+                                                settings = settings,
+                                                accent = actionColors[index].first(),
+                                                sizeDp = 42.dp,
+                                                contentDescription = label
+                                            )
+                                        } else {
+                                            GlassBadge3D(
+                                                icon = icon,
+                                                accent = actionColors[index].first(),
+                                                sizeDp = 42.dp,
+                                                contentDescription = label
+                                            )
+                                        }
                                     }
                                     Text(label, style = MaterialTheme.typography.labelSmall, color = palette.textPrimary, maxLines = 1)
                                 }
@@ -599,8 +654,16 @@ fun DashboardScreen(
                             TextButton(onClick = { onNavigate("goals") }) { Text("View all →", color = palette.primary) }
                         }
                         if (goals.isEmpty()) {
-                            Text("No savings goals yet. Create a goal to track progress here.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
-                            TextButton(onClick = { onNavigate("goals") }) { Text("Create a goal", color = palette.primary) }
+                            TracmioEmptyStateCard(
+                                icon = Icons.Rounded.Flag,
+                                title = "Give your savings a name",
+                                subtitle = "Pick a dream trip, gadget, or rainy-day fund and watch it grow.",
+                                palette = palette,
+                                accent = Color(0xFF34D399),
+                                actionLabel = "Start a Goal",
+                                onAction = { onNavigate("goals") },
+                                compact = true
+                            )
                         } else {
                             goals.forEach { goal ->
                                 val targetPaise = if (goal.targetPaise > 0L) goal.targetPaise else MoneyPaise.toPaise(goal.targetAmount.coerceAtLeast(0.0))
@@ -634,7 +697,16 @@ fun DashboardScreen(
                             TextButton(onClick = { onNavigate("subscriptions") }) { Text("Manage →", color = palette.primary) }
                         }
                         if (upcoming.isEmpty() && pendingReminders == 0) {
-                            Text("No upcoming bills or pending reminders.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                            TracmioEmptyStateCard(
+                                icon = Icons.Rounded.CheckCircleOutline,
+                                title = "You're all caught up",
+                                subtitle = "No bills or reminders due right now. Enjoy the peace of mind.",
+                                palette = palette,
+                                accent = Color(0xFF38BDF8),
+                                actionLabel = "Add a Bill",
+                                onAction = { onNavigate("subscriptions") },
+                                compact = true
+                            )
                         } else {
                             upcoming.forEach { bill ->
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -669,7 +741,15 @@ fun DashboardScreen(
                             )
                         }
                         if (recentTxns.isEmpty()) {
-                            Text("No transactions yet. Tap + Add or a 1-Tap Chip below.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                            TracmioEmptyStateCard(
+                                icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                                title = "Ready for your first entry",
+                                subtitle = "Tap below or use a 1-Tap chip to log a spend in seconds.",
+                                palette = palette,
+                                actionLabel = "+ Log Now",
+                                onAction = onQuickAdd,
+                                compact = true
+                            )
                         } else {
                             recentTxns.forEachIndexed { idx, tx ->
                                 val isInc = tx.type.equals("INCOME", true) || tx.type.equals("TRANSFER_IN", true) || tx.type.equals("BORROW", true)
@@ -1079,12 +1159,16 @@ private fun DashboardHeroBalanceCard(
     monthlyIncome: Double,
     monthlyExpense: Double,
     monthlySavings: Double,
+    settings: LiquidGlassSettings,
     palette: ThemePalette,
     curr: String,
     stealth: Boolean,
     mask: Boolean
 ) {
-    val heroShape = RoundedCornerShape(26.dp)
+    val heroCorner = settings.cardRadiusPx.coerceIn(14, 32).dp
+    val heroShape = RoundedCornerShape(heroCorner)
+    val heroLiquid = settings.liquidGlass.enabled && settings.liquidGlass.dashboardCards
+    val heroAlpha = if (heroLiquid) (settings.liquidGlass.tintOpacity / 100f).coerceIn(0.45f, 0.96f) else 0.92f
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1097,12 +1181,13 @@ private fun DashboardHeroBalanceCard(
             .clip(heroShape)
             .background(
                 Brush.linearGradient(
-                    if (palette.isLight) listOf(palette.surfaceElevated, palette.surface)
+                    if (palette.isLight) listOf(palette.surfaceElevated.copy(alpha = heroAlpha), palette.surface.copy(alpha = heroAlpha))
+                    else if (heroLiquid) listOf(palette.surfaceElevated.copy(alpha = heroAlpha), palette.backgroundMid.copy(alpha = heroAlpha))
                     else listOf(Color(0xE9103A36), Color(0xE9072029), Color(0xE90B3B32))
                 )
             )
             .border(
-                width = 1.5.dp,
+                width = settings.cardBorderWidthPx.coerceIn(0.8f, 3.0f).dp,
                 brush = Brush.linearGradient(
                     if (palette.isLight) {
                         listOf(palette.primary.copy(alpha = 0.65f), palette.secondary.copy(alpha = 0.45f))
@@ -1116,13 +1201,27 @@ private fun DashboardHeroBalanceCard(
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = "NET WORTH",
-            style = MaterialTheme.typography.labelMedium,
-            color = palette.textSecondary,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 1.2.sp
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "NET WORTH",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.textSecondary,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.2.sp
+            )
+            if (!settings.personalPhoto.localPath.isNullOrBlank() && settings.personalPhoto.showInNetWorthCard) {
+                PersonalPhotoAvatar(
+                    photo = settings.personalPhoto,
+                    sizeDp = 30.dp,
+                    accent = palette.primary,
+                    contentDescription = "Personal photo avatar"
+                )
+            }
+        }
         AnimatedCurrencyText(
             targetValue = netWorth,
             currencySymbol = curr,
@@ -1132,6 +1231,8 @@ private fun DashboardHeroBalanceCard(
             fontSize = 34.sp,
             fontWeight = FontWeight.ExtraBold,
             color = palette.textPrimary,
+            settings = settings,
+            role = MoneyDisplayRole.NET_WORTH,
             modifier = Modifier.testTag("dashboard_net_worth_value")
         )
         HorizontalDivider(color = palette.surfaceBorder.copy(alpha = 0.75f), thickness = 1.dp)
@@ -1145,7 +1246,11 @@ private fun DashboardHeroBalanceCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                GlassBadge3D(Icons.Default.ArrowDownward, Color(0xFF34D399), 26.dp, "Income")
+                if (settings.liquidGlass.icons) {
+                    TracmioIconBadge("income", settings, Color(0xFF34D399), sizeDp = 26.dp, contentDescription = "Income")
+                } else {
+                    GlassBadge3D(Icons.Default.ArrowDownward, Color(0xFF34D399), 26.dp, "Income")
+                }
                 Text("Income", modifier = Modifier.testTag("dashboard_hero_income_label"), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
                 AnimatedCurrencyText(
                     targetValue = monthlyIncome,
@@ -1157,6 +1262,8 @@ private fun DashboardHeroBalanceCard(
                     fontWeight = FontWeight.ExtraBold,
                     color = palette.textPrimary,
                     maxLines = 1,
+                    settings = settings,
+                    role = MoneyDisplayRole.INCOME,
                     modifier = Modifier.testTag("dashboard_hero_income_value")
                 )
             }
@@ -1166,7 +1273,11 @@ private fun DashboardHeroBalanceCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                GlassBadge3D(Icons.Default.ArrowUpward, Color(0xFFFB7185), 26.dp, "Expenses")
+                if (settings.liquidGlass.icons) {
+                    TracmioIconBadge("expense", settings, Color(0xFFFB7185), sizeDp = 26.dp, contentDescription = "Expenses")
+                } else {
+                    GlassBadge3D(Icons.Default.ArrowUpward, Color(0xFFFB7185), 26.dp, "Expenses")
+                }
                 Text("Expenses", modifier = Modifier.testTag("dashboard_hero_expenses_label"), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
                 AnimatedCurrencyText(
                     targetValue = monthlyExpense,
@@ -1178,6 +1289,8 @@ private fun DashboardHeroBalanceCard(
                     fontWeight = FontWeight.ExtraBold,
                     color = palette.textPrimary,
                     maxLines = 1,
+                    settings = settings,
+                    role = MoneyDisplayRole.EXPENSE,
                     modifier = Modifier.testTag("dashboard_hero_expense_value")
                 )
             }
@@ -1187,7 +1300,11 @@ private fun DashboardHeroBalanceCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                GlassBadge3D(Icons.Default.AccountBalanceWallet, Color(0xFF38BDF8), 26.dp, "Savings")
+                if (settings.liquidGlass.icons) {
+                    TracmioIconBadge("goals", settings, Color(0xFF38BDF8), sizeDp = 26.dp, contentDescription = "Savings")
+                } else {
+                    GlassBadge3D(Icons.Default.AccountBalanceWallet, Color(0xFF38BDF8), 26.dp, "Savings")
+                }
                 Text("Savings", modifier = Modifier.testTag("dashboard_hero_savings_label"), style = MaterialTheme.typography.labelSmall, color = palette.textSecondary, maxLines = 1)
                 AnimatedCurrencyText(
                     targetValue = monthlySavings,
@@ -1199,6 +1316,8 @@ private fun DashboardHeroBalanceCard(
                     fontWeight = FontWeight.ExtraBold,
                     color = if (monthlySavings >= 0.0) Color(0xFF34D399) else Color(0xFFFB7185),
                     maxLines = 1,
+                    settings = settings,
+                    role = MoneyDisplayRole.SAVINGS,
                     modifier = Modifier.testTag("dashboard_hero_savings_value")
                 )
             }

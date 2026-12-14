@@ -20,6 +20,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,16 +31,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -57,6 +61,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -97,7 +103,7 @@ fun NativeTracmioApp(
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val settings by viewModel.settingsFlow.collectAsStateWithLifecycle()
-    val palette = ThemePresets.getPalette(settings.themePreset, settings.customPrimaryHex, settings.customSecondaryHex)
+    val palette = ThemePresets.resolveEffectivePalette(settings)
 
     val backStack = remember { mutableStateListOf("dashboard") }
     val currentRoute = backStack.lastOrNull() ?: "dashboard"
@@ -298,7 +304,7 @@ fun NativeTracmioApp(
                             onTripleTapStealth = {
                                 viewModel.toggleStealthMode()
                                 viewModel.postStatus(
-                                    if (!settings.stealthModeActive) "Stealth Mode Activated" else "Stealth Mode Off"
+                                    if (!settings.stealthModeActive) "Stealth mode on — amounts are hidden" else "Stealth mode off — welcome back"
                                 )
                             },
                             onNavigate = { route -> navigateTo(route) },
@@ -318,6 +324,7 @@ fun NativeTracmioApp(
                             ) {
                                 FloatingGlassBottomNav(
                                     currentRoute = currentRoute,
+                                    settings = settings,
                                     palette = palette,
                                     onSelectTab = { navigateTo(it) },
                                     onQuickAdd = {
@@ -532,6 +539,13 @@ fun NativeTracmioApp(
                                 palette = palette,
                                 viewModel = viewModel,
                                 hostCallbacks = hostCallbacks,
+                                onBack = { navigateBack() },
+                                onOpenIconStudio = { navigateTo("icon_studio") }
+                            )
+                            "icon_studio" -> IconStudioScreen(
+                                settings = settings,
+                                palette = palette,
+                                viewModel = viewModel,
                                 onBack = { navigateBack() }
                             )
                             else -> DashboardScreen(
@@ -599,13 +613,15 @@ fun NativeTracmioApp(
             }
 
             if ((!settings.hasCompletedOnboarding || replayWelcome) && !state.isAppLocked) {
+                var selectedStarterWallets by remember { mutableStateOf(emptySet<String>()) }
                 OnboardingDialog(
                     settings = settings,
                     palette = palette,
                     isReplayMode = replayWelcome,
                     onDismiss = { viewModel.dismissReplayWelcome() },
+                    onStarterWalletsSelected = { selectedStarterWallets = it },
                     onComplete = { name, curr ->
-                        viewModel.completeOnboarding(name, curr)
+                        viewModel.completeOnboarding(name, curr, selectedStarterWallets)
                     }
                 )
             }
@@ -686,7 +702,7 @@ fun TracmioTopBar(
             else -> "Good Evening"
         }
     }
-    val userName = settings.userName.ifBlank { "Charan" }
+    val userName = settings.userName.trim()
 
     Column(
         modifier = modifier
@@ -705,50 +721,70 @@ fun TracmioTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                TracmioBrandBadge(sizeDp = 42.dp, accent = palette.primary)
+                if (!settings.personalPhoto.localPath.isNullOrBlank() && settings.personalPhoto.showInProfile) {
+                    PersonalPhotoAvatar(
+                        photo = settings.personalPhoto,
+                        sizeDp = 42.dp,
+                        accent = palette.primary,
+                        contentDescription = "Personal photo avatar"
+                    )
+                } else {
+                    TracmioBrandBadge(sizeDp = 42.dp, accent = palette.primary)
+                }
                 TracmioWordmark(fontSize = 24.sp)
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val haptics = rememberTracmioHaptics()
                 TopBarActionIcon(
-                    icon = Icons.Default.Search,
+                    icon = Icons.Filled.Search,
                     contentDescription = "Search",
                     testTag = "topbar_search_button",
                     palette = palette,
-                    onClick = { onNavigate("global_search") }
+                    onClick = {
+                        haptics.tap()
+                        onNavigate("global_search")
+                    }
                 )
                 TopBarActionIcon(
-                    icon = Icons.Default.Notifications,
+                    icon = if (hasPendingNotifications) Icons.Filled.Notifications else Icons.Outlined.Notifications,
                     contentDescription = "Notifications and reminders",
                     testTag = "topbar_notifications_button",
                     palette = palette,
                     showBadge = hasPendingNotifications,
-                    onClick = { onNavigate("reminders") }
+                    onClick = {
+                        haptics.tap()
+                        onNavigate("reminders")
+                    }
                 )
+                val privacyInteraction = remember { MutableInteractionSource() }
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(42.dp)
+                        .tactilePressScale(privacyInteraction, pressedScale = 0.90f)
                         .clip(CircleShape)
                         .background(if (palette.isLight) palette.surfaceElevated else Color(0xCC111D28))
                         .border(1.2.dp, if (palette.isLight) palette.surfaceBorder else Color(0x4DFFFFFF), CircleShape)
-                        .clickable {
+                        .clickable(interactionSource = privacyInteraction, indication = null) {
                             val now = System.currentTimeMillis()
                             tapCount = if (now - lastTapMs <= 750L) tapCount + 1 else 1
                             lastTapMs = now
                             if (tapCount >= 3) {
                                 tapCount = 0
+                                haptics.confirm()
                                 onTripleTapStealth()
                             } else {
+                                haptics.tap()
                                 onSingleTapPrivacy()
                             }
                         }
                         .testTag("privacy_eye_button")
                 ) {
                     Icon(
-                        imageVector = if (settings.privacyMaskActive || settings.stealthModeActive) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        imageVector = if (settings.privacyMaskActive || settings.stealthModeActive) Icons.Filled.VisibilityOff else Icons.Outlined.Visibility,
                         contentDescription = "Toggle Amount Privacy",
                         tint = palette.textPrimary,
                         modifier = Modifier.size(20.dp)
@@ -758,7 +794,11 @@ fun TracmioTopBar(
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = if (settings.stealthModeActive) "Stealth Mode Active 🕶️" else "$greeting, $userName 👋",
+                text = when {
+                    settings.stealthModeActive -> "Stealth Mode Active 🕶️"
+                    userName.isBlank() -> "$greeting 👋"
+                    else -> "$greeting, $userName 👋"
+                },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = palette.textPrimary.copy(alpha = 0.96f),
@@ -783,13 +823,15 @@ private fun TopBarActionIcon(
     showBadge: Boolean = false,
     onClick: () -> Unit
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .size(42.dp)
+            .tactilePressScale(interaction, pressedScale = 0.90f)
             .clip(CircleShape)
             .background(if (palette.isLight) palette.surfaceElevated else Color(0xCC111D28))
             .border(1.2.dp, if (palette.isLight) palette.surfaceBorder else Color(0x4DFFFFFF), CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .testTag(testTag),
         contentAlignment = Alignment.Center
     ) {
@@ -812,22 +854,37 @@ private fun TopBarActionIcon(
     }
 }
 
+private data class NavTabSpec(
+    val route: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+)
+
 @Composable
 private fun FloatingGlassBottomNav(
     currentRoute: String,
+    settings: LiquidGlassSettings,
     palette: ThemePalette,
     onSelectTab: (String) -> Unit,
     onQuickAdd: () -> Unit
 ) {
-    val leftTabs = listOf(
-        Triple("dashboard", "Home", Icons.Default.Home),
-        Triple("accounts", "Accounts", Icons.Default.AccountBalance)
-    )
-    val rightTabs = listOf(
-        Triple("transactions", "Transactions", Icons.AutoMirrored.Filled.ReceiptLong),
-        Triple("more", "More", Icons.Default.GridView)
-    )
+    val haptics = rememberTracmioHaptics()
+    val leftTabs = remember {
+        listOf(
+            NavTabSpec("dashboard", "Home", Icons.Filled.Home, Icons.Outlined.Home),
+            NavTabSpec("accounts", "Accounts", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet)
+        )
+    }
+    val rightTabs = remember {
+        listOf(
+            NavTabSpec("transactions", "Transactions", Icons.AutoMirrored.Filled.ReceiptLong, Icons.AutoMirrored.Outlined.ReceiptLong),
+            NavTabSpec("more", "More", Icons.Filled.GridView, Icons.Outlined.GridView)
+        )
+    }
     val coreTabRoutes = remember { setOf("dashboard", "accounts", "transactions") }
+    val navLiquidActive = settings.liquidGlass.enabled && settings.liquidGlass.navigation
+    val navAlpha = if (navLiquidActive) (settings.liquidGlass.tintOpacity / 100f).coerceIn(0.45f, 0.96f) else 0.92f
 
     Box(
         modifier = Modifier
@@ -843,17 +900,21 @@ private fun FloatingGlassBottomNav(
                 .background(
                     Brush.verticalGradient(
                         if (palette.isLight) {
-                            listOf(palette.surfaceElevated.copy(alpha = 0.94f), palette.surface.copy(alpha = 0.92f))
+                            listOf(palette.surfaceElevated.copy(alpha = navAlpha), palette.surface.copy(alpha = navAlpha))
+                        } else if (navLiquidActive) {
+                            listOf(palette.surfaceElevated.copy(alpha = navAlpha), palette.backgroundMid.copy(alpha = navAlpha))
                         } else {
                             listOf(Color(0xEB152D3B), Color(0xF2081622))
                         }
                     )
                 )
                 .border(
-                    width = 1.3.dp,
+                    width = if (navLiquidActive) 1.5.dp else 1.3.dp,
                     brush = Brush.verticalGradient(
                         if (palette.isLight) {
                             listOf(palette.primary.copy(alpha = 0.45f), palette.surfaceBorder)
+                        } else if (navLiquidActive) {
+                            listOf(Color.White.copy(alpha = 0.48f), palette.primary.copy(alpha = 0.35f), palette.secondary.copy(alpha = 0.25f))
                         } else {
                             listOf(Color(0x66A5F3FC), Color(0x287DF5FF), Color(0x33A855F7))
                         }
@@ -864,29 +925,45 @@ private fun FloatingGlassBottomNav(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            leftTabs.forEach { (route, label, icon) ->
+            leftTabs.forEach { tab ->
+                val isSelected = currentRoute == tab.route
+                val iconId = when {
+                    tab.route == "dashboard" && isSelected -> "nav_home_selected"
+                    tab.route == "dashboard" -> "nav_home_unselected"
+                    else -> tab.route
+                }
                 BottomNavTabItem(
-                    route = route,
-                    label = label,
-                    icon = icon,
-                    selected = currentRoute == route,
+                    route = tab.route,
+                    label = tab.label,
+                    iconId = iconId,
+                    icon = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
+                    selected = isSelected,
+                    settings = settings,
                     palette = palette,
-                    onClick = { onSelectTab(route) },
+                    onClick = {
+                        haptics.tap()
+                        onSelectTab(tab.route)
+                    },
                     modifier = Modifier.weight(1f)
                 )
             }
 
             Spacer(modifier = Modifier.weight(0.9f))
 
-            rightTabs.forEach { (route, label, icon) ->
-                val isSelected = currentRoute == route || (route == "more" && currentRoute !in coreTabRoutes)
+            rightTabs.forEach { tab ->
+                val isSelected = currentRoute == tab.route || (tab.route == "more" && currentRoute !in coreTabRoutes)
                 BottomNavTabItem(
-                    route = route,
-                    label = label,
-                    icon = icon,
+                    route = tab.route,
+                    label = tab.label,
+                    iconId = tab.route,
+                    icon = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
                     selected = isSelected,
+                    settings = settings,
                     palette = palette,
-                    onClick = { onSelectTab(route) },
+                    onClick = {
+                        haptics.tap()
+                        onSelectTab(tab.route)
+                    },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -923,15 +1000,27 @@ private fun FloatingGlassBottomNav(
                     )
                 )
                 .border(1.8.dp, Color(0xCCF0FDFA), CircleShape)
-                .clickable(interactionSource = fabInteraction, indication = null, onClick = onQuickAdd)
+                .clickable(interactionSource = fabInteraction, indication = null) {
+                    haptics.confirm()
+                    onQuickAdd()
+                }
                 .testTag("nav_quick_add_fab")
         ) {
-            Icon(
-                imageVector = Icons.Default.Add,
-                contentDescription = "Add Transaction",
-                tint = Color(0xFF031923),
-                modifier = Modifier.size(30.dp)
-            )
+            if (settings.liquidGlass.icons) {
+                Image(
+                    painter = painterResource(id = TracmioIconCatalog.resolveDrawableRes("nav_add_fab")),
+                    contentDescription = "Add Transaction",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(34.dp)
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "Add Transaction",
+                    tint = Color(0xFF031923),
+                    modifier = Modifier.size(30.dp)
+                )
+            }
         }
     }
 }
@@ -940,8 +1029,10 @@ private fun FloatingGlassBottomNav(
 private fun BottomNavTabItem(
     route: String,
     label: String,
+    iconId: String,
     icon: ImageVector,
     selected: Boolean,
+    settings: LiquidGlassSettings,
     palette: ThemePalette,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -987,12 +1078,23 @@ private fun BottomNavTabItem(
             .padding(horizontal = 2.dp, vertical = 4.dp)
             .testTag("bottom_nav_$route")
     ) {
-        NeonNavigationGlyph(
-            icon = icon,
-            selected = selected,
-            accent = palette.primary,
-            contentDescription = label
-        )
+        if (settings.liquidGlass.icons) {
+            TracmioIconBadge(
+                iconId = iconId,
+                settings = settings,
+                accent = palette.primary,
+                sizeDp = 26.dp,
+                selected = selected,
+                contentDescription = label
+            )
+        } else {
+            NeonNavigationGlyph(
+                icon = icon,
+                selected = selected,
+                accent = palette.primary,
+                contentDescription = label
+            )
+        }
         Spacer(Modifier.height(2.dp))
         Text(
             text = label,

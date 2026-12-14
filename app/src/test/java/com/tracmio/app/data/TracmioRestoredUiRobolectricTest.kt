@@ -897,6 +897,7 @@ class TracmioRestoredUiRobolectricTest {
     ): NativeHostCallbacks = object : NativeHostCallbacks {
         override fun chooseWallpaperImage() {}
         override fun captureWallpaperImage() {}
+        override fun pickPersonalPhotoImage() {}
         override fun pickTrackerAttachment(onPicked: (String, String, String, Long) -> Unit) {}
         override fun captureReceiptPhoto(onCaptured: (String, String, String, Long) -> Unit) {}
         override fun exportPlainJsonBackup(fileName: String) {}

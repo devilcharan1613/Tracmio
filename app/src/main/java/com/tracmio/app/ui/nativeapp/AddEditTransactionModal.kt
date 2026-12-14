@@ -12,6 +12,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Print
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -48,6 +52,7 @@ fun AddEditTransactionSheet(
     onDismiss: () -> Unit
 ) {
     val curr = settings.currencySymbol
+    val haptics = rememberTracmioHaptics()
     var txType by remember { mutableStateOf(editingTransaction?.type ?: initialType) }
     var amountExpression by remember { mutableStateOf(editingTransaction?.amount?.toString() ?: "") }
     var calcError by remember { mutableStateOf<String?>(null) }
@@ -91,6 +96,14 @@ fun AddEditTransactionSheet(
     var showManageCategoriesDialog by remember { mutableStateOf(false) }
     var showAddSubcategoryDialog by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.accounts) {
+        if (state.accounts.isNotEmpty() && state.accounts.none { it.id == selectedAccountId }) {
+            val firstId = state.accounts.first().id
+            selectedAccountId = firstId
+            transferToAccountId = state.accounts.firstOrNull { it.id != firstId }?.id ?: firstId
+        }
+    }
 
     val selectedAccount = state.accounts.firstOrNull { it.id == selectedAccountId }
     val accountAllocations = remember(selectedAccount) {
@@ -190,7 +203,10 @@ fun AddEditTransactionSheet(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(if (sel) palette.primary else palette.surface)
-                                .clickable { txType = type }
+                                .clickable {
+                                    haptics.tap()
+                                    txType = type
+                                }
                                 .padding(vertical = 10.dp)
                                 .testTag("add_tx_type_${type.lowercase()}")
                         ) {
@@ -291,22 +307,41 @@ fun AddEditTransactionSheet(
                     }
                 }
 
-                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    state.accounts.forEach { acc ->
-                        val sel = selectedAccountId == acc.id
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (sel) palette.primary else palette.surface)
-                                .clickable {
-                                    selectedAccountId = acc.id
-                                    if (transferToAccountId == acc.id) {
-                                        transferToAccountId = state.accounts.firstOrNull { it.id != acc.id }?.id ?: acc.id
+                if (state.accounts.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0x33FBBF24))
+                            .border(1.dp, Color(0xFFFBBF24), RoundedCornerShape(12.dp))
+                            .padding(10.dp)
+                            .testTag("add_tx_empty_accounts_notice")
+                    ) {
+                        Text(
+                            "No accounts yet — tap + Add Wallet or + Add Account above before saving.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFFDE68A),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                } else {
+                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.accounts.forEach { acc ->
+                            val sel = selectedAccountId == acc.id
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (sel) palette.primary else palette.surface)
+                                    .clickable {
+                                        selectedAccountId = acc.id
+                                        if (transferToAccountId == acc.id) {
+                                            transferToAccountId = state.accounts.firstOrNull { it.id != acc.id }?.id ?: acc.id
+                                        }
                                     }
-                                }
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Text(acc.name, color = if (sel) palette.background else palette.textPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Text(acc.name, color = if (sel) palette.background else palette.textPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
                 }
@@ -654,18 +689,26 @@ fun AddEditTransactionSheet(
                 Button(
                     onClick = {
                         if (isSubmitting) return@Button
+                        if (state.accounts.none { it.id == selectedAccountId }) {
+                            haptics.error()
+                            calcError = "Add an account or wallet above before saving."
+                            return@Button
+                        }
                         val evaluated = FinancialCalculator.evaluateMathExpression(amountExpression)
                             ?: amountExpression.toDoubleOrNull()
                             ?: 0.0
                         if (!evaluated.isFinite() || evaluated <= 0.0) {
-                            calcError = "Enter a valid positive amount"
+                            haptics.error()
+                            calcError = "Pop in an amount above zero to save."
                             return@Button
                         }
                         if (txType.equals("TRANSFER", true) && editingTransaction == null) {
                             if (transferToAccountId == selectedAccountId) {
-                                viewModel.postStatus("Select a different destination account for transfer")
+                                haptics.error()
+                                viewModel.postStatus("Pick a different destination account for your transfer.")
                                 return@Button
                             }
+                            haptics.confirm()
                             isSubmitting = true
                             viewModel.transferFunds(
                                 fromId = selectedAccountId,
@@ -676,6 +719,7 @@ fun AddEditTransactionSheet(
                             onDismiss()
                             return@Button
                         }
+                        haptics.confirm()
                         isSubmitting = true
                         val finalCat = if (selectedCategory == "Select Category") "Other" else selectedCategory
                         val finalSubcat = subcategory.trim().ifBlank {
@@ -1153,41 +1197,60 @@ fun ExpenseReceiptModal(
     val dateFormatted = remember(transaction.timestamp) {
         SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(transaction.timestamp))
     }
+    val haptics = rememberTracmioHaptics()
+    val scope = rememberCoroutineScope()
+    var showHoldHint by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = palette.surfaceElevated,
         title = {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFFFB7185).copy(alpha = 0.22f),
-                    modifier = Modifier
-                        .size(40.dp)
-                        .border(1.dp, Color(0xFFFB7185), CircleShape)
-                        .clickable { onDelete(transaction) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("🗑️", fontSize = 16.sp)
+                    HoldToDeleteCircleButton(
+                        onDelete = { onDelete(transaction) },
+                        size = 42.dp,
+                        onQuickTapHint = {
+                            scope.flashTemporaryHint { showHoldHint = it }
+                        },
+                        modifier = Modifier.testTag("receipt_hold_delete_button")
+                    )
+                    Text("Digital Receipt", fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
+                    Surface(
+                        shape = CircleShape,
+                        color = palette.surface,
+                        modifier = Modifier
+                            .size(42.dp)
+                            .border(1.dp, palette.primary, CircleShape)
+                            .clickable {
+                                haptics.tap()
+                                onEdit(transaction)
+                            }
+                            .testTag("receipt_edit_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = "Edit Transaction",
+                                tint = palette.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
-                Text("🧾 Digital Receipt", fontWeight = FontWeight.ExtraBold, color = palette.textPrimary)
-                Surface(
-                    shape = CircleShape,
-                    color = palette.surface,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .border(1.dp, palette.primary, CircleShape)
-                        .clickable { onEdit(transaction) }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("✏️", fontSize = 15.sp)
-                    }
-                }
+                HoldHintPill(
+                    visible = showHoldHint,
+                    text = "Hold trash icon to delete",
+                    palette = palette
+                )
             }
         },
         text = {
@@ -1206,7 +1269,7 @@ fun ExpenseReceiptModal(
                     Text("Note: ${transaction.note}", color = palette.textPrimary)
                 }
                 if (transaction.warrantyDate.isNotBlank()) {
-                    Text("🛡️ Warranty / Return Deadline: ${transaction.warrantyDate}", color = palette.primary, fontWeight = FontWeight.Bold)
+                    Text("Warranty / Return Deadline: ${transaction.warrantyDate}", color = palette.primary, fontWeight = FontWeight.Bold)
                 }
 
                 Canvas(modifier = Modifier.fillMaxWidth().height(8.dp)) {
@@ -1221,25 +1284,50 @@ fun ExpenseReceiptModal(
 
                 Spacer(Modifier.height(2.dp))
                 Button(
-                    onClick = { onRepeat(transaction) },
+                    onClick = {
+                        haptics.confirm()
+                        onRepeat(transaction)
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("↻ Repeat This Transaction", color = palette.background, fontWeight = FontWeight.ExtraBold)
+                    Icon(
+                        imageVector = Icons.Rounded.Replay,
+                        contentDescription = null,
+                        tint = palette.background,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Repeat This Entry", color = palette.background, fontWeight = FontWeight.ExtraBold)
                 }
                 if (onPrint != null) {
                     OutlinedButton(
-                        onClick = { onPrint(transaction) },
+                        onClick = {
+                            haptics.tap()
+                            onPrint(transaction)
+                        },
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("🖨️ Print Receipt PDF", color = palette.primary, fontWeight = FontWeight.Bold)
+                        Icon(
+                            imageVector = Icons.Rounded.Print,
+                            contentDescription = null,
+                            tint = palette.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Print Receipt PDF", color = palette.primary, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = palette.textSecondary)
+            TextButton(onClick = {
+                haptics.tap()
+                onDismiss()
+            }) {
+                Text("Done", color = palette.textSecondary, fontWeight = FontWeight.Bold)
             }
         }
     )

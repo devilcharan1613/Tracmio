@@ -92,6 +92,26 @@ class NativeHostCallbacksImpl(
         }
     }
 
+    override fun pickPersonalPhotoImage() {
+        onLaunchPickVisualMedia { uri ->
+            activity.lifecycleScope.launch(Dispatchers.IO) {
+                val saved = saveUriImageLocally(
+                    uri = uri,
+                    folderName = "personal_photo",
+                    fileName = "avatar_${System.currentTimeMillis()}.jpg"
+                )
+                if (saved != null) {
+                    viewModel.updateSettings {
+                        it.copy(personalPhoto = it.personalPhoto.copy(localPath = saved.second))
+                    }
+                    viewModel.postStatus("Personal photo saved")
+                } else {
+                    viewModel.postStatus("Failed to read selected personal photo")
+                }
+            }
+        }
+    }
+
     override fun captureWallpaperImage() {
         val captureAction = {
             val dir = File(activity.filesDir, "wallpapers").apply { mkdirs() }

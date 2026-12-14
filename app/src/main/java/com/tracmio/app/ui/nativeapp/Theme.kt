@@ -77,9 +77,18 @@ val JetBrainsMonoFontFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold)
 )
 
-// Backwards-compatible aliases mapped to the new bundled pairing
-val NunitoFontFamily: FontFamily = InterFontFamily
-val PlusJakartaFontFamily: FontFamily = SpaceGroteskFontFamily
+val NunitoFontFamily: FontFamily = FontFamily(
+    Font(R.font.nunito, FontWeight.Normal),
+    Font(R.font.nunito, FontWeight.SemiBold),
+    Font(R.font.nunito, FontWeight.Bold),
+    Font(R.font.nunito, FontWeight.ExtraBold)
+)
+val PlusJakartaFontFamily: FontFamily = FontFamily(
+    Font(R.font.plus_jakarta_sans, FontWeight.Normal),
+    Font(R.font.plus_jakarta_sans, FontWeight.SemiBold),
+    Font(R.font.plus_jakarta_sans, FontWeight.Bold),
+    Font(R.font.plus_jakarta_sans, FontWeight.ExtraBold)
+)
 
 internal fun isAnimatorDurationScaleReducedMotion(scale: Float): Boolean = !scale.isFinite() || scale <= 0.01f
 
@@ -193,11 +202,26 @@ data class LiquidGlassSettings(
     val privacyMaskActive: Boolean = false,
     val stealthModeActive: Boolean = false,
     val customWallpaperPath: String? = null,
-    val userName: String = "Charan",
+    val userName: String = "",
     val currencySymbol: String = "₹",
     val hasCompletedOnboarding: Boolean = false,
     val roundUpEnabled: Boolean = false,
-    val dashboardDensity: String = "compact"
+    val dashboardDensity: String = "compact",
+    val activeCustomThemeId: String? = null,
+    val customThemes: List<CustomThemeDesign> = emptyList(),
+    val moneyStyle: MoneyDisplayStyle = MoneyDisplayStyle(),
+    val personalPhoto: PersonalPhotoConfig = PersonalPhotoConfig(),
+    val iconScalePct: Int = 100,
+    val iconFrameStyle: String = "glass",
+    val iconGlowPct: Int = 100,
+    val cardSize: String = "standard",
+    val cardShape: String = "squircle",
+    val cardRadiusPx: Int = 22,
+    val cardBorderWidthPx: Float = 1.35f,
+    val cardBorderOpacity: Int = 36,
+    val uiScaleLevel: Float = 5.0f,
+    val parallaxIntensity: Int = 100,
+    val liquidGlass: LiquidGlassSelectiveConfig = LiquidGlassSelectiveConfig()
 ) {
     companion object {
         val ALLOWED_CURRENCIES = listOf("₹", "$", "€", "£")
@@ -422,8 +446,84 @@ object ThemePresets {
             textSecondary = Color(0xFFC2E2EE),
             meshGlow1 = Color(0xFF00F5D4),
             meshGlow2 = Color(0xFFA855F7)
+        ),
+        ThemePalette(
+            id = "apple_frost",
+            displayName = "Liquid Frost",
+            isLight = true,
+            primary = Color(0xFF0284C7),
+            secondary = Color(0xFF10B981),
+            tertiary = Color(0xFF6366F1),
+            background = Color(0xFFEDF4FA),
+            backgroundMid = Color(0xFFF7FBFF),
+            backgroundBottom = Color(0xFFE2EEF8),
+            surface = Color(0xC2FFFFFF),
+            surfaceElevated = Color(0xE6FFFFFF),
+            surfaceBorder = Color(0x3D0284C7),
+            textPrimary = Color(0xFF0F172A),
+            textSecondary = Color(0xFF334155),
+            meshGlow1 = Color(0xFF38BDF8),
+            meshGlow2 = Color(0xFF34D399)
+        ),
+        ThemePalette(
+            id = "apple_obsidian",
+            displayName = "Midnight Liquid",
+            isLight = false,
+            primary = Color(0xFF60A5FA),
+            secondary = Color(0xFF34D399),
+            tertiary = Color(0xFFA78BFA),
+            background = Color(0xFF090D16),
+            backgroundMid = Color(0xFF111827),
+            backgroundBottom = Color(0xFF060910),
+            surface = Color(0xB3161E30),
+            surfaceElevated = Color(0xD6202A42),
+            surfaceBorder = Color(0x4794A3B8),
+            textPrimary = Color(0xFFF8FAFC),
+            textSecondary = Color(0xFFCBD5E1),
+            meshGlow1 = Color(0xFF3B82F6),
+            meshGlow2 = Color(0xFF10B981)
+        ),
+        ThemePalette(
+            id = "apple_aurora",
+            displayName = "Spatial Aurora",
+            isLight = false,
+            primary = Color(0xFF2DD4BF),
+            secondary = Color(0xFF38BDF8),
+            tertiary = Color(0xFFF472B6),
+            background = Color(0xFF06151C),
+            backgroundMid = Color(0xFF0B222D),
+            backgroundBottom = Color(0xFF041016),
+            surface = Color(0xAD0E2630),
+            surfaceElevated = Color(0xD1143442),
+            surfaceBorder = Color(0x4D5EEAD4),
+            textPrimary = Color(0xFFF8FAFC),
+            textSecondary = Color(0xFFBAE6FD),
+            meshGlow1 = Color(0xFF2DD4BF),
+            meshGlow2 = Color(0xFF38BDF8)
+        ),
+        ThemePalette(
+            id = "apple_rose",
+            displayName = "Titanium Rose",
+            isLight = false,
+            primary = Color(0xFFF472B6),
+            secondary = Color(0xFFFBBF24),
+            tertiary = Color(0xFFA78BFA),
+            background = Color(0xFF160D14),
+            backgroundMid = Color(0xFF241420),
+            backgroundBottom = Color(0xFF10090E),
+            surface = Color(0xB82C1826),
+            surfaceElevated = Color(0xDB3C2034),
+            surfaceBorder = Color(0x52F472B6),
+            textPrimary = Color(0xFFFFF5F8),
+            textSecondary = Color(0xFFFBCFE8),
+            meshGlow1 = Color(0xFFEC4899),
+            meshGlow2 = Color(0xFFF59E0B)
         )
     )
+
+    val APPLE_THEME_IDS: Set<String> = setOf("apple_frost", "apple_obsidian", "apple_aurora", "apple_rose")
+    val ORIGINAL_THEMES: List<ThemePalette> = ALL_THEMES.filterNot { it.id in APPLE_THEME_IDS }
+    val APPLE_THEMES: List<ThemePalette> = ALL_THEMES.filter { it.id in APPLE_THEME_IDS }
 
     val WALLPAPER_PRESETS: List<Pair<String, String>> = listOf(
         "wp1" to "Aurora Cyan Mesh",
@@ -488,6 +588,17 @@ object ThemePresets {
         }
         return base
     }
+
+    fun resolveEffectivePalette(settings: LiquidGlassSettings): ThemePalette {
+        if (!settings.activeCustomThemeId.isNullOrBlank()) {
+            val customDesign = settings.customThemes.firstOrNull { it.id == settings.activeCustomThemeId }
+                ?: SavedCustomThemeTemplates.STARTERS.firstOrNull { it.id == settings.activeCustomThemeId }
+            if (customDesign != null) {
+                return customDesign.toThemePalette()
+            }
+        }
+        return getPalette(settings.themePreset, settings.customPrimaryHex, settings.customSecondaryHex)
+    }
 }
 
 @Composable
@@ -495,7 +606,7 @@ fun TracmioNativeTheme(
     settings: LiquidGlassSettings = LiquidGlassSettings(),
     content: @Composable () -> Unit
 ) {
-    val palette = ThemePresets.getPalette(settings.themePreset, settings.customPrimaryHex, settings.customSecondaryHex)
+    val palette = ThemePresets.resolveEffectivePalette(settings)
     val baseDensity = LocalDensity.current
     val scaledDensity = remember(baseDensity, settings.uiScale) {
         val factor = settings.uiScale.coerceIn(0.8f, 1.3f)
@@ -602,45 +713,67 @@ fun GlassCard(
     backgroundColor: Color? = null,
     borderColor: Color? = null,
     borderWidth: Dp? = null,
+    isTransactionCard: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    val palette = ThemePresets.getPalette(settings.themePreset, settings.customPrimaryHex, settings.customSecondaryHex)
+    val palette = ThemePresets.resolveEffectivePalette(settings)
     val styleId = settings.glassUiStyle
+    val radiusFromShape = when (settings.cardShape) {
+        "sharp" -> 10
+        "rounded" -> 16
+        "pill" -> 28
+        else -> settings.cardRadiusPx.coerceIn(8, 32)
+    }
     val resolvedShape: Shape = shape ?: when (styleId) {
-        "ui6" -> RoundedCornerShape(24.dp)
-        "ui7" -> RoundedCornerShape(18.dp)
-        "ui9" -> RoundedCornerShape(14.dp)
-        "ui10" -> RoundedCornerShape(28.dp)
-        else -> RoundedCornerShape(22.dp)
+        "ui6" -> RoundedCornerShape(maxOf(radiusFromShape, 24).dp)
+        "ui7" -> RoundedCornerShape(minOf(radiusFromShape, 18).dp)
+        "ui9" -> RoundedCornerShape(minOf(radiusFromShape, 14).dp)
+        "ui10" -> RoundedCornerShape(maxOf(radiusFromShape, 28).dp)
+        else -> RoundedCornerShape(radiusFromShape.dp)
     }
-    val resolvedBorderWidth: Dp = borderWidth ?: when (styleId) {
-        "ui3" -> 2.0.dp
-        "ui7" -> 1.0.dp
-        "ui8" -> 1.8.dp
-        "ui9" -> 1.2.dp
-        "ui10" -> 2.1.dp
-        else -> 1.4.dp
-    }
-    val alphaFactor = when (styleId) {
+    val borderScale = (settings.cardBorderWidthPx / 1.35f).coerceIn(0.6f, 2.2f)
+    val resolvedBorderWidth: Dp = borderWidth ?: (when (styleId) {
+        "ui3" -> 2.0f
+        "ui7" -> 1.0f
+        "ui8" -> 1.8f
+        "ui9" -> 1.2f
+        "ui10" -> 2.1f
+        else -> 1.35f
+    } * borderScale).coerceIn(0.8f, 3.2f).dp
+    val surfaceSwitch = if (isTransactionCard) settings.liquidGlass.transactionCards else settings.liquidGlass.dashboardCards
+    val liquidOn = settings.liquidGlass.enabled && surfaceSwitch && settings.liquidGlass.surfaces
+    val tintScale = if (liquidOn) (settings.liquidGlass.tintOpacity.coerceIn(40, 96) / 100f) else 1f
+    val alphaFactor = (when (styleId) {
         "ui2" -> 0.86f
         "ui4" -> 0.95f
         "ui5" -> 0.96f
         "ui7" -> 0.68f
         "ui10" -> 0.98f
         else -> 0.88f
-    }
+    } * tintScale).coerceIn(0.42f, 0.98f)
+    val borderAlphaFactor = (settings.cardBorderOpacity.coerceIn(10, 90) / 100f)
 
     val bgBrush = if (backgroundColor != null) {
         Brush.verticalGradient(listOf(backgroundColor, backgroundColor.copy(alpha = (backgroundColor.alpha * 0.92f))))
     } else if (palette.isLight) {
-        Brush.verticalGradient(listOf(palette.surfaceElevated, palette.surface))
+        Brush.verticalGradient(
+            listOf(
+                palette.surfaceElevated.copy(alpha = alphaFactor.coerceAtLeast(0.75f)),
+                palette.surface.copy(alpha = (alphaFactor * 0.92f).coerceAtLeast(0.66f))
+            )
+        )
     } else if (styleId == "ui5") {
         Brush.verticalGradient(listOf(Color(0xF00B131C), Color(0xF2050A10)))
     } else if (styleId == "ui6") {
         Brush.linearGradient(listOf(Color(0xD41B3544), Color(0xD00B1C28), Color(0xD4172D3D)))
     } else if (palette.id == "dark" && styleId == "ui1") {
-        Brush.verticalGradient(listOf(Color(0xC70F3A4E), Color(0xB8092B3C)))
+        Brush.verticalGradient(
+            listOf(
+                Color(0xFF0F3A4E).copy(alpha = alphaFactor),
+                Color(0xFF092B3C).copy(alpha = (alphaFactor * 0.90f).coerceIn(0.4f, 0.98f))
+            )
+        )
     } else {
         Brush.verticalGradient(
             listOf(
@@ -659,7 +792,12 @@ fun GlassCard(
             "ui7" -> Brush.verticalGradient(listOf(Color(0x5510B981), Color(0x3300F5D4)))
             "ui8" -> Brush.verticalGradient(listOf(Color(0xAAFDE68A), Color(0x88F59E0B), Color(0x44FDE68A)))
             "ui10" -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.85f), palette.primary))
-            else -> Brush.verticalGradient(listOf(Color(0x3DFFFFFF), palette.surfaceBorder))
+            else -> Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (liquidOn) borderAlphaFactor * 1.15f else borderAlphaFactor * 0.65f),
+                    palette.primary.copy(alpha = borderAlphaFactor)
+                )
+            )
         }
     }
 
@@ -873,7 +1011,7 @@ fun LiquidMeshBackground(
 ) {
     val context = LocalContext.current
     val reducedMotion = remember(context) { isSystemReducedMotionEnabled(context) }
-    val palette = ThemePresets.getPalette(settings.themePreset, settings.customPrimaryHex, settings.customSecondaryHex)
+    val palette = ThemePresets.resolveEffectivePalette(settings)
     val phase = if (reducedMotion) {
         0.45f
     } else {
@@ -896,6 +1034,7 @@ fun LiquidMeshBackground(
         }
     }
     val blurDp = settings.wallpaperBlurDp.coerceIn(0f, 32f)
+    val parallaxFactor = (settings.parallaxIntensity.coerceIn(0, 150) / 100f)
 
     Box(
         modifier = Modifier
@@ -936,8 +1075,8 @@ fun LiquidMeshBackground(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    translationX = if (reducedMotion) 0f else tiltXProvider() * 14f
-                    translationY = if (reducedMotion) 0f else tiltYProvider() * 14f
+                    translationX = if (reducedMotion) 0f else tiltXProvider() * 14f * parallaxFactor
+                    translationY = if (reducedMotion) 0f else tiltYProvider() * 14f * parallaxFactor
                 }
         ) {
             val glowAlpha = (0.28f * settings.glowIntensity).coerceIn(0.08f, 0.54f)

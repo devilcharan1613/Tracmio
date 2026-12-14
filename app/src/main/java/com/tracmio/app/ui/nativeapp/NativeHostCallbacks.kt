@@ -7,6 +7,7 @@ import com.tracmio.app.data.security.DeviceSecurityCapability
 interface NativeHostCallbacks {
     fun chooseWallpaperImage()
     fun captureWallpaperImage()
+    fun pickPersonalPhotoImage()
     fun pickTrackerAttachment(onPicked: (fileName: String, mimeType: String, localPath: String, sizeBytes: Long) -> Unit)
     fun captureReceiptPhoto(onCaptured: (fileName: String, mimeType: String, localPath: String, sizeBytes: Long) -> Unit)
     fun exportPlainJsonBackup(fileName: String)
